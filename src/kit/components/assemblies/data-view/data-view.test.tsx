@@ -1318,7 +1318,7 @@ it('sorts across every resident row before slicing the requested page', async ()
   render(
     <LwDataView
       aria-label='Resident table'
-      columns={columns}
+      columns={columns.map((column) => ({ ...column, props: { isSortable: true } }))}
       rows={residentRows}
       isResident
       pagination={{ perPage: 2 }}
@@ -1344,7 +1344,7 @@ it('derives pagination itemCount from the full resident set', () => {
   render(
     <LwDataView
       aria-label='Resident count'
-      columns={columns}
+      columns={columns.map((column) => ({ ...column, props: { isSortable: true } }))}
       rows={residentRows}
       isResident
       pagination={{ perPage: 2 }}
@@ -1385,7 +1385,7 @@ it('leaves rows untouched when they are a single server page', () => {
   render(
     <LwDataView
       aria-label='Server paged'
-      columns={columns}
+      columns={columns.map((column) => ({ ...column, props: { isSortable: true } }))}
       rows={residentRows}
       pagination={{ itemCount: 97, perPage: 2 }}
     />,

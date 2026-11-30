@@ -82,10 +82,10 @@ Open at implement:
 | S4    | Export from assemblies barrel; demo/build surface only          | Plug-and-play; still no Beacon delete                            |
 | S5    | Beacon **replace** `PipelineView` → `LwMetricsStepper`          | Product mounts stepper; `PipelineView.tsx` kept until callers go |
 
-**Progress:** S0–S3 + barrel export done. Beacon hosts via `LwPageHeader hero`
-children + `PageChromeSlots` with hydrated pipeline steps, per-status
-`stepIcon` colors and `isCenterAligned={false}`. `PipelineView` is no longer
-mounted from Beacon (component file retained).
+**Progress:** S0–S3 + barrel export done. Beacon hosts it in its Status Summary
+card (call-site composition, beside the donut) with hydrated pipeline steps,
+per-status `stepIcon` colors and `isCenterAligned={false}`. `PipelineView` is no
+longer mounted from Beacon (component file retained).
 
 ---
 
@@ -111,4 +111,4 @@ Do **not** couple the unit to Beacon placement. While building, mount via
 
 - `LwMetricsCard`, charts, Lens migration
 - Deleting Beacon Status Summary / EmptyState
-- Deciding final Beacon hero placement of the stepper
+- Deciding final Beacon placement of the stepper

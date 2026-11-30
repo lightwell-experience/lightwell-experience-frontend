@@ -19,14 +19,9 @@ export type PageTitleStackProps = {
    */
   icon?: ReactNode;
   /**
-   * Control rendered beside a string `title` (e.g. a circle help trigger).
+   * Labels appended after the heading in the title row (e.g. `LwLabel` status),
+   * vertically centered on the heading. The heading never wraps to make room.
    * Ignored when `title` is a custom node.
-   */
-  titleAction?: ReactNode;
-  /**
-   * Labels appended after the heading (and `titleAction`) in the title row (e.g.
-   * `LwLabel` status), vertically centered on the heading. The heading never wraps
-   * to make room. Ignored when `title` is a custom node.
    */
   labels?: ReactNode;
   ouiaId?: string;
@@ -37,8 +32,8 @@ export type PageTitleStackProps = {
  * Shared title + description stack for LwPageHeader.
  * Page-family internal — also exported from the assemblies barrel for composition.
  *
- * String title → `LwTitle` (config-sized h1); optional `icon` → `LwIcon` before it,
- * optional `titleAction` after it; optional `labels` → appended last.
+ * String title → `LwTitle` (config-sized h1); optional `icon` → `LwIcon` beside it;
+ * optional `labels` → appended after the heading.
  * String description → `Content` paragraph.
  * Non-string nodes render as-is (caller owns heading / copy structure).
  */
@@ -46,7 +41,6 @@ export function PageTitleStack({
   title,
   description,
   icon,
-  titleAction,
   labels,
   ouiaId,
   className,
@@ -60,7 +54,7 @@ export function PageTitleStack({
         </LwTitle>
       );
       titleNode =
-        icon != null || titleAction != null || labels != null ? (
+        icon != null || labels != null ? (
           <div
             className={mergeClassNames(
               'lw-c-page-title-stack__title',
@@ -69,7 +63,6 @@ export function PageTitleStack({
           >
             {icon != null ? <LwIcon size={PAGE_TITLE_ICON_SIZE}>{icon}</LwIcon> : null}
             {heading}
-            {titleAction}
             {labels != null ? (
               <span className='lw-c-page-title-stack__labels'>{labels}</span>
             ) : null}
@@ -102,15 +95,29 @@ export type PageChromeSlotProps = {
   children?: ReactNode;
   className?: string;
   style?: CSSProperties;
+  /**
+   * Cross-axis placement of the slot inside its row, once the row lays out
+   * horizontally (`lg` and up). `end` pins the slot to the row floor so it lines up
+   * with the last line of a sibling title stack (e.g. controls beside the description).
+   * Omit for the default placement. Stacked rows ignore it.
+   */
+  align?: 'end';
 };
 
 /**
  * One chrome column inside `PageChromeSlots`.
  * Owns `.lw-c-page-header-chrome-slot` — callers compose N of these as children.
  */
-export function PageChromeSlot({ children, className, style }: PageChromeSlotProps) {
+export function PageChromeSlot({ children, className, style, align }: PageChromeSlotProps) {
   return (
-    <div className={mergeClassNames('lw-c-page-header-chrome-slot', className)} style={style}>
+    <div
+      className={mergeClassNames(
+        'lw-c-page-header-chrome-slot',
+        align === 'end' ? 'lw-m-align-end' : undefined,
+        className,
+      )}
+      style={style}
+    >
       {children}
     </div>
   );

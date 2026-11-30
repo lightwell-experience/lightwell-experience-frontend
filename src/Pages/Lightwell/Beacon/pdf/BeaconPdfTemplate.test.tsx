@@ -44,7 +44,7 @@ describe('BeaconPdfTemplate', () => {
     ).toBeTruthy();
     expect(screen.getByText('Total')).toBeInTheDocument();
     const critical = screen.getByText('Critical');
-    const onHold = screen.getByText('On Hold');
+    const onHold = screen.getByText('On hold');
     const noRemediation = screen.getByText('No remediation');
     expect(
       critical.compareDocumentPosition(onHold) & Node.DOCUMENT_POSITION_FOLLOWING,
@@ -60,7 +60,7 @@ describe('BeaconPdfTemplate', () => {
     expect(onHold.closest('.beacon-pdf-stat')?.querySelector('.beacon-pdf-stat-bar')).toHaveStyle({
       backgroundColor: '#4d4d4d',
     });
-    expect(pipeline).not.toHaveTextContent('On Hold');
+    expect(pipeline).not.toHaveTextContent('On hold');
     expect(pipeline).toHaveClass('beacon-pdf-pipeline');
     expect(pipeline.querySelectorAll('.beacon-pdf-step')).toHaveLength(5);
     expect(pipeline.querySelectorAll('.beacon-pdf-step-icon')).toHaveLength(5);
@@ -208,7 +208,7 @@ describe('BeaconPdfTemplate', () => {
       .getByText('LWL-2026-4401')
       .closest('tr')
       ?.querySelector('[data-label="Status"]');
-    expect(statusCell).toHaveTextContent('On Hold');
+    expect(statusCell).toHaveTextContent('On hold');
     expect(statusCell?.querySelector('.beacon-pdf-status-reason')).toHaveTextContent(
       'Combined build failed, Source code unavailable',
     );
@@ -237,7 +237,7 @@ describe('BeaconPdfTemplate', () => {
       .getByText('LWL-2026-4401')
       .closest('tr')
       ?.querySelector('[data-label="Status"]');
-    expect(statusCell).toHaveTextContent('On Hold');
+    expect(statusCell).toHaveTextContent('On hold');
     expect(statusCell?.querySelector('.beacon-pdf-status-reason')).toBeNull();
   });
 

@@ -1,4 +1,4 @@
-import { statusReason } from './constants';
+import { FILTER_STATUSES, statusLabel, statusReason } from './constants';
 
 describe('statusReason', () => {
   it('joins On Hold reasons in the order they were given', () => {
@@ -48,5 +48,25 @@ describe('statusReason', () => {
     expect(statusReason({ status: 'Validation', onHoldReasons: ['Source code unavailable'] })).toBe(
       undefined,
     );
+  });
+});
+
+describe('statusLabel', () => {
+  it('uses sentence case for multi-word labels', () => {
+    expect(statusLabel('On Hold')).toBe('On hold');
+    expect(statusLabel('Fix in Progress')).toBe('Fix in progress');
+    expect(statusLabel('Unremediated')).toBe('No remediation');
+  });
+
+  it('keeps the Lightwell Network proper noun capitalized', () => {
+    expect(statusLabel('Lightwell Network')).toBe('Available in Lightwell Network');
+  });
+
+  it('leaves no Title Case word in any filter label except the Lightwell Network proper noun', () => {
+    FILTER_STATUSES.filter((status) => status !== 'Lightwell Network').forEach((status) => {
+      const label = statusLabel(status);
+
+      expect(label).toBe(label.charAt(0) + label.slice(1).toLowerCase());
+    });
   });
 });

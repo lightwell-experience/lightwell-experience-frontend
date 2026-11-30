@@ -71,7 +71,7 @@ const BeaconPdfTemplate = ({ asyncData, additionalData }: BeaconPdfTemplateProps
       fill: PDF_STEP_FILL.red ?? DEFAULT_COUNT_FILL,
     },
     {
-      label: ON_HOLD_STATUS,
+      label: statusLabel(ON_HOLD_STATUS),
       value: statusCounts[ON_HOLD_STATUS] ?? 0,
       fill: PDF_STEP_FILL.none ?? DEFAULT_COUNT_FILL,
     },

@@ -67,6 +67,15 @@
   }
 }
 
+/* Explicit variant (PageChromeSlot `align='end'`): pin the slot to the row floor.
+ * Only meaningful once the row is horizontal; stacked rows keep the default. */
+.lw-c-page-header-chrome-slot.lw-m-align-end {
+  @media (min-width: 62rem) {
+    /* lg */
+    align-self: flex-end;
+  }
+}
+
 .lw-c-page-header-chrome-slot__footer {
   display: flex;
   flex-direction: column;

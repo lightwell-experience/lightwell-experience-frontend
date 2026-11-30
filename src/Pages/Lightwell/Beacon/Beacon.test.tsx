@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event';
 
 import Beacon from './Beacon';
+import { STATUS_DESCRIPTIONS, STATUSES, statusLabel } from './constants';
 import { ReactQueryTestWrapper } from 'testingHelpers';
 
 jest.mock('@scalprum/react-core', () => ({
@@ -175,7 +176,7 @@ it('does not show the pipeline stepper until a customer is selected', async () =
     ).toBeInTheDocument();
   });
 
-  expect(screen.queryByLabelText('Submission pipeline metrics')).not.toBeInTheDocument();
+  expect(screen.queryByLabelText('Remediation pipeline')).not.toBeInTheDocument();
 });
 
 it('shows neither the empty state nor the stepper while the customer list loads', () => {
@@ -185,22 +186,95 @@ it('shows neither the empty state nor the stepper while the customer list loads'
   expect(
     screen.queryByText('Select a customer ID to view their Lightwell submissions.'),
   ).not.toBeInTheDocument();
-  expect(screen.queryByLabelText('Submission pipeline metrics')).not.toBeInTheDocument();
+  expect(screen.queryByLabelText('Remediation pipeline')).not.toBeInTheDocument();
 });
 
-it('moves the pipeline stepper beside the donut once a customer is selected', async () => {
+it('shows the empty state with the customer select, and no summary panel, until a customer is selected', async () => {
+  renderBeacon();
+
+  await waitFor(() => {
+    expect(
+      screen.getByText('Select a customer ID to view their Lightwell submissions.'),
+    ).toBeInTheDocument();
+  });
+
+  // The picker lives in the empty state (same top row as the title), and only once.
+  const hero = screen.getByRole('heading', { name: 'Beacon' }).closest('.lw-c-page-header');
+  const select = screen.getByRole('button', { name: 'Select customer ID' });
+  expect(screen.getAllByRole('button', { name: 'Select customer ID' })).toHaveLength(1);
+  expect(hero).toContainElement(select);
+  expect(select.closest('.pf-v6-c-empty-state')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Export' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('heading', { name: /Status Summary/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole('heading', { name: 'Remediation pipeline' })).not.toBeInTheDocument();
+});
+
+it('puts Customer ID and Export in the header panel once a customer is selected', async () => {
   renderBeacon();
   await selectCustomer('CID-01');
 
-  await waitFor(() => {
-    expect(screen.getByRole('list', { name: 'Vulnerability status summary' })).toBeInTheDocument();
-  });
+  const hero = screen.getByRole('heading', { name: 'Beacon' }).closest('.lw-c-page-header');
+  const select = screen.getByRole('button', { name: 'CID-01' });
+  expect(hero).toContainElement(select);
+  expect(select.closest('.pf-v6-c-empty-state')).not.toBeInTheDocument();
+  expect(await screen.findByRole('button', { name: 'Export' })).toBeInTheDocument();
+  expect(hero).toContainElement(screen.getByRole('button', { name: 'Export' }));
 
-  const stepper = screen.getByLabelText('Submission pipeline metrics');
-  const row = stepper.closest('.lw-c-page-header-chrome-slots') as HTMLElement;
-  expect(row.querySelector('.lw-c-metrics-donut-chart')).toBeInTheDocument();
-  // Stretch, so the unhydrated stepper spans its slot instead of shrinking to its icons.
-  expect(stepper.closest('.lw-c-page-header-chrome-slot')).toHaveStyle({ alignItems: 'stretch' });
+  // The empty state is gone; the select stays.
+  expect(
+    screen.queryByText('Select a customer ID to view their Lightwell submissions.'),
+  ).not.toBeInTheDocument();
+  expect(screen.getAllByRole('button', { name: 'CID-01' })).toHaveLength(1);
+});
+
+it('shows a "Status Summary: {Customer ID}" panel with the donut and pipeline once a customer is selected', async () => {
+  renderBeacon();
+  await selectCustomer('CID-01');
+
+  const heading = await screen.findByRole('heading', { level: 2, name: 'Status Summary: CID-01' });
+  // A named region (not a bare div), so the heading actually labels the panel.
+  const panel = screen.getByRole('region', { name: 'Status Summary: CID-01' });
+  expect(panel).toHaveClass('lightwell-beacon-summary');
+  expect(panel).toContainElement(heading);
+
+  await waitFor(() => {
+    expect(within(panel).getByRole('list', { name: 'Vulnerability status summary' })).toBeVisible();
+  });
+  expect(panel.querySelector('.lw-c-metrics-donut-chart')).toBeInTheDocument();
+  expect(
+    within(panel).getByRole('heading', { level: 3, name: 'Remediation pipeline' }),
+  ).toBeInTheDocument();
+  expect(within(panel).getByLabelText('Remediation pipeline')).toBeInTheDocument();
+
+  // Panel order: header, summary, then the table panel.
+  const hero = screen.getByRole('heading', { name: 'Beacon' }).closest('.lw-c-page-header');
+  const table = screen.getByRole('grid', { name: 'Vulnerability tracking table' });
+  expect(hero?.compareDocumentPosition(panel)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  expect(panel.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+it('describes each pipeline status in a popover beside the Remediation pipeline title', async () => {
+  renderBeacon();
+  await selectCustomer('CID-01');
+
+  const pipelineTitle = await screen.findByRole('heading', {
+    level: 3,
+    name: 'Remediation pipeline',
+  });
+  const help = screen.getByRole('button', { name: 'Remediation pipeline help' });
+  expect(pipelineTitle.parentElement).toContainElement(help);
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+  await userEvent.click(help);
+
+  const dialog = await screen.findByRole('dialog');
+  expect(within(dialog).getByText('Remediation pipeline statuses')).toBeInTheDocument();
+  const items = within(dialog)
+    .getAllByRole('listitem')
+    .map((item) => item.textContent);
+  expect(items).toEqual(
+    STATUSES.map((status) => `${statusLabel(status)}: ${STATUS_DESCRIPTIONS[status]}`),
+  );
 });
 
 it('preselects the customer when only one is available', async () => {
@@ -246,14 +320,14 @@ it('renders the beacon page with status summary and vulnerability table', async 
       .getAllByRole('listitem')
       .map((row) => row.textContent),
   ).toEqual([
-    `On Hold: ${onHold}`,
+    `On hold: ${onHold}`,
     `No remediation: ${noRemediation}`,
-    `In Pipeline: ${inPipeline}`,
+    `In pipeline: ${inPipeline}`,
   ]);
 
   const filters = screen.getByRole('form', { name: 'Filter categories' });
   const filterNetwork = within(filters as HTMLElement).getByText('Available in Lightwell Network');
-  const filterOnHold = within(filters as HTMLElement).getByText('On Hold');
+  const filterOnHold = within(filters as HTMLElement).getByText('On hold');
   const filterNoRemediation = within(filters as HTMLElement).getByText('No remediation');
   expect(
     filterNetwork.compareDocumentPosition(filterOnHold) & Node.DOCUMENT_POSITION_FOLLOWING,
@@ -262,7 +336,7 @@ it('renders the beacon page with status summary and vulnerability table', async 
     filterOnHold.compareDocumentPosition(filterNoRemediation) & Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy();
 
-  expect(screen.getByLabelText('Submission pipeline metrics')).not.toHaveTextContent('On Hold');
+  expect(screen.getByLabelText('Remediation pipeline')).not.toHaveTextContent('On hold');
   expect(screen.getByText('JNDI injection via crafted log message')).toBeInTheDocument();
   expect(screen.queryByRole('columnheader', { name: 'Vulnerability Key' })).not.toBeInTheDocument();
   expect(screen.getByRole('form', { name: 'Filter categories' })).toBeInTheDocument();
@@ -332,22 +406,6 @@ it('clears every filter when the customer changes', async () => {
   ).toBe(true);
 });
 
-it('puts the SLA help trigger beside the Beacon heading and opens the SLA popover', async () => {
-  (useCustomerIdsQuery as jest.Mock).mockReturnValue({
-    isLoading: false,
-    data: ['CID-01'],
-  });
-
-  renderBeacon();
-
-  const heading = await screen.findByRole('heading', { name: 'Beacon' });
-  const slaHelp = screen.getByRole('button', { name: 'SLA help' });
-  expect(heading.parentElement).toContainElement(slaHelp);
-
-  await userEvent.click(slaHelp);
-  expect(await screen.findByRole('dialog')).toBeInTheDocument();
-});
-
 it('keeps the status summary donut slot while metrics are loading', async () => {
   (useCustomerIdsQuery as jest.Mock).mockReturnValue({
     isLoading: false,
@@ -372,12 +430,14 @@ it('keeps the status summary donut slot while metrics are loading', async () => 
   expect(document.querySelector('.lw-c-metrics-donut-chart')).not.toBeInTheDocument();
   expect(screen.queryByText('Total')).not.toBeInTheDocument();
 
-  // The stepper is already mounted (unhydrated, stretched) in the donut's row while data loads.
-  const loadingStepper = screen.getByLabelText('Submission pipeline metrics');
+  // The panel (title, Pipeline title, stepper) stays mounted while data loads.
+  const loadingStepper = screen.getByLabelText('Remediation pipeline');
   expect(loadingStepper).toHaveClass('lw-m-unhydrated');
-  expect(loadingStepper.closest('.lw-c-page-header-chrome-slots')).toContainElement(
+  expect(loadingStepper.closest('.lightwell-beacon-summary')).toContainElement(
     screen.getByText('Loading status summary'),
   );
+  expect(screen.getByRole('heading', { level: 2, name: 'Status Summary: CID-01' })).toBeVisible();
+  expect(screen.getByRole('heading', { level: 3, name: 'Remediation pipeline' })).toBeVisible();
 
   expect(screen.getByText('Beacon')).toBeInTheDocument();
   expect(screen.getByText('Customer ID')).toBeInTheDocument();

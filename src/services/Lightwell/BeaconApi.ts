@@ -439,6 +439,10 @@ export type BeaconPackageVulnerability = Pick<
   | 'status'
   | 'lastUpdated'
   | 'resolutionReason'
+  | 'onHoldReasons'
+  | 'duplicate'
+  | 'duplicateOf'
+  | 'duplicateOfStatus'
   | 'publishedVersions'
 >;
 
@@ -460,7 +464,7 @@ type PackageListResponse = {
 };
 
 type PackageDetailResponse = {
-  data: Pick<
+  data: (Pick<
     LightwellVulnerabilityResponse,
     | 'uuid'
     | 'vulnerability_id'
@@ -470,8 +474,11 @@ type PackageDetailResponse = {
     | 'status'
     | 'last_updated'
     | 'resolution_reason'
+    | 'on_hold_reasons'
+    | 'duplicate_of'
+    | 'duplicate_of_status'
     | 'published_versions'
-  >[];
+  > & { duplicate?: boolean })[];
   meta: Meta & PackageSummaryResponse;
 };
 
@@ -584,6 +591,10 @@ export async function getBeaconPackageVulnerabilities(
       status: v.status as Status,
       lastUpdated: formatDateTime(v.last_updated),
       resolutionReason: v.resolution_reason?.trim() || undefined,
+      onHoldReasons: normalizeOnHoldReasons(v.on_hold_reasons),
+      duplicate: v.duplicate ?? false,
+      duplicateOf: v.duplicate_of?.trim() || undefined,
+      duplicateOfStatus: v.duplicate_of_status?.trim() || undefined,
       publishedVersions: v.published_versions ?? [],
     })),
     count: data.meta.count,

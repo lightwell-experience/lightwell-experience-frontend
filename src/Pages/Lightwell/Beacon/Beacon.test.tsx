@@ -761,7 +761,7 @@ it('counts each CVE once at its highest severity and includes zero counts', () =
  * One package carrying a vulnerability in every status, plus a second package
  * so assertions can prove the expansion is scoped to the row it belongs to.
  */
-const renderPackageView = async (extraSubmitted = 0) => {
+const renderPackageView = async (extraSubmitted = 0, includeDuplicate = false) => {
   const first = mockVulnerabilities[0];
   const statuses = [
     'Published',
@@ -784,12 +784,11 @@ const renderPackageView = async (extraSubmitted = 0) => {
         status,
         title: `Vulnerability ${index}`,
         description: `Description ${index}`,
-        resolutionReason:
-          status === 'On Hold'
-            ? 'Waiting for customer input'
-            : status === 'Unremediated'
-              ? 'No supported fix available'
-              : undefined,
+        duplicate: includeDuplicate && status === 'Submitted',
+        duplicateOf: includeDuplicate && status === 'Submitted' ? 'LTWL-5717' : undefined,
+        duplicateOfStatus: includeDuplicate && status === 'Submitted' ? 'Validation' : undefined,
+        onHoldReasons: status === 'On Hold' ? ['Waiting for customer input'] : undefined,
+        resolutionReason: status === 'Unremediated' ? 'No supported fix available' : undefined,
       })),
       ...Array.from({ length: extraSubmitted }, (_, index) => ({
         ...first,
@@ -1028,6 +1027,17 @@ it('opens the resolution reason in a popover, only for statuses that carry one',
     await user.click(within(popover).getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(screen.queryByText(reason)).not.toBeInTheDocument());
   }
+});
+
+it('shows the canonical tracker in a package duplicate status popover', async () => {
+  const { user, toggles } = await renderPackageView(0, true);
+  await user.click(toggles[0]);
+  const drawer = within(await findPackageDrawer());
+
+  await user.click(drawer.getByRole('button', { name: 'Duplicate' }));
+
+  const popover = await screen.findByRole('dialog', { name: 'Duplicate' });
+  expect(within(popover).getByText('Tracking under LTWL-5717 [Validating]')).toBeInTheDocument();
 });
 
 it('shows distinct CVE counts with status icons in workflow order', () => {

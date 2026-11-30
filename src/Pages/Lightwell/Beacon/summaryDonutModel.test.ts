@@ -32,11 +32,11 @@ describe('Beacon summary donut model', () => {
     expect(getInPipelineCount(counts)).toBe(13 + 2 + 3);
   });
 
-  it('builds slices in order: On Hold, No remediation, In Pipeline', () => {
+  it('builds slices in order: On hold, No remediation, In pipeline', () => {
     const { data } = getBeaconSummaryDonutModel(statusCounts);
 
     expect(data).toEqual([
-      { x: 'On Hold', y: 3 },
+      { x: 'On hold', y: 3 },
       { x: NO_REMEDIATION_LABEL, y: 7 },
       { x: IN_PIPELINE_LABEL, y: 13 },
     ]);
@@ -51,7 +51,7 @@ describe('Beacon summary donut model', () => {
     );
 
     expect(colorBySlice).toEqual({
-      'On Hold': matchStatus.partial,
+      'On hold': matchStatus.partial,
       [NO_REMEDIATION_LABEL]: matchStatus.none,
       [IN_PIPELINE_LABEL]: matchStatus.exact,
     });

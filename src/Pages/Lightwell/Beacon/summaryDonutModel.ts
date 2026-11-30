@@ -8,7 +8,7 @@ import {
   statusLabel,
 } from './constants';
 
-export const IN_PIPELINE_LABEL = 'In Pipeline';
+export const IN_PIPELINE_LABEL = 'In pipeline';
 
 type StatusCounts = Record<string, number> | undefined;
 
@@ -23,7 +23,7 @@ const SLICE_COLOR: Record<'onHold' | 'noRemediation' | 'inPipeline', LwMatchStat
 /**
  * Everything that is neither On Hold nor Unremediated, so the three slices always add up
  * to the Total.
- * TODO(LWLP-4894, Matej): Upstreaming / Published are folded into In Pipeline for now.
+ * TODO(LWLP-4894, Matej): Upstreaming / Published are folded into In pipeline for now.
  * Open product question: do they join the pipeline (and does Lightwell Network get
  * replaced or renamed, e.g. "pre-disclose")? Revisit once that is decided.
  */
@@ -35,7 +35,7 @@ export const getInPipelineCount = (statusCounts: StatusCounts): number =>
   );
 
 /**
- * Tooltip text: `On Hold: 3`. The kit has no default tooltip text, so Beacon passes this as
+ * Tooltip text: `On hold: 3`. The kit has no default tooltip text, so Beacon passes this as
  * `getLabel`. It matches the kit's default legend row text, which Beacon does not override.
  */
 export const formatSummarySlice = ({ datum }: { datum: LwMetricsDonutDatum }): string =>

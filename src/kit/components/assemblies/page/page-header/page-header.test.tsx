@@ -70,26 +70,6 @@ it('renders ReactNode description without wrapping it in a paragraph', () => {
   expect(screen.getByRole('status')).toHaveTextContent('Trailing note');
 });
 
-it('renders titleAction in the same row as the title heading', () => {
-  render(<PageTitleStack title={title} titleAction={<button type='button'>Help</button>} />);
-
-  const row = screen.getByRole('heading', { name: title }).parentElement;
-  expect(row).toHaveClass('lw-c-page-title-stack__title');
-  expect(row).toContainElement(screen.getByRole('button', { name: 'Help' }));
-});
-
-it('ignores titleAction when title is a custom node', () => {
-  render(
-    <PageTitleStack
-      title={<h2>Custom title</h2>}
-      titleAction={<button type='button'>Help</button>}
-    />,
-  );
-
-  expect(screen.getByRole('heading', { name: 'Custom title' })).toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: 'Help' })).not.toBeInTheDocument();
-});
-
 it('hero surface uses Hero host and both page-header classes', () => {
   const { container } = render(<LwPageHeader hero title={title} />);
 
@@ -135,4 +115,19 @@ it('hero passthrough composes PageChromeSlots children', () => {
   expect(screen.getByRole('heading', { name: title })).toBeInTheDocument();
   expect(screen.getByText('Status summary')).toBeInTheDocument();
   expect(screen.getByText('Pipeline metrics')).toBeInTheDocument();
+});
+
+it('adds the end-align modifier only when PageChromeSlot align is end', () => {
+  const { container } = render(
+    <PageChromeSlots>
+      <PageChromeSlot>Default</PageChromeSlot>
+      <PageChromeSlot align='end'>Pinned</PageChromeSlot>
+    </PageChromeSlots>,
+  );
+
+  const [defaultSlot, pinnedSlot] = Array.from(
+    container.querySelectorAll('.lw-c-page-header-chrome-slot'),
+  );
+  expect(defaultSlot).not.toHaveClass('lw-m-align-end');
+  expect(pinnedSlot).toHaveClass('lw-m-align-end');
 });

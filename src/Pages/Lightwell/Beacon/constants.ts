@@ -21,6 +21,8 @@ export function statusLabel(status: string): string {
   switch (status) {
     case UNREMEDIATED_STATUS:
       return NO_REMEDIATION_LABEL;
+    case 'On Hold':
+      return 'On hold';
     case 'Fix in Progress':
       return 'Fix in progress';
     case 'Validation':

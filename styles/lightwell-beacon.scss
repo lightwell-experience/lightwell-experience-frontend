@@ -102,3 +102,43 @@
   max-width: 360px;
   min-width: 0;
 }
+
+// Status Summary panel: donut (+ legend) on the left, "Pipeline" title and stepper on the
+// right. The donut spans both rows, so the Pipeline title lines up with the donut's top edge
+// and the stepper sits below it. Below the lg breakpoint (62rem) everything stacks.
+.lightwell-beacon-summary {
+  margin-block: var(--pf-t--global--spacer--lg);
+}
+
+.lightwell-beacon-summary__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--pf-t--global--spacer--lg) var(--pf-t--global--spacer--2xl);
+
+  @media (min-width: 62rem) {
+    // lg
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+}
+
+.lightwell-beacon-summary__donut {
+  @media (min-width: 62rem) {
+    // lg
+    grid-row: 1 / span 2;
+    // Top-align the ring with the "Remediation pipeline" title. Without this the donut host
+    // stretches when the stepper is taller than the ring and its flex centering pushes the
+    // ring down.
+    align-self: start;
+  }
+}
+
+.lightwell-beacon-summary__pipeline-title {
+  display: flex;
+  align-items: center;
+  gap: var(--pf-t--global--spacer--sm);
+}
+
+.lightwell-beacon-summary__stepper {
+  align-self: center;
+}

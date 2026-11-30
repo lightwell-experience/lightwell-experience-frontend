@@ -6,9 +6,10 @@
 ## Why it exists
 
 Reusable **metrics stepper** for Lightwell: hydratable progress metrics any page
-can drop in. Not Beacon-specific. Beacon mounts via `LwPageHeader hero` children
-composition (`PageChromeSlots`) and maps domain → `stepIcon` colors; the kit
-unit stays product-agnostic.
+can drop in. Not Beacon-specific. Beacon mounts it in its Status Summary card
+(beside the donut, under the Pipeline title) and maps domain → `stepIcon` colors;
+the kit unit stays product-agnostic and works in any container, including a
+`LwPageHeader hero` chrome row.
 
 ## What it can do
 

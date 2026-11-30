@@ -7,6 +7,7 @@ import RhUiInProgressIcon from '@patternfly/react-icons/dist/esm/icons/rh-ui-in-
 import RhUiPendingIcon from '@patternfly/react-icons/dist/esm/icons/rh-ui-pending-icon';
 
 import type { LwMetricsStep } from 'kit/components/assemblies';
+import type { LwListItem } from 'kit/components/primitives';
 import type { LwStepIconColorKey } from 'kit/lightwell.config';
 
 import { STATUSES, STATUS_DESCRIPTIONS, statusLabel } from './constants';
@@ -51,3 +52,15 @@ export function buildPipelineMetricSteps(
     };
   });
 }
+
+export const PIPELINE_HELP_HEADER = 'Remediation pipeline statuses';
+
+/** Pipeline help popover body — one item per stepper stage, hydrated into kit `LwList`. */
+export const PIPELINE_HELP_ITEMS: LwListItem[] = STATUSES.map((status) => ({
+  id: status,
+  children: (
+    <>
+      <strong>{statusLabel(status)}:</strong> {STATUS_DESCRIPTIONS[status]}
+    </>
+  ),
+}));

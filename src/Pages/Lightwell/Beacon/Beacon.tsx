@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRemoteHook } from '@scalprum/react-core';
 import { useFlag } from '@unleash/proxy-client-react';
 import {
+  CardBody,
+  CardHeader,
   EmptyStateActions,
   EmptyStateBody,
   EmptyStateFooter,
@@ -9,8 +11,8 @@ import {
   FormGroup,
   PageSection,
 } from '@patternfly/react-core';
-import UserIcon from '@patternfly/react-icons/dist/esm/icons/user-icon';
 import HelpIcon from '@patternfly/react-icons/dist/esm/icons/help-icon';
+import UserIcon from '@patternfly/react-icons/dist/esm/icons/user-icon';
 
 import useDebounce from 'Hooks/useDebounce';
 import { usePaginationLocalStorage } from 'Hooks/tables/usePaginationLocalStorage';
@@ -31,6 +33,7 @@ import {
 import { LwMetricsDonutChart } from 'kit/components/assemblies/metrics/donut/metrics-donut-chart';
 import {
   LwButton,
+  LwCard,
   LwCheckbox,
   LwEmptyState,
   LwForm,
@@ -42,10 +45,9 @@ import {
 } from 'kit/components/primitives';
 
 import { lightwellBeaconPerPageKey } from 'Pages/Lightwell/constants';
-import { FILTER_STATUSES, SEVERITIES, SLA_POLICY_HEADER, statusLabel } from './constants';
-import { buildPipelineMetricSteps } from './pipeline';
+import { FILTER_STATUSES, SEVERITIES, statusLabel } from './constants';
+import { buildPipelineMetricSteps, PIPELINE_HELP_HEADER, PIPELINE_HELP_ITEMS } from './pipeline';
 import { formatSummarySlice, getBeaconSummaryDonutModel } from './summaryDonutModel';
-import { SLA_POLICY_ITEMS } from './slaPolicyItems';
 import type { Severity, Status, Vulnerability } from './types';
 import { useBeaconExport } from './hooks/useBeaconExport';
 import { getVulnerabilityTableCellProps } from './components/vulnerabilityTableStickyColumns';
@@ -70,6 +72,10 @@ import '../../../../styles/lightwell-beacon.scss';
 // Fixed ring size (px) for the status summary donut. No measuring: the donut slot never
 // needs the ring to scale.
 const SUMMARY_DONUT_SIZE = 220;
+
+// Heading ids the Status Summary card and the pipeline stepper are labelled by.
+const SUMMARY_TITLE_ID = 'lightwell-beacon-summary-title';
+const PIPELINE_TITLE_ID = 'lightwell-beacon-pipeline-title';
 
 const DROP_LAST_CHROME_SEGMENT_OPTIONS = { dropLastChromeSegment: true };
 
@@ -374,7 +380,6 @@ const Beacon = () => {
   );
 
   const showCustomerEmpty = !selectedCustomerId && !isLoadingCustomers;
-  const slaPolicyBody = <LwList items={SLA_POLICY_ITEMS} />;
 
   return (
     <>
@@ -383,17 +388,6 @@ const Beacon = () => {
           <PageChromeSlot>
             <PageTitleStack
               title='Beacon'
-              titleAction={
-                <LwPopover
-                  hasHeader={SLA_POLICY_HEADER}
-                  hasBody={slaPolicyBody}
-                  hasTrigger={
-                    <LwButton isCircle variant='plain' aria-label='SLA help'>
-                      <HelpIcon />
-                    </LwButton>
-                  }
-                />
-              }
               description={
                 <>
                   Track your Lightwell submissions from initial review to fix availability.
@@ -419,7 +413,7 @@ const Beacon = () => {
                 <EmptyStateFooter>
                   <EmptyStateActions>
                     <LwMenu
-                      label={selectedCustomerId ?? 'Select customer ID'}
+                      label='Select customer ID'
                       toggleProps={{
                         ouiaId: 'customer-id-select-toggle',
                         size: 'lg',
@@ -435,18 +429,49 @@ const Beacon = () => {
                 </EmptyStateBody>
               </LwEmptyState>
             </PageChromeSlot>
+          ) : selectedCustomerId ? (
+            <PageChromeSlot align='end'>
+              <LwButtonGroup>
+                <LwMenu
+                  fieldLabel='Customer ID'
+                  label={selectedCustomerId}
+                  toggleProps={{ variant: 'primary', ouiaId: 'customer-id-select-toggle' }}
+                  isDisabled={customerIdMenuItems.length === 0}
+                  items={customerIdMenuItems}
+                />
+                {showExport ? (
+                  <LwMenu
+                    label='Export'
+                    busyLabel='Exporting'
+                    isBusy={isExportBusy}
+                    toggleProps={{ variant: 'secondary', ouiaId: 'lightwell-beacon-export-toggle' }}
+                    popperProps={{ position: 'right' }}
+                    items={exportItems}
+                  />
+                ) : null}
+              </LwButtonGroup>
+            </PageChromeSlot>
           ) : null}
         </PageChromeSlots>
-        {selectedCustomerId ? (
-          <PageChromeSlots>
-            {/* TODO(LWLP-5615): replace inline slot sizing (flex, alignItems stretch so the
-                unhydrated stepper spans its slot) and the donut's end margin with an explicit
-                PageChromeSlot prop. The margin adds one extra chrome gap, standing in for the
-                stepper's trailing step margin that no longer pads the donut-to-stepper gap. */}
-            <PageChromeSlot
-              style={{ flex: 'none', marginInlineEnd: 'var(--lw-space--page-chrome-gap)' }}
-            >
+      </LwPageHeader>
+      {selectedCustomerId ? (
+        <PageSection
+          data-ouia-component-id='lightwell-beacon-summary'
+          padding={{ default: 'noPadding' }}
+        >
+          <LwCard
+            component='section'
+            className='lightwell-beacon-summary'
+            aria-labelledby={SUMMARY_TITLE_ID}
+          >
+            <CardHeader>
+              <LwTitle id={SUMMARY_TITLE_ID} headingLevel='h2'>
+                {`Status Summary: ${selectedCustomerId}`}
+              </LwTitle>
+            </CardHeader>
+            <CardBody className='lightwell-beacon-summary__body'>
               <LwLoaded
+                className='lightwell-beacon-summary__donut'
                 isLoaded={!isLoading}
                 fallback={
                   <LwSkeleton
@@ -457,6 +482,7 @@ const Beacon = () => {
                 }
               >
                 <LwMetricsDonutChart
+                  className='lightwell-beacon-summary__donut'
                   data={summaryDonut.data}
                   colorScale={summaryDonut.colorScale}
                   getLabel={formatSummarySlice}
@@ -470,41 +496,31 @@ const Beacon = () => {
                   legendPosition='responsive'
                 />
               </LwLoaded>
-            </PageChromeSlot>
-            <PageChromeSlot style={{ flex: 1, alignItems: 'stretch', justifyContent: 'center' }}>
+              <div className='lightwell-beacon-summary__pipeline-title'>
+                <LwTitle id={PIPELINE_TITLE_ID} headingLevel='h3'>
+                  Remediation pipeline
+                </LwTitle>
+                <LwPopover
+                  hasHeader={PIPELINE_HELP_HEADER}
+                  hasBody={<LwList items={PIPELINE_HELP_ITEMS} />}
+                  hasTrigger={
+                    <LwButton isCircle variant='plain' aria-label='Remediation pipeline help'>
+                      <HelpIcon />
+                    </LwButton>
+                  }
+                />
+              </div>
               <LwMetricsStepper
+                className='lightwell-beacon-summary__stepper'
                 isHorizontal
-                aria-label='Submission pipeline metrics'
+                aria-labelledby={PIPELINE_TITLE_ID}
                 isHydrated={isPipelineHydrated}
                 steps={pipelineMetricSteps}
               />
-            </PageChromeSlot>
-          </PageChromeSlots>
-        ) : null}
-      </LwPageHeader>
-      <PageSection data-ouia-component-id='lightwell-beacon-controls'>
-        {selectedCustomerId ? (
-          <LwButtonGroup>
-            <LwMenu
-              fieldLabel='Customer ID'
-              label={selectedCustomerId}
-              toggleProps={{ variant: 'primary', ouiaId: 'customer-id-select-toggle' }}
-              isDisabled={customerIdMenuItems.length === 0}
-              items={customerIdMenuItems}
-            />
-            {showExport ? (
-              <LwMenu
-                label='Export'
-                busyLabel='Exporting'
-                isBusy={isExportBusy}
-                toggleProps={{ variant: 'secondary', ouiaId: 'lightwell-beacon-export-toggle' }}
-                popperProps={{ position: 'right' }}
-                items={exportItems}
-              />
-            ) : null}
-          </LwButtonGroup>
-        ) : null}
-      </PageSection>
+            </CardBody>
+          </LwCard>
+        </PageSection>
+      ) : null}
       <PageSection
         data-ouia-component-id='lightwell-beacon-page'
         padding={{ default: 'noPadding' }}

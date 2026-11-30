@@ -103,7 +103,7 @@ jobs:
           retention-days: 10
 
       - name: Notify Slack on failure
-        uses: slackapi/slack-github-action@v3.0.3
+        uses: slackapi/slack-github-action@v3.0.5
         if: ${{ failure() && github.event_name == 'schedule' && !cancelled() }}
         with:
           webhook: ${{ env.SLACK_WEBHOOK_URL }}

@@ -104,18 +104,6 @@ function formatDateTime(value: string): string {
   return `${pad(date.getMonth() + 1)}-${pad(date.getDate())}-${date.getFullYear()} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
-function mapSeverity(severity: string): Severity {
-  if (severity === 'Low') {
-    return 'Minor';
-  }
-
-  return severity as Severity;
-}
-
-function mapSeverityToApi(severity: Severity): string {
-  return severity === 'Minor' ? 'Low' : severity;
-}
-
 /**
  * The API sends On Hold reasons as final customer-facing text, already in display order.
  * Only tidy them: trim, drop blanks, and remove repeats (the first one wins). Returns
@@ -155,7 +143,7 @@ export function mapLightwellVulnerability(
     title: vulnerability.title ?? '',
     cwe: vulnerability.cwe ?? '',
     description: vulnerability.description ?? '',
-    severity: mapSeverity(vulnerability.severity),
+    severity: vulnerability.severity as Severity,
     cvss: vulnerability.cvss ?? 0,
     cvssVector: vulnerability.cvss_vector,
     exploitTested: vulnerability.exploit_tested,
@@ -198,7 +186,7 @@ export function buildVulnerabilityQueryParams(
   };
 
   if (filters?.severities?.length) {
-    params.severity = filters.severities.map(mapSeverityToApi).join(',');
+    params.severity = filters.severities.join(',');
   }
   if (filters?.statuses?.length) {
     params.status = filters.statuses.join(',');

@@ -72,7 +72,7 @@ export const lightwellConfig = {
    */
   vulnerabilitySeverity: {
     /** Ordered most to least severe. Matches backend CveCount bucket keys. */
-    scale: ['Critical', 'Important', 'Moderate', 'Minor'] as const,
+    scale: ['Critical', 'Important', 'Moderate', 'Low'] as const,
   },
 } as const;
 
@@ -81,7 +81,7 @@ export type LwMatchStatusColorKey = keyof typeof lightwellConfig.colors.matchSta
 export type LwStepIconColorKey = keyof typeof lightwellConfig.colors.stepIcon;
 
 /**
- * Vulnerability severity — `'Critical' | 'Important' | 'Moderate' | 'Minor'`.
+ * Vulnerability severity — `'Critical' | 'Important' | 'Moderate' | 'Low'`.
  * Derived from `lightwellConfig.vulnerabilitySeverity.scale`; import from here
  * rather than declaring a local type per page.
  */

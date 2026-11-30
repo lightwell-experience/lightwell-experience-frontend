@@ -52,10 +52,6 @@ export function statusReason(
   return vulnerability.resolutionReason;
 }
 
-export function severityLabel(severity: Severity): string {
-  return severity === 'Minor' ? 'Low' : severity;
-}
-
 type DuplicateTracking = Pick<Vulnerability, 'duplicateOf' | 'duplicateOfStatus'>;
 
 /** Customer-facing link to the canonical tracker, e.g. `Tracking under LTWL-5717 [Submitted]`. */

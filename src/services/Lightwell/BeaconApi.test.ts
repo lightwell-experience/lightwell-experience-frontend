@@ -139,13 +139,13 @@ describe('mapLightwellVulnerability', () => {
     ).toBeUndefined();
   });
 
-  it('maps Low severity to Minor', () => {
+  it('keeps the Red Hat severity value from the API', () => {
     const mapped = mapLightwellVulnerability({
       ...baseVulnerability,
       severity: 'Low',
     });
 
-    expect(mapped.severity).toBe('Minor');
+    expect(mapped.severity).toBe('Low');
   });
 
   it('maps published_versions and defaults a missing array to empty', () => {

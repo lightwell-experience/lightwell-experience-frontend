@@ -356,9 +356,9 @@ const Beacon = () => {
   const activeFilterCount = vulnerabilityFilterCount + (filterAddressed ? 1 : 0);
 
   const itemCount = displayMeta?.count ?? 0;
-  // Export has nothing to export at 0 settled rows. Placeholder data keeps the previous count, so
-  // Export doesn't flicker while a refetch is in flight; stay visible while the first load runs.
-  const showExport = isLoading || itemCount > 0 || filterAddressed;
+  // Keep the disabled export control visible in package view. In vulnerability view,
+  // show it while loading or when there are rows to export.
+  const showExport = isPackageView || isLoading || itemCount > 0;
 
   const packageRows = useMemo(
     () => packageQuery.data?.packages.map(buildPackageRow) ?? [],
@@ -651,7 +651,8 @@ const Beacon = () => {
               />
               {showExport ? (
                 <LwMenu
-                  label={isPackageView ? 'Export vulnerabilities' : 'Export'}
+                  label='Export'
+                  isDisabled={isPackageView}
                   busyLabel='Exporting'
                   isBusy={isExportBusy}
                   toggleProps={{ variant: 'secondary', ouiaId: 'lightwell-beacon-export-toggle' }}

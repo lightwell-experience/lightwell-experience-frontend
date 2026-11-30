@@ -830,6 +830,14 @@ const drawerStatuses = (panel: HTMLElement) =>
     cell.querySelector('[aria-label]')?.getAttribute('aria-label'),
   );
 
+it('disables export in package view and restores it in vulnerability view', async () => {
+  const { user } = await renderPackageView();
+  expect(screen.getByRole('button', { name: 'Export' })).toBeDisabled();
+
+  await user.click(screen.getByRole('button', { name: 'Vulnerabilities' }));
+  expect(screen.getByRole('button', { name: 'Export' })).toBeEnabled();
+});
+
 it('opens a package drawer listing the package CVEs in pipeline order', async () => {
   const { user, toggles } = await renderPackageView();
   expect(toggles).toHaveLength(2);

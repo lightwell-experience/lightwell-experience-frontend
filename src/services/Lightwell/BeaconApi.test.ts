@@ -2,6 +2,8 @@ import axios from 'axios';
 
 import {
   getBeaconStatus,
+  getBeaconPackages,
+  getBeaconPackageVulnerabilities,
   getLtwlsuptTicketIds,
   getVulnerabilities,
   mapLightwellVulnerability,
@@ -255,5 +257,137 @@ describe('getVulnerabilities', () => {
     expect(result.vulnerabilities).toHaveLength(1);
 
     get.mockRestore();
+  });
+});
+
+describe('Beacon package endpoints', () => {
+  const summary = {
+    vulnerability_count: 3,
+    highest_severity: 'Low',
+    status_counts: { 'Lightwell Network': 3 },
+    highest_published_version: '1.2+rhlw.1',
+  };
+
+  it('sends list filters and pagination and maps package and vulnerability totals separately', async () => {
+    const get = jest.spyOn(axios, 'get').mockResolvedValue({
+      data: {
+        data: [
+          {
+            ...summary,
+            ecosystem: 'javascript',
+            component_name: '@scope/pkg',
+            component_version: '1.2',
+            severity_counts: { Critical: 0, Important: 0, Moderate: 0, Low: 3 },
+          },
+        ],
+        meta: {
+          count: 50,
+          vulnerability_summary: {
+            count: 140,
+            critical_count: 4,
+            status_counts: { 'Lightwell Network': 140 },
+          },
+        },
+      },
+    });
+
+    try {
+      const result = await getBeaconPackages(
+        'customer&1',
+        {
+          search: '@scope/pkg + patch',
+          severities: ['Minor'],
+          statuses: ['Lightwell Network'],
+          ltwlsuptTicketIds: ['LTWLSUPT-42'],
+          flags: ['duplicate'],
+        },
+        { limit: 10, offset: 20 },
+        true,
+      );
+      const url = new URL(get.mock.calls[0][0], 'https://example.test');
+      expect(url.pathname).toBe('/api/content-sources/v1/lightwell/beacon/packages/');
+      expect(Object.fromEntries(url.searchParams)).toEqual({
+        customer_id: 'customer&1',
+        search: '@scope/pkg + patch',
+        severity: 'Low',
+        status: 'Lightwell Network',
+        ltwlsupt_ticket_id: 'LTWLSUPT-42',
+        flag: 'duplicate',
+        limit: '10',
+        offset: '20',
+        all_addressed: 'true',
+      });
+      expect(result).toMatchObject({
+        count: 50,
+        summary: { count: 140, criticalCount: 4, statusCounts: { 'Lightwell Network': 140 } },
+        packages: [
+          {
+            componentName: '@scope/pkg',
+            highestSeverity: 'Minor',
+            highestPublishedVersion: '1.2+rhlw.1',
+            severityCounts: { critical: 0, important: 0, moderate: 0, low: 3 },
+          },
+        ],
+      });
+    } finally {
+      get.mockRestore();
+    }
+  });
+
+  it('preserves exact package identity including an empty version and uses the detail metadata', async () => {
+    const get = jest.spyOn(axios, 'get').mockResolvedValue({
+      data: {
+        data: [
+          {
+            uuid: 'record-1',
+            vulnerability_id: 'CVE-2026-1234',
+            severity: 'Low',
+            status: 'On Hold',
+            last_updated: '2026-08-17T08:17:00Z',
+            published_versions: [],
+            resolution_reason: ' Awaiting input ',
+          },
+        ],
+        meta: { ...summary, count: 4 },
+      },
+    });
+
+    try {
+      const result = await getBeaconPackageVulnerabilities(
+        'customer',
+        {
+          ecosystem: '',
+          componentName: '@scope/pkg&name',
+          componentVersion: '',
+        },
+        { limit: 1, offset: 2 },
+      );
+      const url = new URL(get.mock.calls[0][0], 'https://example.test');
+      expect(url.pathname).toBe(
+        '/api/content-sources/v1/lightwell/beacon/packages/vulnerabilities/',
+      );
+      expect(Object.fromEntries(url.searchParams)).toEqual({
+        customer_id: 'customer',
+        ecosystem: '',
+        component_name: '@scope/pkg&name',
+        component_version: '',
+        limit: '1',
+        offset: '2',
+      });
+      expect(result).toMatchObject({
+        count: 4,
+        summary: { vulnerabilityCount: 3, highestPublishedVersion: '1.2+rhlw.1' },
+        vulnerabilities: [
+          {
+            vulnerabilityId: 'CVE-2026-1234',
+            severity: 'Minor',
+            lastUpdated: '08-17-2026 08:17',
+            resolutionReason: 'Awaiting input',
+          },
+        ],
+      });
+    } finally {
+      get.mockRestore();
+    }
   });
 });

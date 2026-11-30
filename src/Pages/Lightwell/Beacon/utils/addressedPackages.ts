@@ -1,6 +1,8 @@
 import type { Vulnerability } from '../types';
 
-export function packageIdentity(vulnerability: Vulnerability): string {
+export function packageIdentity(
+  vulnerability: Pick<Vulnerability, 'ecosystem' | 'componentName' | 'componentVersion'>,
+): string {
   return JSON.stringify([
     vulnerability.ecosystem,
     vulnerability.componentName,

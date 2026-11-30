@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { useRemoteHook } from '@scalprum/react-core';
 import { useFlag } from '@unleash/proxy-client-react';
 import {
+  Alert,
   Backdrop,
   DescriptionList,
   DescriptionListDescription,
@@ -59,12 +60,12 @@ import { buildPipelineMetricSteps } from './pipeline';
 import { formatSummarySlice, getBeaconSummaryDonutModel } from './summaryDonutModel';
 import { SLA_POLICY_ITEMS } from './slaPolicyItems';
 import {
-  buildPackageRows,
+  buildPackageRow,
+  PACKAGE_VULNERABILITIES_PER_PAGE,
   createDefaultPackageColumns,
   PACKAGE_COLUMNS,
   PackageDetails,
 } from './utils/packageTableRows';
-import { getAddressedPackageIds, packageIdentity } from './utils/addressedPackages';
 import type { Severity, Status, Vulnerability } from './types';
 import { useBeaconExport } from './hooks/useBeaconExport';
 import { getVulnerabilityTableCellProps } from './components/vulnerabilityTableStickyColumns';
@@ -76,7 +77,8 @@ import {
 } from 'services/Lightwell/BeaconApi';
 import {
   useBeaconStatusQuery,
-  useBeaconVulnerabilitiesQuery,
+  useBeaconPackagesQuery,
+  useBeaconPackageVulnerabilitiesQuery,
   useLtwlsuptTicketIdsQuery,
 } from 'services/Lightwell/BeaconQueries';
 import { useCustomerIdsQuery } from 'services/Lightwell/CustomerQueries';
@@ -189,6 +191,8 @@ const Beacon = () => {
 
   const [selectedCustomerId, setSelectedCustomerId] = useState<string>();
   const [selectedPackageId, setSelectedPackageId] = useState<string>();
+  const [detailPage, setDetailPage] = useState(1);
+  const [detailPerPage, setDetailPerPage] = useState(PACKAGE_VULNERABILITIES_PER_PAGE);
   const [view, setView] = useState<'vulnerabilities' | 'packages'>('vulnerabilities');
   const isPackageView = view === 'packages';
   const [allAddressed, setAllAddressed] = useState(false);
@@ -286,49 +290,32 @@ const Beacon = () => {
   // TODO: pass sort params to the API query when backend supports it.
   // Wire `onSortChange` on LwDataView when that work begins.
 
-  const {
-    data: displayData,
-    isLoading: isLoadingDisplay,
-    isPlaceholderData,
-    isError,
-    error,
-  } = useBeaconData(selectedCustomerId, queryFilters, isPackageView ? undefined : pagination);
-  // The customer's collection with no display filters applied. Two package-view
-  // features need the whole thing: All addressed, and the drawer, which reports a
-  // package in full rather than the slice the filters left in the table. Unfiltered
-  // its key matches the main package query, so React Query shares one fetch.
-  const completeVulnerabilities = useBeaconVulnerabilitiesQuery(
-    selectedCustomerId,
-    undefined,
-    undefined,
-    { enabled: Boolean(selectedCustomerId && isPackageView) },
+  const vulnerabilityQuery = useBeaconData(
+    isPackageView ? undefined : selectedCustomerId,
+    queryFilters,
+    pagination,
   );
-  // Only All addressed makes the table wait on it — the drawer degrades to the
-  // filtered grouping instead of blocking the rows behind a second request.
-  const eligibilityPending =
-    filterAddressed && (!completeVulnerabilities.data || completeVulnerabilities.isPlaceholderData);
+  const packageQuery = useBeaconPackagesQuery(
+    isPackageView ? selectedCustomerId : undefined,
+    queryFilters,
+    pagination,
+    filterAddressed,
+  );
+  const displayQuery = isPackageView ? packageQuery : vulnerabilityQuery;
+  const { isLoading, isPlaceholderData, isError, error } = displayQuery;
   const { data: ltwlsuptTicketIds = [] } = useLtwlsuptTicketIdsQuery(selectedCustomerId);
   const { data: lastUpdated } = useBeaconStatusQuery();
 
-  // Placeholder (stale) rows are passed through to LwDataView as isPlaceholderData,
-  // not folded into isLoading — the assembly keeps the toolbar/panel mounted and
-  // shows the stale rows during a refetch rather than flashing the skeleton and
-  // dropping focus (D28). Same handling for both views.
-  const isLoading = !displayData && isLoadingDisplay;
-
-  if (isError) throw error;
-  if (filterAddressed && completeVulnerabilities.isError) throw completeVulnerabilities.error;
-
-  const filteredVulns = displayData?.vulnerabilities ?? [];
-  const displayMeta = displayData?.meta;
-  const summaryTotal = displayMeta?.count ?? filteredVulns.length;
+  const filteredVulns = vulnerabilityQuery.data?.vulnerabilities ?? [];
+  const displayMeta = isPackageView ? packageQuery.data?.summary : vulnerabilityQuery.data?.meta;
+  const summaryTotal = displayMeta?.count ?? 0;
   const summaryDonut = getBeaconSummaryDonutModel(displayMeta?.statusCounts);
 
   const { isBusy: isExportBusy, items: exportItems } = useBeaconExport({
     customerId: selectedCustomerId,
     filters: queryFilters,
     visibleColumns: getVisibleVulnerabilityColumns(columns),
-    itemCount: displayMeta?.count ?? 0,
+    itemCount: isPackageView ? 0 : (displayMeta?.count ?? 0),
     lastUpdated: lastUpdated ?? undefined,
   });
 
@@ -371,53 +358,33 @@ const Beacon = () => {
   const itemCount = displayMeta?.count ?? 0;
   // Export has nothing to export at 0 settled rows. Placeholder data keeps the previous count, so
   // Export doesn't flicker while a refetch is in flight; stay visible while the first load runs.
-  const showExport = isLoading || itemCount > 0;
+  const showExport = isLoading || itemCount > 0 || filterAddressed;
 
-  // Grouping is only ever rendered by the package view; the vulnerability view
-  // would otherwise rebuild every group on each data change and show none.
-  const addressedPackageIds = useMemo(
-    () => getAddressedPackageIds(completeVulnerabilities.data?.vulnerabilities ?? []),
-    [completeVulnerabilities.data],
+  const packageRows = useMemo(
+    () => packageQuery.data?.packages.map(buildPackageRow) ?? [],
+    [packageQuery.data],
   );
-  const packageRows = useMemo(() => {
-    if (!isPackageView || eligibilityPending) return [];
-    const vulnerabilities = filterAddressed
-      ? filteredVulns.filter((v) => addressedPackageIds.has(packageIdentity(v)))
-      : filteredVulns;
-    return buildPackageRows(vulnerabilities);
-  }, [isPackageView, eligibilityPending, filterAddressed, filteredVulns, addressedPackageIds]);
-
-  // The same grouping over the unfiltered collection — what the drawer reports.
-  const completePackageRows = useMemo(
-    () =>
-      isPackageView && completeVulnerabilities.data
-        ? buildPackageRows(completeVulnerabilities.data.vulnerabilities)
-        : undefined,
-    [isPackageView, completeVulnerabilities.data],
-  );
-
-  // Two different questions. The filtered table answers whether the drawer is
-  // open at all — a package the filters excluded is no longer there to be looking
-  // at. The complete collection answers what the drawer says once it is open, so
-  // a package opened under a Published-only filter still lists every one of its
-  // CVEs. Until that collection settles (or if it fails outright) the filtered
-  // grouping stands in, so the drawer always has something to show.
   const listedPackage = packageRows.find(({ id }) => id === selectedPackageId);
-  const selectedPackage = listedPackage
-    ? (completePackageRows?.find(({ id }) => id === selectedPackageId) ?? listedPackage)
-    : undefined;
+  const detailQuery = useBeaconPackageVulnerabilitiesQuery(selectedCustomerId, listedPackage?.pkg, {
+    limit: detailPerPage,
+    offset: (detailPage - 1) * detailPerPage,
+  });
+  const detailSummary = detailQuery.data?.summary;
+  const selectedPackage =
+    listedPackage && detailSummary
+      ? buildPackageRow({ ...listedPackage.pkg, ...detailSummary })
+      : listedPackage;
   const closePackageDetails = useCallback(() => setSelectedPackageId(undefined), []);
   const packageDrawer = useDrawerOverlay({
     isExpanded: Boolean(selectedPackage),
     onClose: closePackageDetails,
   });
 
-  // A filter, search or All addressed that excludes the open package closes the
-  // drawer on its own — `selectedPackage` stops resolving. Drop the id with it,
-  // or undoing that filter silently reopens a package the user never reselected.
   useEffect(() => {
-    if (selectedPackageId && !selectedPackage) setSelectedPackageId(undefined);
-  }, [selectedPackageId, selectedPackage]);
+    if (selectedPackageId && !listedPackage && !packageQuery.isFetching) {
+      setSelectedPackageId(undefined);
+    }
+  }, [selectedPackageId, listedPackage, packageQuery.isFetching]);
 
   const packageSeverity = selectedPackage?.severity;
 
@@ -516,7 +483,11 @@ const Beacon = () => {
                   aria-controls={
                     packageDrawer.isOverlayMounted ? 'beacon-package-drawer' : undefined
                   }
-                  onClick={() => setSelectedPackageId(id)}
+                  onClick={() => {
+                    setDetailPage(1);
+                    setDetailPerPage(PACKAGE_VULNERABILITIES_PER_PAGE);
+                    setSelectedPackageId(id);
+                  }}
                 >
                   {summary.package}
                 </LwButton>
@@ -526,7 +497,7 @@ const Beacon = () => {
           })),
         })),
         // Resident rows carry their own count — LwDataView derives it.
-        itemCount: undefined,
+        itemCount: packageQuery.data?.count ?? 0,
         manageColumns: {
           columns: packageColumns,
           onApply: applyPackageColumns,
@@ -555,6 +526,8 @@ const Beacon = () => {
 
   const showCustomerEmpty = !selectedCustomerId && !isLoadingCustomers;
   const slaPolicyBody = <LwList items={SLA_POLICY_ITEMS} />;
+
+  if (isError) throw error;
 
   return (
     <>
@@ -717,11 +690,8 @@ const Beacon = () => {
             rows={tableView.rows}
             manageColumns={tableView.manageColumns}
             indexBy='id'
-            // Package rows group the whole filtered result, so LwDataView owns
-            // paging and sorts across every package. The vulnerability view is
-            // server-paginated — its rows are one page and stay as given.
-            isResident={isPackageView}
-            isLoading={isLoading || eligibilityPending}
+            isResident={false}
+            isLoading={isLoading}
             isPlaceholderData={isPlaceholderData}
             emptyState={{
               // What the displayed rows were fetched with, not the live UI state: the search is
@@ -887,31 +857,65 @@ const Beacon = () => {
               panelContent={
                 selectedPackage && (
                   <>
-                    <LwTitle headingLevel='h3' size='lg' className='beacon-package-details-heading'>
-                      Details
-                    </LwTitle>
-                    <DescriptionList
-                      isHorizontal
-                      isCompact
-                      className='beacon-package-drawer-summary'
-                    >
-                      {PACKAGE_COLUMNS.filter(
-                        ({ key }) =>
-                          key === 'severityCounts' ||
-                          key === 'statuses' ||
-                          // A package with no fixed release has nothing to put
-                          // here — drop the row rather than print a bare term.
-                          (key === 'publishedVersions' && selectedPackage.hasPublishedVersion),
-                      ).map(({ key, cell }) => (
-                        <DescriptionListGroup key={key}>
-                          <DescriptionListTerm>{cell}</DescriptionListTerm>
-                          <DescriptionListDescription>
-                            {selectedPackage.summary[key]}
-                          </DescriptionListDescription>
-                        </DescriptionListGroup>
-                      ))}
-                    </DescriptionList>
-                    <PackageDetails key={selectedPackage.id} group={selectedPackage.group} />
+                    {detailSummary && (
+                      <>
+                        <LwTitle
+                          headingLevel='h3'
+                          size='lg'
+                          className='beacon-package-details-heading'
+                        >
+                          Details
+                        </LwTitle>
+                        <DescriptionList
+                          isHorizontal
+                          isCompact
+                          className='beacon-package-drawer-summary'
+                        >
+                          {PACKAGE_COLUMNS.filter(
+                            ({ key }) =>
+                              key === 'statuses' ||
+                              // A package with no fixed release has nothing to put
+                              // here — drop the row rather than print a bare term.
+                              (key === 'publishedVersions' && selectedPackage.hasPublishedVersion),
+                          ).map(({ key, cell }) => (
+                            <DescriptionListGroup key={key}>
+                              <DescriptionListTerm>{cell}</DescriptionListTerm>
+                              <DescriptionListDescription>
+                                {selectedPackage.summary[key]}
+                              </DescriptionListDescription>
+                            </DescriptionListGroup>
+                          ))}
+                        </DescriptionList>
+                      </>
+                    )}
+                    {detailQuery.isError && !detailQuery.data ? (
+                      <Alert
+                        isInline
+                        variant='danger'
+                        title='Unable to load package vulnerabilities'
+                      />
+                    ) : (
+                      <PackageDetails
+                        key={selectedPackage.id}
+                        pkg={selectedPackage.pkg}
+                        vulnerabilities={detailQuery.data?.vulnerabilities ?? []}
+                        count={detailQuery.data?.count ?? selectedPackage.pkg.vulnerabilityCount}
+                        hasPublishedVersion={selectedPackage.hasPublishedVersion}
+                        isLoading={detailQuery.isLoading}
+                        isPlaceholderData={detailQuery.isPlaceholderData}
+                        pagination={{
+                          widgetId: 'beacon-package-vulnerabilities',
+                          itemCount: detailQuery.data?.count ?? 0,
+                          page: detailPage,
+                          perPage: detailPerPage,
+                          onSetPage: (_event, nextPage) => setDetailPage(nextPage),
+                          onPerPageSelect: (_event, nextPerPage, nextPage) => {
+                            setDetailPerPage(nextPerPage);
+                            setDetailPage(nextPage);
+                          },
+                        }}
+                      />
+                    )}
                   </>
                 )
               }

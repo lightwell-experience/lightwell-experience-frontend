@@ -12,7 +12,7 @@ import { lightwellConfig } from 'kit/lightwell.config';
 import { CVE_SEVERITIES, renderCveSeverityIcon } from '../../Lens/utils/cveSeverity';
 import { BEACON_WORKFLOW, type Severity, type Status } from '../types';
 import { renderVulnerabilityTitle } from './vulnerabilityTableCells';
-import { severityLabel, statusLabel } from '../constants';
+import { severityLabel, statusDetail, statusLabel, vulnerabilityStatusLabel } from '../constants';
 import { formatEcosystem } from './vulnerabilityTableColumns';
 import { PublishedVersions } from '../components/PublishedVersions';
 import { getPipelineStepPresentation } from '../pipeline';
@@ -90,8 +90,8 @@ function iconCell(label: string, icon: ReactNode, className?: string) {
  * Status and severity read as icons alone — in a list sorted by status, those
  * two columns would otherwise spend width on labels that repeat down the page.
  *
- * A status carrying a resolution reason (only On Hold and No remediation ever
- * do) becomes a link-styled trigger and the reason opens in a popover. That
+ * A status with a reason or duplicate tracker becomes a link-styled trigger
+ * that opens the detail in a popover. That
  * keeps the column icon-narrow while still marking, at a glance, which rows
  * have something more to say. The dashed blue rule is drawn on the inner span
  * rather than the button — see `beacon-package-status-reason` for why. The
@@ -103,17 +103,18 @@ function renderDetailCell(columnKey: DetailColumnKey, v: BeaconPackageVulnerabil
     return iconCell(severityLabel(v.severity), severityIcon(v.severity));
   }
   if (columnKey === 'status') {
-    const label = statusLabel(v.status);
+    const label = vulnerabilityStatusLabel(v);
+    const detail = statusDetail(v);
     // Both forms wear `beacon-package-status-icon`, so the glyphs stay in one
     // column whether or not the row has a reason — the underline needs room
     // either side of the icon, and an unpadded one would sit left of the rest.
-    if (!v.resolutionReason) {
+    if (!detail) {
       return iconCell(label, statusIcon(v.status), 'beacon-package-status-icon');
     }
     return (
       <LwPopover
         hasHeader={label}
-        hasBody={v.resolutionReason}
+        hasBody={detail}
         hasTrigger={
           <LwButton variant='link' isInline aria-label={label}>
             <span className='beacon-package-status-icon beacon-package-status-reason'>

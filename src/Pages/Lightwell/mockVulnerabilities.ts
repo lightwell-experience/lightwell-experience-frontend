@@ -153,7 +153,7 @@ export const mockVulnerabilities: Vulnerability[] = [
     title: 'SSRF via redirect handling',
     cwe: 'CWE-918',
     description: 'Server-side request forgery through unvalidated redirects',
-    severity: 'Minor',
+    severity: 'Low',
     cvss: 3.7,
     cvssVector: 'CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:N/A:N',
     exploitTested: false,

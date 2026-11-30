@@ -53,7 +53,7 @@ describe('fetchData', () => {
       customerId: 'CID-01',
       limit: 50,
       offset: 100,
-      filters: { severities: ['Critical', 'Minor'] },
+      filters: { severities: ['Critical', 'Low'] },
     });
 
     expect(createAsyncRequest).toHaveBeenCalledWith('content-sources-backend', {

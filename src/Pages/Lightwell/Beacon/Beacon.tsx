@@ -42,13 +42,7 @@ import {
 } from 'kit/components/primitives';
 
 import { lightwellBeaconPerPageKey } from 'Pages/Lightwell/constants';
-import {
-  FILTER_STATUSES,
-  SEVERITIES,
-  severityLabel,
-  SLA_POLICY_HEADER,
-  statusLabel,
-} from './constants';
+import { FILTER_STATUSES, SEVERITIES, SLA_POLICY_HEADER, statusLabel } from './constants';
 import { buildPipelineMetricSteps } from './pipeline';
 import { formatSummarySlice, getBeaconSummaryDonutModel } from './summaryDonutModel';
 import { SLA_POLICY_ITEMS } from './slaPolicyItems';
@@ -567,7 +561,7 @@ const Beacon = () => {
                       <LwCheckbox
                         key={sev}
                         id={`severity-${sev}`}
-                        label={severityLabel(sev)}
+                        label={sev}
                         isChecked={selectedSeverities.has(sev)}
                         onChange={() => toggleSeverity(sev)}
                       />

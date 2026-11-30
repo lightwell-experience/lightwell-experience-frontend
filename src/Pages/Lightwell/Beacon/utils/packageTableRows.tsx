@@ -1,21 +1,21 @@
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
+import type {
+  BeaconPackage,
+  BeaconPackageIdentity,
+  BeaconPackageVulnerability,
+} from 'services/Lightwell/BeaconApi';
 
 import { LwDataView, type LwDataViewManageColumn } from 'kit/components/assemblies';
 import { LwButton, LwIcon, LwPopover, LwTitle, LwTooltip } from 'kit/components/primitives';
 import { getLwDataViewDefaults } from 'kit/components/components.config';
 import { lightwellConfig } from 'kit/lightwell.config';
-import {
-  CVE_SEVERITIES,
-  renderCveSeverityIcon,
-  type CveSeverity,
-} from '../../Lens/utils/cveSeverity';
-import { BEACON_WORKFLOW, type Severity, type Status, type Vulnerability } from '../types';
-import { renderVulnerabilityCell } from './vulnerabilityTableCells';
-import { SEVERITIES, severityLabel, statusLabel } from '../constants';
+import { CVE_SEVERITIES, renderCveSeverityIcon } from '../../Lens/utils/cveSeverity';
+import { BEACON_WORKFLOW, type Severity, type Status } from '../types';
+import { renderVulnerabilityTitle } from './vulnerabilityTableCells';
+import { severityLabel, statusLabel } from '../constants';
 import { formatEcosystem } from './vulnerabilityTableColumns';
 import { PublishedVersions } from '../components/PublishedVersions';
 import { getPipelineStepPresentation } from '../pipeline';
-import { sortVersionsDesc } from '../../Packages/utils/versions';
 import { packageIdentity } from './addressedPackages';
 
 // Sorting is off for every package column until the API can support it
@@ -50,18 +50,6 @@ const PACKAGE_STATUS_ORDER = [
   BEACON_WORKFLOW.unremediated,
 ];
 
-/**
- * Beacon severity → the CVE bucket it counts into. Beacon's `Minor` is the
- * backend's `low` bucket. Keyed on both types so renaming a severity or a
- * bucket is a compile error rather than a bucket that silently reads zero.
- */
-const CVE_SEVERITY_KEY: Record<Severity, CveSeverity> = {
-  Critical: 'critical',
-  Important: 'important',
-  Moderate: 'moderate',
-  Minor: 'low',
-};
-
 /** The pipeline stage's icon in its stage color. Decorative — the caller names
  * the status on the element around it. */
 function statusIcon(status: Status) {
@@ -79,7 +67,9 @@ function statusIcon(status: Status) {
 
 /** Beacon severity → the shared CVE severity icon, in its severity color. */
 function severityIcon(severity: Severity) {
-  const meta = CVE_SEVERITIES.find(({ key }) => key === CVE_SEVERITY_KEY[severity]);
+  const meta = CVE_SEVERITIES.find(
+    ({ key }) => key === (severity === 'Minor' ? 'low' : severity.toLowerCase()),
+  );
   return meta ? renderCveSeverityIcon(meta) : null;
 }
 
@@ -108,7 +98,7 @@ function iconCell(label: string, icon: ReactNode, className?: string) {
  * popover's own header names the status, so the trigger drops the tooltip
  * rather than stacking two overlays on one target.
  */
-function renderDetailCell(columnKey: string, v: Vulnerability) {
+function renderDetailCell(columnKey: DetailColumnKey, v: BeaconPackageVulnerability) {
   if (columnKey === 'severity') {
     return iconCell(severityLabel(v.severity), severityIcon(v.severity));
   }
@@ -134,7 +124,10 @@ function renderDetailCell(columnKey: string, v: Vulnerability) {
       />
     );
   }
-  return renderVulnerabilityCell(columnKey, v);
+  if (columnKey === 'title') return renderVulnerabilityTitle(v);
+  if (columnKey === 'publishedVersions')
+    return <PublishedVersions versions={v.publishedVersions} />;
+  return v[columnKey];
 }
 
 // One flat list, so every column applies to every row: `status` carries the
@@ -149,48 +142,48 @@ const DETAIL_COLUMNS = [
   { key: 'cvss', cell: 'CVSS' },
   { key: 'publishedVersions', cell: 'Published versions' },
   { key: 'lastUpdated', cell: 'Last updated' },
-];
+] as const;
 
-const PACKAGE_VULNERABILITIES_PER_PAGE = getLwDataViewDefaults().defaultPerPage ?? 10;
+type DetailColumnKey = (typeof DETAIL_COLUMNS)[number]['key'];
 
-/** Whether any CVE on the package names a published (fixed) version. Stated
- * once: the drawer drops both the summary term and the table column when it's
- * false, and the two must agree. */
-const groupHasPublishedVersion = (group: Vulnerability[]) =>
-  group.some(({ publishedVersions }) => publishedVersions.length > 0);
+export const PACKAGE_VULNERABILITIES_PER_PAGE = getLwDataViewDefaults().defaultPerPage ?? 10;
 
-/**
- * Every CVE on the package as one paginated list in pipeline order, rather than
- * a stack of per-status tables each paging on its own. Sorting is fixed, not
- * user-driven: the order is the pipeline, same as the stepper reads.
- */
-export function PackageDetails({ group }: { group: Vulnerability[] }) {
-  const vulnerabilities = [...group].sort(
-    (a, b) => PACKAGE_STATUS_ORDER.indexOf(a.status) - PACKAGE_STATUS_ORDER.indexOf(b.status),
-  );
-  // No fixed release anywhere on the package means the column would be empty
-  // down every row — drop it, as the summary drops the matching term.
-  const columns = groupHasPublishedVersion(group)
+export function PackageDetails({
+  pkg,
+  vulnerabilities,
+  count,
+  hasPublishedVersion,
+  pagination,
+  isLoading,
+  isPlaceholderData,
+}: {
+  pkg: BeaconPackageIdentity;
+  vulnerabilities: BeaconPackageVulnerability[];
+  count: number;
+  hasPublishedVersion: boolean;
+  pagination: NonNullable<ComponentProps<typeof LwDataView>['pagination']>;
+  isLoading: boolean;
+  isPlaceholderData: boolean;
+}) {
+  const columns = hasPublishedVersion
     ? DETAIL_COLUMNS
     : DETAIL_COLUMNS.filter(({ key }) => key !== 'publishedVersions');
   return (
     <>
       <LwTitle headingLevel='h3' size='lg' className='beacon-package-details-heading'>
-        Vulnerabilities ({vulnerabilities.length})
+        Vulnerabilities ({count})
       </LwTitle>
       <LwDataView
         wrapperClassName='beacon-package-status-table'
         isCardless
         isCompact
-        isResident
-        pagination={
-          vulnerabilities.length > PACKAGE_VULNERABILITIES_PER_PAGE
-            ? { widgetId: 'beacon-package-vulnerabilities' }
-            : undefined
-        }
+        isResident={false}
+        isLoading={isLoading}
+        isPlaceholderData={isPlaceholderData}
+        pagination={count > PACKAGE_VULNERABILITIES_PER_PAGE ? pagination : undefined}
         showBottomPagination={false}
-        aria-label={`Vulnerabilities for ${group[0].componentName} ${group[0].componentVersion}`}
-        columns={columns}
+        aria-label={`Vulnerabilities for ${pkg.componentName} ${pkg.componentVersion}`}
+        columns={[...columns]}
         rows={vulnerabilities.map((v) => ({
           id: v.uuid,
           row: columns.map((column) => ({
@@ -203,113 +196,68 @@ export function PackageDetails({ group }: { group: Vulnerability[] }) {
   );
 }
 
-/**
- * Group the full filtered result, never a single API page. Returns the summary
- * cell per column key — which of them is visible, and how a cell becomes a `<Td>`,
- * is the table's business, so the caller assembles the row from `summary`.
- */
-export function buildPackageRows(vulnerabilities: Vulnerability[]) {
-  const packages = new Map<string, Vulnerability[]>();
-  for (const vulnerability of vulnerabilities) {
-    // Ecosystem separates identically named packages in different registries;
-    // componentName retains scoped names, unlike parsing a display label.
-    const key = packageIdentity(vulnerability);
-    const group = packages.get(key) ?? [];
-    group.push(vulnerability);
-    packages.set(key, group);
-  }
-
-  return [...packages].map(([id, group]) => {
-    const first = group[0];
-    // A CVE reported more than once counts once, at its highest reported severity.
-    const cveSeverities = new Map<string, Severity>();
-    for (const vulnerability of group) {
-      const previous = cveSeverities.get(vulnerability.vulnerabilityId);
-      if (
-        previous === undefined ||
-        SEVERITIES.indexOf(vulnerability.severity) < SEVERITIES.indexOf(previous)
-      ) {
-        cveSeverities.set(vulnerability.vulnerabilityId, vulnerability.severity);
-      }
-    }
-    const severityCounts = new Map<CveSeverity, number>();
-    for (const value of cveSeverities.values()) {
-      const key = CVE_SEVERITY_KEY[value];
-      severityCounts.set(key, (severityCounts.get(key) ?? 0) + 1);
-    }
-    const severity = SEVERITIES.find((value) => severityCounts.has(CVE_SEVERITY_KEY[value]));
-
-    const versions = [...new Set(group.flatMap((v) => v.publishedVersions))];
-    // Summary rows aggregate every CVE in the group, so the full list would
-    // dominate the row — show the highest version only. Per-vulnerability cells
-    // (vulnerability table, package drawer) keep the whole list
-    // behind `PublishedVersions`' overflow popover.
-    const highestVersion = sortVersionsDesc(versions).slice(0, 1);
-    const cells = {
-      package: first.componentName,
-      version: first.componentVersion || '—',
-      ecosystem: formatEcosystem(first.ecosystem),
-      vulnerabilities: cveSeverities.size,
-      severity: severity ? severityLabel(severity) : '—',
-      severityCounts: (
-        <span key='severityCounts' className='beacon-package-counts'>
-          {CVE_SEVERITIES.map((meta) => {
-            const count = severityCounts.get(meta.key) ?? 0;
-            return (
-              <LwTooltip key={meta.key} content={meta.label} position='top'>
-                <span
-                  className='beacon-package-counts__item'
-                  aria-label={`${meta.label}: ${count}`}
-                  tabIndex={0}
+export function buildPackageRow(pkg: BeaconPackage) {
+  const severity = pkg.highestSeverity;
+  const highestVersion = pkg.highestPublishedVersion ? [pkg.highestPublishedVersion] : [];
+  const cells = {
+    package: pkg.componentName,
+    version: pkg.componentVersion || '—',
+    ecosystem: formatEcosystem(pkg.ecosystem),
+    vulnerabilities: pkg.vulnerabilityCount,
+    severity: severity ? severityLabel(severity) : '—',
+    severityCounts: (
+      <span key='severityCounts' className='beacon-package-counts'>
+        {CVE_SEVERITIES.map((meta) => {
+          const count = pkg.severityCounts[meta.key] ?? 0;
+          return (
+            <LwTooltip key={meta.key} content={meta.label} position='top'>
+              <span
+                className='beacon-package-counts__item'
+                aria-label={`${meta.label}: ${count}`}
+                tabIndex={0}
+              >
+                {renderCveSeverityIcon(meta)}
+                <span>{count}</span>
+              </span>
+            </LwTooltip>
+          );
+        })}
+      </span>
+    ),
+    statuses: (
+      <span key='statuses' className='beacon-package-counts'>
+        {PACKAGE_STATUS_ORDER.map((status) => {
+          const count = pkg.statusCounts[status];
+          if (!count) return null;
+          const presentation = getPipelineStepPresentation(status);
+          return (
+            <LwTooltip key={status} content={statusLabel(status)} position='top'>
+              <span
+                className='beacon-package-counts__item'
+                aria-label={`${statusLabel(status)}: ${count}`}
+                tabIndex={0}
+              >
+                <LwIcon
+                  size='sm'
+                  aria-hidden='true'
+                  style={{ color: lightwellConfig.colors.stepIcon[presentation.color] }}
                 >
-                  {renderCveSeverityIcon(meta)}
-                  <span>{count}</span>
-                </span>
-              </LwTooltip>
-            );
-          })}
-        </span>
-      ),
-      statuses: (
-        <span key='statuses' className='beacon-package-counts'>
-          {PACKAGE_STATUS_ORDER.map((status) => {
-            const count = new Set(
-              group.filter((v) => v.status === status).map((v) => v.vulnerabilityId),
-            ).size;
-            if (!count) return null;
-            const presentation = getPipelineStepPresentation(status);
-            return (
-              <LwTooltip key={status} content={statusLabel(status)} position='top'>
-                <span
-                  className='beacon-package-counts__item'
-                  aria-label={`${statusLabel(status)}: ${count}`}
-                  tabIndex={0}
-                >
-                  <LwIcon
-                    size='sm'
-                    aria-hidden='true'
-                    style={{ color: lightwellConfig.colors.stepIcon[presentation.color] }}
-                  >
-                    {presentation.icon}
-                  </LwIcon>
-                  <span>{count}</span>
-                </span>
-              </LwTooltip>
-            );
-          })}
-        </span>
-      ),
-      publishedVersions: <PublishedVersions versions={highestVersion} />,
-    } satisfies Record<PackageColumnKey, React.ReactNode>;
-    // `summary.publishedVersions` is an element that renders nothing when the
-    // list is empty, so it can't be tested for emptiness — the drawer uses this
-    // to decide whether the term is worth a row at all.
-    return {
-      id,
-      group,
-      summary: cells,
-      severity,
-      hasPublishedVersion: groupHasPublishedVersion(group),
-    };
-  });
+                  {presentation.icon}
+                </LwIcon>
+                <span>{count}</span>
+              </span>
+            </LwTooltip>
+          );
+        })}
+      </span>
+    ),
+    publishedVersions: <PublishedVersions versions={highestVersion} />,
+  } satisfies Record<PackageColumnKey, React.ReactNode>;
+  return {
+    id: packageIdentity(pkg),
+    pkg,
+    summary: cells,
+    severity,
+    hasPublishedVersion: highestVersion.length > 0,
+  };
 }

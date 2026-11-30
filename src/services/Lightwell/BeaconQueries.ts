@@ -1,7 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
+import { packageIdentity } from 'Pages/Lightwell/Beacon/utils/addressedPackages';
 
 import {
   getBeaconStatus,
+  getBeaconPackages,
+  getBeaconPackageVulnerabilities,
+  type BeaconPackageIdentity,
   getLtwlsuptTicketIds,
   getVulnerabilities,
   type BeaconData,
@@ -62,3 +66,45 @@ export const useBeaconVulnerabilitiesQuery = (
       id: 'get-beacon-vulnerabilities-error',
     },
   });
+
+export const useBeaconPackagesQuery = (
+  customerId: string | undefined,
+  filters: BeaconVulnerabilityFilters | undefined,
+  pagination: BeaconPagination,
+  allAddressed: boolean,
+) =>
+  useQuery({
+    queryKey: ['BEACON_PACKAGES', customerId, filters, pagination, allAddressed],
+    queryFn: ({ signal }) =>
+      getBeaconPackages(customerId!, filters, pagination, allAddressed, signal),
+    enabled: Boolean(customerId),
+    staleTime: 20_000,
+    placeholderData: (previousData, previousQuery) =>
+      previousQuery?.queryKey[1] === customerId ? previousData : undefined,
+    meta: {
+      title: 'Error loading Beacon packages',
+      id: 'get-beacon-packages-error',
+    },
+  });
+
+export const useBeaconPackageVulnerabilitiesQuery = (
+  customerId: string | undefined,
+  pkg: BeaconPackageIdentity | undefined,
+  pagination: BeaconPagination,
+) => {
+  const identity = pkg && packageIdentity(pkg);
+  return useQuery({
+    queryKey: ['BEACON_PACKAGE_VULNERABILITIES', customerId, identity, pagination],
+    queryFn: ({ signal }) => getBeaconPackageVulnerabilities(customerId!, pkg!, pagination, signal),
+    enabled: Boolean(customerId && pkg),
+    staleTime: 20_000,
+    placeholderData: (previousData, previousQuery) =>
+      previousQuery?.queryKey[1] === customerId && previousQuery?.queryKey[2] === identity
+        ? previousData
+        : undefined,
+    meta: {
+      title: 'Error loading Beacon package vulnerabilities',
+      id: 'get-beacon-package-vulnerabilities-error',
+    },
+  });
+};

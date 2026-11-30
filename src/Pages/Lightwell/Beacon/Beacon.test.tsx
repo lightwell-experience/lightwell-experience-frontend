@@ -2,7 +2,14 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event';
 
 import Beacon from './Beacon';
-import { buildPackageRows } from './utils/packageTableRows';
+import { buildPackageRow } from './utils/packageTableRows';
+import { summarizePackages } from './utils/summarizePackages';
+import { getAddressedPackageIds, packageIdentity } from './utils/addressedPackages';
+import { BEACON_WORKFLOW, type Vulnerability } from './types';
+import type { BeaconPackageIdentity, BeaconPagination } from 'services/Lightwell/BeaconApi';
+
+const buildPackageRows = (records: Vulnerability[]) =>
+  summarizePackages(records).map(buildPackageRow);
 import { ReactQueryTestWrapper } from 'testingHelpers';
 
 jest.mock('@scalprum/react-core', () => ({
@@ -58,7 +65,8 @@ jest.mock('services/Lightwell/CustomerQueries', () => ({
 
 jest.mock('services/Lightwell/BeaconQueries', () => ({
   useBeaconStatusQuery: jest.fn(),
-  useBeaconVulnerabilitiesQuery: jest.fn(),
+  useBeaconPackagesQuery: jest.fn(),
+  useBeaconPackageVulnerabilitiesQuery: jest.fn(),
   useLtwlsuptTicketIdsQuery: jest.fn(),
 }));
 
@@ -66,10 +74,13 @@ import { useBeaconData } from './hooks/useBeaconData';
 import { useCustomerIdsQuery } from 'services/Lightwell/CustomerQueries';
 import {
   useBeaconStatusQuery,
-  useBeaconVulnerabilitiesQuery,
+  useBeaconPackagesQuery,
+  useBeaconPackageVulnerabilitiesQuery,
   useLtwlsuptTicketIdsQuery,
 } from 'services/Lightwell/BeaconQueries';
 import { mockVulnerabilities } from '../mockVulnerabilities';
+
+const mockPackageDetailSource = jest.fn();
 
 const mockBeaconData = {
   vulnerabilities: mockVulnerabilities,
@@ -132,7 +143,50 @@ beforeEach(() => {
     data: ['batch-1', 'batch-2'],
   });
 
-  (useBeaconVulnerabilitiesQuery as jest.Mock).mockReturnValue({ data: mockBeaconData });
+  mockPackageDetailSource.mockReturnValue({ data: mockBeaconData });
+  (useBeaconPackagesQuery as jest.Mock).mockImplementation(
+    (customerId, filters, { limit, offset }: BeaconPagination, allAddressed) => {
+      if (!customerId) return {};
+      const result = (useBeaconData as jest.Mock).getMockImplementation()?.(customerId, filters);
+      const detailSource = mockPackageDetailSource();
+      const eligible =
+        allAddressed && getAddressedPackageIds(detailSource.data?.vulnerabilities ?? []);
+      const packages = summarizePackages(
+        (result?.data?.vulnerabilities ?? []).filter(
+          (v: Vulnerability) => !eligible || eligible.has(packageIdentity(v)),
+        ),
+      );
+      return {
+        data: {
+          packages: packages.slice(offset, offset + limit),
+          count: packages.length,
+          summary: result?.data?.meta,
+        },
+      };
+    },
+  );
+  (useBeaconPackageVulnerabilitiesQuery as jest.Mock).mockImplementation(
+    (_customerId, pkg: BeaconPackageIdentity | undefined, { limit, offset }: BeaconPagination) => {
+      if (!pkg) return {};
+      const order = [
+        ...BEACON_WORKFLOW.statuses,
+        BEACON_WORKFLOW.onHold,
+        BEACON_WORKFLOW.unremediated,
+      ];
+      const records: Vulnerability[] = (mockPackageDetailSource().data?.vulnerabilities ?? [])
+        .filter((v: Vulnerability) => packageIdentity(v) === packageIdentity(pkg))
+        .sort(
+          (a: Vulnerability, b: Vulnerability) => order.indexOf(a.status) - order.indexOf(b.status),
+        );
+      return {
+        data: {
+          vulnerabilities: records.slice(offset, offset + limit),
+          count: records.length,
+          summary: summarizePackages(records)[0],
+        },
+      };
+    },
+  );
 
   (useBeaconStatusQuery as jest.Mock).mockReturnValue({
     data: '10-02-2026 08:00',
@@ -594,7 +648,7 @@ describe('clearing a search-only filter that returned zero rows', () => {
   });
 });
 
-it('toggles to packages using the complete filtered collection and returns to vulnerabilities', async () => {
+it('requests one page of package summaries and returns to vulnerabilities', async () => {
   const first = mockVulnerabilities[0];
   (useBeaconData as jest.Mock).mockReturnValue({
     isLoading: false,
@@ -620,7 +674,17 @@ it('toggles to packages using the complete filtered collection and returns to vu
     within(table).queryByRole('columnheader', { name: 'Vulnerability IDs' }),
   ).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Packages' })).toHaveAttribute('aria-pressed', 'true');
-  expect(useBeaconData).toHaveBeenLastCalledWith('CID-01', undefined, undefined);
+  expect(useBeaconPackagesQuery).toHaveBeenLastCalledWith(
+    'CID-01',
+    undefined,
+    expect.objectContaining({ offset: 0 }),
+    false,
+  );
+  expect(useBeaconData).toHaveBeenLastCalledWith(
+    undefined,
+    undefined,
+    expect.objectContaining({ offset: 0 }),
+  );
 
   await user.click(screen.getByRole('button', { name: 'Vulnerabilities', pressed: false }));
   expect(screen.getByRole('grid', { name: 'Vulnerability tracking table' })).toBeInTheDocument();
@@ -742,9 +806,7 @@ const renderPackageView = async (extraSubmitted = 0) => {
     ],
   };
   (useBeaconData as jest.Mock).mockReturnValue({ isLoading: false, isError: false, data });
-  // Unfiltered, both hooks hit the same query key and return the same collection.
-  // The drawer reads this one; tests that need the two to differ override it.
-  (useBeaconVulnerabilitiesQuery as jest.Mock).mockReturnValue({ data });
+  mockPackageDetailSource.mockReturnValue({ data });
   renderBeacon();
   const user = await selectCustomer('CID-01');
   await user.click(screen.getByRole('button', { name: 'Packages' }));
@@ -787,7 +849,7 @@ it('opens a package drawer listing the package CVEs in pipeline order', async ()
   ).toBeInTheDocument();
   expect(panel.closest('.pf-v6-c-backdrop')?.parentElement).toBe(document.body);
   expect(drawer.getByLabelText(/^Highest severity:/)).toBeInTheDocument();
-  expect(drawer.getByText('CVEs by severity')).toBeInTheDocument();
+  expect(drawer.getByText('Statuses')).toBeInTheDocument();
   // One list, sorted into pipeline order — not a table per status.
   expect(drawer.getByRole('heading', { name: 'Vulnerabilities (9)' })).toBeInTheDocument();
   expect(drawerStatuses(panel)).toEqual([
@@ -834,7 +896,7 @@ it('forgets the open package once a filter excludes it, so undoing that filter l
 
   // Nothing is addressed, so All addressed excludes every package and the open
   // one stops resolving.
-  (useBeaconVulnerabilitiesQuery as jest.Mock).mockReturnValue({ data: { vulnerabilities: [] } });
+  mockPackageDetailSource.mockReturnValue({ data: { vulnerabilities: [] } });
   await user.click(screen.getByRole('checkbox', { name: 'All addressed' }));
   expect(screen.queryByRole('heading', packageHeading)).not.toBeInTheDocument();
 
@@ -859,7 +921,7 @@ it('reports the whole package in the drawer even while filters narrow the table'
     isError: false,
     data: { ...mockBeaconData, vulnerabilities: [inTable] },
   });
-  (useBeaconVulnerabilitiesQuery as jest.Mock).mockReturnValue({
+  mockPackageDetailSource.mockReturnValue({
     data: { ...mockBeaconData, vulnerabilities: [inTable, filteredOut] },
   });
   renderBeacon();
@@ -892,7 +954,7 @@ it('shows the published version summary term and column only when the package ha
     ],
   };
   (useBeaconData as jest.Mock).mockReturnValue({ isLoading: false, isError: false, data });
-  (useBeaconVulnerabilitiesQuery as jest.Mock).mockReturnValue({ data });
+  mockPackageDetailSource.mockReturnValue({ data });
   renderBeacon();
   const user = await selectCustomer('CID-01');
   await user.click(screen.getByRole('button', { name: 'Packages' }));
@@ -915,7 +977,7 @@ it('shows the published version summary term and column only when the package ha
   await user.click(unfixed);
   const withoutPanel = await findPackageDrawer('unfixed-package');
   const withoutVersion = drawerSummary(withoutPanel);
-  expect(withoutVersion.getByText('CVEs by severity')).toBeInTheDocument();
+  expect(withoutVersion.getByText('Statuses')).toBeInTheDocument();
   expect(withoutVersion.queryByText('Published version')).not.toBeInTheDocument();
   expect(
     within(withoutPanel).queryByRole('columnheader', { name: 'Published versions' }),
@@ -998,23 +1060,29 @@ it('filters only package rows using complete statuses and leaves the vulnerabili
   (useBeaconData as jest.Mock).mockReturnValue({
     data: { ...mockBeaconData, vulnerabilities: displayed },
   });
-  (useBeaconVulnerabilitiesQuery as jest.Mock).mockReturnValue({
+  mockPackageDetailSource.mockReturnValue({
     data: { vulnerabilities: [...displayed, { ...mixed, uuid: 'hidden', status: 'On Hold' }] },
   });
   renderBeacon();
   const user = await selectCustomer('CID-01');
   expect(screen.queryByRole('checkbox', { name: 'All addressed' })).not.toBeInTheDocument();
-  expect(useBeaconVulnerabilitiesQuery).toHaveBeenLastCalledWith('CID-01', undefined, undefined, {
-    enabled: false,
-  });
+  expect(useBeaconPackagesQuery).toHaveBeenLastCalledWith(
+    undefined,
+    undefined,
+    expect.objectContaining({ offset: 0 }),
+    false,
+  );
   await user.click(screen.getByRole('button', { name: 'Packages' }));
   await user.click(screen.getByRole('checkbox', { name: 'All addressed' }));
   const table = screen.getByRole('grid', { name: 'Package tracking table' });
   expect(within(table).getByText('addressed')).toBeInTheDocument();
   expect(within(table).queryByText('mixed')).not.toBeInTheDocument();
-  expect(useBeaconVulnerabilitiesQuery).toHaveBeenLastCalledWith('CID-01', undefined, undefined, {
-    enabled: true,
-  });
+  expect(useBeaconPackagesQuery).toHaveBeenLastCalledWith(
+    'CID-01',
+    undefined,
+    expect.objectContaining({ offset: 0 }),
+    true,
+  );
   expect(screen.getByRole('heading', { name: 'Filters (1)' })).toBeInTheDocument();
   await user.click(screen.getByRole('button', { name: 'Reset' }));
   expect(screen.getByRole('checkbox', { name: 'All addressed' })).not.toBeChecked();
@@ -1029,13 +1097,16 @@ it('filters only package rows using complete statuses and leaves the vulnerabili
     undefined,
     expect.objectContaining({ offset: 0 }),
   );
-  expect(useBeaconVulnerabilitiesQuery).toHaveBeenLastCalledWith('CID-01', undefined, undefined, {
-    enabled: false,
-  });
+  expect(useBeaconPackagesQuery).toHaveBeenLastCalledWith(
+    undefined,
+    undefined,
+    expect.objectContaining({ offset: 0 }),
+    false,
+  );
 });
 
 it('shows a filtered empty state when All addressed excludes every package', async () => {
-  (useBeaconVulnerabilitiesQuery as jest.Mock).mockReturnValue({ data: { vulnerabilities: [] } });
+  mockPackageDetailSource.mockReturnValue({ data: { vulnerabilities: [] } });
   renderBeacon();
   const user = await selectCustomer('CID-01');
   await user.click(screen.getByRole('button', { name: 'Packages' }));
@@ -1046,26 +1117,6 @@ it('shows a filtered empty state when All addressed excludes every package', asy
   expect(screen.getByRole('checkbox', { name: 'All addressed' })).not.toBeChecked();
 });
 
-it('waits for the complete collection before showing addressed packages', async () => {
-  (useBeaconVulnerabilitiesQuery as jest.Mock).mockReturnValue({
-    data: mockBeaconData,
-    isPlaceholderData: true,
-  });
-  const { rerender } = renderBeacon();
-  const user = await selectCustomer('CID-01');
-  await user.click(screen.getByRole('button', { name: 'Packages' }));
-  await user.click(screen.getByRole('checkbox', { name: 'All addressed' }));
-  expect(screen.queryByText('No results match the current filters')).not.toBeInTheDocument();
-  expect(screen.queryByText('No submissions yet')).not.toBeInTheDocument();
-  (useBeaconVulnerabilitiesQuery as jest.Mock).mockReturnValue({ data: { vulnerabilities: [] } });
-  rerender(
-    <ReactQueryTestWrapper>
-      <Beacon />
-    </ReactQueryTestWrapper>,
-  );
-  expect(screen.getByText('No results match the current filters')).toBeInTheDocument();
-});
-
 it('resets All addressed when the customer changes', async () => {
   renderBeacon();
   const user = await selectCustomer('CID-01');
@@ -1074,9 +1125,10 @@ it('resets All addressed when the customer changes', async () => {
   await user.click(screen.getByRole('button', { name: 'CID-01' }));
   await user.click(await screen.findByRole('menuitem', { name: 'CID-214' }));
   expect(screen.getByRole('checkbox', { name: 'All addressed' })).not.toBeChecked();
-  // Still in the package view, so the complete collection stays on — it backs the
-  // drawer as well as All addressed — but re-keys to the customer now selected.
-  expect(useBeaconVulnerabilitiesQuery).toHaveBeenLastCalledWith('CID-214', undefined, undefined, {
-    enabled: true,
-  });
+  expect(useBeaconPackagesQuery).toHaveBeenLastCalledWith(
+    'CID-214',
+    undefined,
+    expect.objectContaining({ offset: 0 }),
+    false,
+  );
 });

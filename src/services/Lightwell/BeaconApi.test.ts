@@ -296,7 +296,7 @@ describe('Beacon package endpoints', () => {
         'customer&1',
         {
           search: '@scope/pkg + patch',
-          severities: ['Minor'],
+          severities: ['Low'],
           statuses: ['Lightwell Network'],
           ltwlsuptTicketIds: ['LTWLSUPT-42'],
           flags: ['duplicate'],
@@ -323,7 +323,7 @@ describe('Beacon package endpoints', () => {
         packages: [
           {
             componentName: '@scope/pkg',
-            highestSeverity: 'Minor',
+            highestSeverity: 'Low',
             highestPublishedVersion: '1.2+rhlw.1',
             severityCounts: { critical: 0, important: 0, moderate: 0, low: 3 },
           },
@@ -384,7 +384,7 @@ describe('Beacon package endpoints', () => {
         vulnerabilities: [
           {
             vulnerabilityId: 'CVE-2026-1234',
-            severity: 'Minor',
+            severity: 'Low',
             lastUpdated: '08-17-2026 08:17',
             resolutionReason: 'Awaiting input',
             onHoldReasons: ['Waiting for input'],

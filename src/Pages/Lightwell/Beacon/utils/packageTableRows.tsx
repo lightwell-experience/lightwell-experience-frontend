@@ -12,7 +12,7 @@ import { lightwellConfig } from 'kit/lightwell.config';
 import { CVE_SEVERITIES, renderCveSeverityIcon } from '../../Lens/utils/cveSeverity';
 import { BEACON_WORKFLOW, type Severity, type Status } from '../types';
 import { renderVulnerabilityTitle } from './vulnerabilityTableCells';
-import { severityLabel, statusDetail, statusLabel, vulnerabilityStatusLabel } from '../constants';
+import { statusDetail, statusLabel, vulnerabilityStatusLabel } from '../constants';
 import { formatEcosystem } from './vulnerabilityTableColumns';
 import { PublishedVersions } from '../components/PublishedVersions';
 import { getPipelineStepPresentation } from '../pipeline';
@@ -67,9 +67,7 @@ function statusIcon(status: Status) {
 
 /** Beacon severity → the shared CVE severity icon, in its severity color. */
 function severityIcon(severity: Severity) {
-  const meta = CVE_SEVERITIES.find(
-    ({ key }) => key === (severity === 'Minor' ? 'low' : severity.toLowerCase()),
-  );
+  const meta = CVE_SEVERITIES.find(({ key }) => key === severity.toLowerCase());
   return meta ? renderCveSeverityIcon(meta) : null;
 }
 
@@ -100,7 +98,7 @@ function iconCell(label: string, icon: ReactNode, className?: string) {
  */
 function renderDetailCell(columnKey: DetailColumnKey, v: BeaconPackageVulnerability) {
   if (columnKey === 'severity') {
-    return iconCell(severityLabel(v.severity), severityIcon(v.severity));
+    return iconCell(v.severity, severityIcon(v.severity));
   }
   if (columnKey === 'status') {
     const label = vulnerabilityStatusLabel(v);
@@ -205,7 +203,7 @@ export function buildPackageRow(pkg: BeaconPackage) {
     version: pkg.componentVersion || '—',
     ecosystem: formatEcosystem(pkg.ecosystem),
     vulnerabilities: pkg.vulnerabilityCount,
-    severity: severity ? severityLabel(severity) : '—',
+    severity: severity ?? '—',
     severityCounts: (
       <span key='severityCounts' className='beacon-package-counts'>
         {CVE_SEVERITIES.map((meta) => {

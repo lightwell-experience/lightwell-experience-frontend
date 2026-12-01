@@ -8,7 +8,7 @@ const severityKey = {
   Critical: 'critical',
   Important: 'important',
   Moderate: 'moderate',
-  Minor: 'low',
+  Low: 'low',
 } as const;
 
 // Used by Beacon's mock API. Live data is grouped by the server.

@@ -698,7 +698,7 @@ it('requests one page of package summaries and returns to vulnerabilities', asyn
 it('keeps ecosystems distinct and counts unique vulnerability IDs per package version', () => {
   const first = mockVulnerabilities[0];
   const rows = buildPackageRows([
-    { ...first, severity: 'Minor' },
+    { ...first, severity: 'Low' },
     { ...first, uuid: 'duplicate', severity: 'Critical' },
     { ...first, uuid: 'second-id', vulnerabilityId: 'CVE-SECOND', publishedVersions: ['fixed'] },
     { ...first, uuid: 'other-ecosystem', ecosystem: 'different-ecosystem' },
@@ -745,12 +745,13 @@ it('manages package columns independently and preserves the selection across vie
 it('counts each CVE once at its highest severity and includes zero counts', () => {
   const first = mockVulnerabilities[0];
   const rows = buildPackageRows([
-    { ...first, severity: 'Minor' },
+    { ...first, severity: 'Low' },
     { ...first, uuid: 'duplicate', severity: 'Critical' },
     { ...first, uuid: 'second', vulnerabilityId: 'CVE-SECOND', severity: 'Moderate' },
+    { ...first, uuid: 'third', vulnerabilityId: 'CVE-THIRD', severity: 'Low' },
   ]);
   render(rows[0].summary.severityCounts);
-  for (const label of ['Critical: 1', 'Important: 0', 'Moderate: 1', 'Low: 0']) {
+  for (const label of ['Critical: 1', 'Important: 0', 'Moderate: 1', 'Low: 1']) {
     const severityCount = screen.getByLabelText(label);
     expect(severityCount).toHaveTextContent(label.split(': ')[1]);
     expect(severityCount.querySelector('svg')).toBeInTheDocument();

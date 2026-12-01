@@ -838,9 +838,9 @@ const Beacon = () => {
                           variant='outline'
                           isCompact
                           color={SEVERITY_COLORS[packageSeverity]}
-                          aria-label={`Highest severity: ${severityLabel(packageSeverity)}`}
+                          aria-label={`Highest severity: ${packageSeverity}`}
                         >
-                          {severityLabel(packageSeverity)}
+                          {packageSeverity}
                         </LwLabel>
                       )}
                     </div>

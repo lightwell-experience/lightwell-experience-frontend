@@ -485,7 +485,7 @@ type PackageDetailResponse = {
 function mapPackageSummary(summary: PackageSummaryResponse): PackageSummary {
   return {
     vulnerabilityCount: summary.vulnerability_count,
-    highestSeverity: summary.highest_severity ? mapSeverity(summary.highest_severity) : undefined,
+    highestSeverity: summary.highest_severity ? (summary.highest_severity as Severity) : undefined,
     statusCounts: summary.status_counts,
     highestPublishedVersion: summary.highest_published_version ?? undefined,
   };
@@ -586,7 +586,7 @@ export async function getBeaconPackageVulnerabilities(
       uuid: v.uuid,
       vulnerabilityId: v.vulnerability_id,
       title: v.title ?? '',
-      severity: mapSeverity(v.severity),
+      severity: v.severity as Severity,
       cvss: v.cvss ?? 0,
       status: v.status as Status,
       lastUpdated: formatDateTime(v.last_updated),

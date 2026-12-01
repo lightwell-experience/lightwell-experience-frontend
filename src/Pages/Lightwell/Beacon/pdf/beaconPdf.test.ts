@@ -53,7 +53,7 @@ describe('fetchData', () => {
       customerId: 'CID-01',
       limit: 50,
       offset: 100,
-      filters: { severities: ['Critical', 'Minor'] },
+      filters: { severities: ['Critical', 'Low'] },
     });
 
     expect(createAsyncRequest).toHaveBeenCalledWith('content-sources-backend', {
@@ -99,21 +99,22 @@ describe('fetchData', () => {
 describe('buildBeaconPdfPayload', () => {
   const visibleColumns = getVisibleVulnerabilityColumns(createDefaultVulnerabilityColumns());
 
-  it('splits large reports into paginated tasks of 50 rows', () => {
+  it('splits large reports into one task per API page of rows', () => {
     const payload = buildBeaconPdfPayload({
       customerId: 'CID-01',
       visibleColumns,
-      itemCount: 120,
+      itemCount: 500,
       generatedAt: '25 Aug 2026',
     });
 
-    expect(payload).toHaveLength(Math.ceil(120 / BEACON_PDF_PAGE_SIZE));
+    expect(BEACON_PDF_PAGE_SIZE).toBe(200);
+    expect(payload).toHaveLength(3);
     expect(payload[0]).toMatchObject({
       manifestLocation: '/apps/lightwell-experience/fed-mods.json',
       scope: 'lightwellExperience',
       module: './BeaconPdfEntry',
       landscape: false,
-      fetchDataParams: { customerId: 'CID-01', limit: 50, offset: 0 },
+      fetchDataParams: { customerId: 'CID-01', limit: 200, offset: 0 },
       additionalData: {
         includeSummary: true,
         generatedAt: '25 Aug 2026',
@@ -123,9 +124,9 @@ describe('buildBeaconPdfPayload', () => {
         isFiltered: false,
       },
     });
-    expect(payload[1].fetchDataParams).toMatchObject({ offset: 50 });
+    expect(payload[1].fetchDataParams).toMatchObject({ offset: 200 });
     expect(payload[1].additionalData).toMatchObject({ includeSummary: false });
-    expect(payload[2].fetchDataParams).toMatchObject({ offset: 100 });
+    expect(payload[2].fetchDataParams).toMatchObject({ offset: 400 });
   });
 
   it('passes the table sort to every task', () => {
@@ -134,7 +135,7 @@ describe('buildBeaconPdfPayload', () => {
       customerId: 'CID-01',
       sort,
       visibleColumns,
-      itemCount: 120,
+      itemCount: 500,
     });
 
     expect(payload.map((task) => task.fetchDataParams?.sort)).toEqual([sort, sort, sort]);
@@ -148,7 +149,7 @@ describe('buildBeaconPdfPayload', () => {
     });
 
     expect(payload).toHaveLength(1);
-    expect(payload[0].fetchDataParams).toMatchObject({ offset: 0, limit: 50 });
+    expect(payload[0].fetchDataParams).toMatchObject({ offset: 0, limit: 200 });
   });
 
   it('marks the status summary filtered for side-panel filters, not search', () => {
@@ -190,7 +191,15 @@ describe('buildBeaconPdfPayload', () => {
     );
   });
 
-  it('uses portrait for the default column set and landscape when columns are wide or many', () => {
+  it('uses portrait for the original five columns and landscape when columns are wide or many', () => {
+    const portraitColumns = [
+      { key: 'component', title: 'Package' },
+      { key: 'title', title: 'Title' },
+      { key: 'vulnerabilityId', title: 'Vulnerability ID' },
+      { key: 'lastUpdated', title: 'Last Updated' },
+      { key: 'status', title: 'Status' },
+    ];
+    expect(shouldUseLandscapePdf(portraitColumns)).toBe(false);
     expect(shouldUseLandscapePdf(visibleColumns)).toBe(false);
     expect(
       shouldUseLandscapePdf([
@@ -199,14 +208,14 @@ describe('buildBeaconPdfPayload', () => {
       ]),
     ).toBe(false);
 
-    // Wide path: fewer than the count threshold, but a wide extra pushes total width over.
-    const wideColumns = [...visibleColumns, { key: 'cvssVector', title: 'CVSS Vector' }];
+    // Wide path: a wide extra pushes total width over the portrait budget.
+    const wideColumns = [...portraitColumns, { key: 'cvssVector', title: 'CVSS Vector' }];
     expect(wideColumns.length).toBeLessThan(7);
     expect(shouldUseLandscapePdf(wideColumns)).toBe(true);
 
     // Count path: reaching the column-count threshold forces landscape regardless of width.
     const manyColumns = [
-      ...visibleColumns,
+      ...portraitColumns,
       { key: 'severity', title: 'Severity' },
       { key: 'cvss', title: 'CVSS' },
     ];

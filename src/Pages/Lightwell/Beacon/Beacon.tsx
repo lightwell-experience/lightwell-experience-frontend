@@ -1,11 +1,19 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useRemoteHook } from '@scalprum/react-core';
 import { useFlag } from '@unleash/proxy-client-react';
 import {
+  Alert,
+  Backdrop,
+  DescriptionList,
+  DescriptionListDescription,
+  DescriptionListGroup,
+  DescriptionListTerm,
   EmptyStateActions,
   EmptyStateBody,
   EmptyStateFooter,
   EmptyStateVariant,
+  Flex,
   FormGroup,
   PageSection,
 } from '@patternfly/react-core';
@@ -19,47 +27,49 @@ import {
   LwButtonGroup,
   LwDataView,
   LwLoaded,
-  LwMetricsCard,
-  LwMetricsCount,
-  LwMetricsCountSlots,
   LwMetricsStepper,
   LwPageHeader,
   PageChromeSlot,
-  PageChromeSlotFooter,
   PageChromeSlots,
   PageTitleStack,
+  type ColumnManagementModalColumn,
   type LwDataViewManageColumn,
   type LwDataViewTh,
   type LwDataViewTr,
 } from 'kit/components/assemblies';
+import { LwMetricsDonutChart } from 'kit/components/assemblies/metrics/donut/metrics-donut-chart';
 import {
   LwButton,
   LwCheckbox,
+  LwDrawer,
   LwEmptyState,
   LwForm,
+  LwLabel,
   LwList,
   LwMenu,
   LwPopover,
+  LwSkeleton,
   LwTitle,
+  LwToggleGroup,
 } from 'kit/components/primitives';
 
+import { useDrawerOverlay } from '../hooks/useDrawerOverlay';
 import { lightwellBeaconPerPageKey } from 'Pages/Lightwell/constants';
-import {
-  FILTER_STATUSES,
-  NO_REMEDIATION_LABEL,
-  ON_HOLD_STATUS,
-  SEVERITIES,
-  severityLabel,
-  SLA_POLICY_HEADER,
-  statusLabel,
-  UNREMEDIATED_STATUS,
-} from './constants';
+import { FILTER_STATUSES, SEVERITIES, SLA_POLICY_HEADER, statusLabel } from './constants';
 import { buildPipelineMetricSteps } from './pipeline';
+import { formatSummarySlice, getBeaconSummaryDonutModel } from './summaryDonutModel';
 import { SLA_POLICY_ITEMS } from './slaPolicyItems';
+import {
+  buildPackageRow,
+  PACKAGE_VULNERABILITIES_PER_PAGE,
+  createDefaultPackageColumns,
+  PACKAGE_COLUMNS,
+  PackageDetails,
+} from './utils/packageTableRows';
 import type { Severity, Status, Vulnerability } from './types';
 import { useBeaconExport } from './hooks/useBeaconExport';
 import { getVulnerabilityTableCellProps } from './components/vulnerabilityTableStickyColumns';
-import { renderVulnerabilityCell } from './utils/vulnerabilityTableCells';
+import { renderVulnerabilityCell, SEVERITY_COLORS } from './utils/vulnerabilityTableCells';
 import { useBeaconData } from './hooks/useBeaconData';
 import {
   BEACON_SORT_FIELDS,
@@ -68,7 +78,13 @@ import {
   type BeaconVulnerabilityFilters,
   type BeaconVulnerabilityFlag,
 } from 'services/Lightwell/BeaconApi';
-import { useBeaconStatusQuery, useLtwlsuptTicketIdsQuery } from 'services/Lightwell/BeaconQueries';
+import type { SortDirection } from 'services/Lightwell/types';
+import {
+  useBeaconStatusQuery,
+  useBeaconPackagesQuery,
+  useBeaconPackageVulnerabilitiesQuery,
+  useLtwlsuptTicketIdsQuery,
+} from 'services/Lightwell/BeaconQueries';
 import { useCustomerIdsQuery } from 'services/Lightwell/CustomerQueries';
 import {
   createDefaultVulnerabilityColumns,
@@ -79,6 +95,10 @@ import {
 } from './utils/vulnerabilityTableColumns';
 
 import '../../../../styles/lightwell-beacon.scss';
+
+// Fixed ring size (px) for the status summary donut. No measuring: the donut slot never
+// needs the ring to scale.
+const SUMMARY_DONUT_SIZE = 220;
 
 const DROP_LAST_CHROME_SEGMENT_OPTIONS = { dropLastChromeSegment: true };
 
@@ -180,6 +200,13 @@ const Beacon = () => {
   });
 
   const [selectedCustomerId, setSelectedCustomerId] = useState<string>();
+  const [selectedPackageId, setSelectedPackageId] = useState<string>();
+  const [detailPage, setDetailPage] = useState(1);
+  const [detailPerPage, setDetailPerPage] = useState(PACKAGE_VULNERABILITIES_PER_PAGE);
+  const [view, setView] = useState<'vulnerabilities' | 'packages'>('vulnerabilities');
+  const isPackageView = view === 'packages';
+  const [allAddressed, setAllAddressed] = useState(false);
+  const filterAddressed = isPackageView && allAddressed;
   const [selectedSeverities, setSelectedSeverities] = useState<Set<Severity>>(new Set());
   const [selectedStatuses, setSelectedStatuses] = useState<Set<Status>>(new Set());
   const [selectedLtwlsuptTickets, setSelectedLtwlsuptTickets] = useState<Set<string>>(new Set());
@@ -191,6 +218,7 @@ const Beacon = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [columns, setColumns] = useState(createDefaultVulnerabilityColumns);
   const [sort, setSort] = useState<BeaconSort>();
+  const [packageColumns, setPackageColumns] = useState(createDefaultPackageColumns);
 
   const debouncedSearch = useDebounce(searchQuery, searchQuery === '' ? 0 : 500);
 
@@ -229,13 +257,14 @@ const Beacon = () => {
 
   useEffect(() => {
     setPage(1);
-  }, [selectedCustomerId, queryFilters, sort]);
+  }, [selectedCustomerId, queryFilters, view, filterAddressed, sort]);
 
   const resetFilters = useCallback(() => {
     setSelectedSeverities(new Set());
     setSelectedStatuses(new Set());
     setSelectedLtwlsuptTickets(new Set());
     setShowDuplicates(false);
+    setAllAddressed(false);
     setSearchQuery('');
     setPage(1);
   }, []);
@@ -249,6 +278,7 @@ const Beacon = () => {
       }
 
       resetFilters();
+      setSelectedPackageId(undefined);
       setSelectedCustomerId(customerId);
     },
     [selectedCustomerId, resetFilters],
@@ -268,29 +298,34 @@ const Beacon = () => {
     onSelect: () => handleCustomerIdChange(customerId),
   }));
 
-  const {
-    data: displayData,
-    isLoading: isLoadingDisplay,
-    isPlaceholderData,
-    isError,
-    error,
-  } = useBeaconData(selectedCustomerId, queryFilters, pagination, sort);
+  const vulnerabilityQuery = useBeaconData(
+    isPackageView ? undefined : selectedCustomerId,
+    queryFilters,
+    pagination,
+    sort,
+  );
+  const packageQuery = useBeaconPackagesQuery(
+    isPackageView ? selectedCustomerId : undefined,
+    queryFilters,
+    pagination,
+    filterAddressed,
+  );
+  const displayQuery = isPackageView ? packageQuery : vulnerabilityQuery;
+  const { isLoading, isPlaceholderData, isError, error } = displayQuery;
   const { data: ltwlsuptTicketIds = [] } = useLtwlsuptTicketIdsQuery(selectedCustomerId);
   const { data: lastUpdated } = useBeaconStatusQuery();
 
-  const isLoading = !displayData && isLoadingDisplay;
-
-  if (isError) throw error;
-
-  const filteredVulns = displayData?.vulnerabilities ?? [];
-  const displayMeta = displayData?.meta;
+  const filteredVulns = vulnerabilityQuery.data?.vulnerabilities ?? [];
+  const displayMeta = isPackageView ? packageQuery.data?.summary : vulnerabilityQuery.data?.meta;
+  const summaryTotal = displayMeta?.count ?? 0;
+  const summaryDonut = getBeaconSummaryDonutModel(displayMeta?.statusCounts);
 
   const { isBusy: isExportBusy, items: exportItems } = useBeaconExport({
     customerId: selectedCustomerId,
     filters: queryFilters,
     sort,
     visibleColumns: getVisibleVulnerabilityColumns(columns),
-    itemCount: displayMeta?.count ?? 0,
+    itemCount: isPackageView ? 0 : (displayMeta?.count ?? 0),
     lastUpdated: lastUpdated ?? undefined,
   });
 
@@ -321,17 +356,47 @@ const Beacon = () => {
     });
   };
 
-  const activeFilterCount =
+  const vulnerabilityFilterCount =
     selectedSeverities.size +
     selectedStatuses.size +
     selectedLtwlsuptTickets.size +
     (showDuplicates ? 1 : 0) +
     (isSearchApplied(searchQuery) ? 1 : 0);
 
+  const activeFilterCount = vulnerabilityFilterCount + (filterAddressed ? 1 : 0);
+
   const itemCount = displayMeta?.count ?? 0;
-  // Export has nothing to export at 0 settled rows. Placeholder data keeps the previous count, so
-  // Export doesn't flicker while a refetch is in flight; stay visible while the first load runs.
-  const showExport = isLoading || itemCount > 0;
+  // Keep the disabled export control visible in package view. In vulnerability view,
+  // show it while loading or when there are rows to export.
+  const showExport = isPackageView || isLoading || itemCount > 0;
+
+  const packageRows = useMemo(
+    () => packageQuery.data?.packages.map(buildPackageRow) ?? [],
+    [packageQuery.data],
+  );
+  const listedPackage = packageRows.find(({ id }) => id === selectedPackageId);
+  const detailQuery = useBeaconPackageVulnerabilitiesQuery(selectedCustomerId, listedPackage?.pkg, {
+    limit: detailPerPage,
+    offset: (detailPage - 1) * detailPerPage,
+  });
+  const detailSummary = detailQuery.data?.summary;
+  const selectedPackage =
+    listedPackage && detailSummary
+      ? buildPackageRow({ ...listedPackage.pkg, ...detailSummary })
+      : listedPackage;
+  const closePackageDetails = useCallback(() => setSelectedPackageId(undefined), []);
+  const packageDrawer = useDrawerOverlay({
+    isExpanded: Boolean(selectedPackage),
+    onClose: closePackageDetails,
+  });
+
+  useEffect(() => {
+    if (selectedPackageId && !listedPackage && !packageQuery.isFetching) {
+      setSelectedPackageId(undefined);
+    }
+  }, [selectedPackageId, listedPackage, packageQuery.isFetching]);
+
+  const packageSeverity = selectedPackage?.severity;
 
   const visibleColumns = useMemo(
     () =>
@@ -342,10 +407,10 @@ const Beacon = () => {
   );
   const visibleColumnsKey = visibleColumns.map((c) => c.key).join(',');
 
-  // Changing visible columns remounts LwDataView and clears its sort indicator; clear the API sort too.
+  // Switching view or visible columns remounts LwDataView and clears its sort indicator; clear the API sort too.
   useEffect(() => {
     setSort(undefined);
-  }, [visibleColumnsKey]);
+  }, [view, visibleColumnsKey]);
 
   const dataViewColumns: LwDataViewTh[] = useMemo(
     () =>
@@ -361,19 +426,21 @@ const Beacon = () => {
 
   const dataViewRows: LwDataViewTr[] = useMemo(
     () =>
-      filteredVulns.map((v) => ({
-        id: v.uuid,
-        row: visibleColumns.map((column) => ({
-          cell: renderVulnerabilityCell(column.key, v),
-          props: {
-            dataLabel: column.title,
-            sortValue: getBeaconSortValue(column.key, v),
-            ...getVulnerabilityTableCellProps(column.key),
-            ...(column.key === 'component' ? { modifier: 'breakWord' as const } : null),
-          },
-        })),
-      })),
-    [filteredVulns, visibleColumns],
+      isPackageView
+        ? []
+        : filteredVulns.map((v) => ({
+            id: v.uuid,
+            row: visibleColumns.map((column) => ({
+              cell: renderVulnerabilityCell(column.key, v),
+              props: {
+                dataLabel: column.title,
+                sortValue: getBeaconSortValue(column.key, v),
+                ...getVulnerabilityTableCellProps(column.key),
+                ...(column.key === 'component' ? { modifier: 'breakWord' as const } : null),
+              },
+            })),
+          })),
+    [isPackageView, filteredVulns, visibleColumns],
   );
 
   const manageColumnsCatalog: LwDataViewManageColumn[] = useMemo(
@@ -388,6 +455,92 @@ const Beacon = () => {
     [columns],
   );
 
+  const visiblePackageColumns = useMemo(
+    () => packageColumns.filter((column) => column.isShown),
+    [packageColumns],
+  );
+
+  // The modal hands back key + visibility only, so the rest of each column
+  // definition is read back out of state. A key with no definition behind it
+  // isn't ours to render — drop it rather than assert it exists.
+  const applyPackageColumns = useCallback(
+    (applied: ColumnManagementModalColumn[]) =>
+      setPackageColumns((current) =>
+        applied.flatMap((column) => {
+          const definition = current.find((c) => c.key === column.key);
+          return definition ? [{ ...definition, isShown: column.isShown ?? false }] : [];
+        }),
+      ),
+    [],
+  );
+
+  /**
+   * Everything the two views disagree on, resolved once. Keeps the return a
+   * single configured table rather than one interleaved by ternary per prop.
+   */
+  const tableView = isPackageView
+    ? {
+        ariaLabel: 'Package tracking table',
+        columnKeys: visiblePackageColumns.map((column) => column.key),
+        columns: visiblePackageColumns,
+        // `dataLabel` is the column name PF shows before each cell in the stacked
+        // (mobile/narrow) layout — attach the header to every cell so the package
+        // view reads correctly there, same as the vulnerability view. The package
+        // cell is the drawer's only affordance; LwDataView pins that column as
+        // untoggleable, so Manage columns can't hide it away.
+        rows: packageRows.map(({ id, summary }) => ({
+          id,
+          row: visiblePackageColumns.map((column) => ({
+            props: { dataLabel: String(column.cell) },
+            cell:
+              column.key === 'package' ? (
+                <LwButton
+                  variant='link'
+                  isInline
+                  aria-label={`${summary.package} ${summary.version} package details`}
+                  aria-expanded={selectedPackage?.id === id}
+                  aria-controls={
+                    packageDrawer.isOverlayMounted ? 'beacon-package-drawer' : undefined
+                  }
+                  onClick={() => {
+                    setDetailPage(1);
+                    setDetailPerPage(PACKAGE_VULNERABILITIES_PER_PAGE);
+                    setSelectedPackageId(id);
+                  }}
+                >
+                  {summary.package}
+                </LwButton>
+              ) : (
+                summary[column.key]
+              ),
+          })),
+        })),
+        // Resident rows carry their own count — LwDataView derives it.
+        itemCount: packageQuery.data?.count ?? 0,
+        manageColumns: {
+          columns: packageColumns,
+          onApply: applyPackageColumns,
+          onReset: () => setPackageColumns(createDefaultPackageColumns()),
+        },
+      }
+    : {
+        ariaLabel: 'Vulnerability tracking table',
+        columnKeys: visibleColumns.map((column) => column.key),
+        columns: dataViewColumns,
+        rows: dataViewRows,
+        onSortChange: (columnIndex: number, direction: SortDirection) => {
+          const sortBy = SERVER_SORT_FIELDS[visibleColumns[columnIndex]?.key];
+          setSort(sortBy ? { sortBy, direction } : undefined);
+        },
+        itemCount: displayMeta?.count ?? 0,
+        manageColumns: {
+          columns: manageColumnsCatalog,
+          onApply: (applied: ColumnManagementModalColumn[]) =>
+            setColumns(applied as VulnerabilityTableColumn[]),
+          onReset: () => setColumns(createDefaultVulnerabilityColumns()),
+        },
+      };
+
   const isPipelineHydrated = Boolean(selectedCustomerId && !isLoading);
   const pipelineMetricSteps = buildPipelineMetricSteps(
     displayMeta?.statusCounts,
@@ -397,6 +550,8 @@ const Beacon = () => {
   const showCustomerEmpty = !selectedCustomerId && !isLoadingCustomers;
   const slaPolicyBody = <LwList items={SLA_POLICY_ITEMS} />;
 
+  if (isError) throw error;
+
   return (
     <>
       <LwPageHeader hero bodyWidth='100%' bodyMaxWidth='100%'>
@@ -404,6 +559,17 @@ const Beacon = () => {
           <PageChromeSlot>
             <PageTitleStack
               title='Beacon'
+              titleAction={
+                <LwPopover
+                  hasHeader={SLA_POLICY_HEADER}
+                  hasBody={slaPolicyBody}
+                  hasTrigger={
+                    <LwButton isCircle variant='plain' aria-label='SLA help'>
+                      <HelpIcon />
+                    </LwButton>
+                  }
+                />
+              }
               description={
                 <>
                   Track your Lightwell submissions from initial review to fix availability.
@@ -417,14 +583,6 @@ const Beacon = () => {
               }
               ouiaId='lightwell-beacon-header'
             />
-            <PageChromeSlotFooter>
-              <LwMetricsStepper
-                isHorizontal
-                aria-label='Submission pipeline metrics'
-                isHydrated={isPipelineHydrated}
-                steps={pipelineMetricSteps}
-              />
-            </PageChromeSlotFooter>
           </PageChromeSlot>
           {showCustomerEmpty ? (
             <PageChromeSlot>
@@ -453,80 +611,92 @@ const Beacon = () => {
                 </EmptyStateBody>
               </LwEmptyState>
             </PageChromeSlot>
-          ) : selectedCustomerId ? (
-            <PageChromeSlot>
-              <LwMetricsCard
-                hasHeader={`Status Summary${activeFilterCount > 0 ? ' (filtered)' : ''}`}
-                hasAction={
-                  <LwPopover
-                    hasHeader={SLA_POLICY_HEADER}
-                    hasBody={slaPolicyBody}
-                    hasTrigger={
-                      <LwButton isCircle variant='plain' aria-label='SLA help'>
-                        <HelpIcon />
-                      </LwButton>
-                    }
+          ) : null}
+        </PageChromeSlots>
+        {selectedCustomerId ? (
+          <PageChromeSlots>
+            {/* TODO(LWLP-5615): replace inline slot sizing (flex, alignItems stretch so the
+                unhydrated stepper spans its slot) and the donut's end margin with an explicit
+                PageChromeSlot prop. The margin adds one extra chrome gap, standing in for the
+                stepper's trailing step margin that no longer pads the donut-to-stepper gap. */}
+            <PageChromeSlot
+              style={{ flex: 'none', marginInlineEnd: 'var(--lw-space--page-chrome-gap)' }}
+            >
+              <LwLoaded
+                isLoaded={!isLoading}
+                fallback={
+                  <LwSkeleton
+                    width={`${SUMMARY_DONUT_SIZE}px`}
+                    height={`${SUMMARY_DONUT_SIZE}px`}
+                    screenreaderText='Loading status summary'
                   />
                 }
               >
-                <LwLoaded
-                  isLoaded={!isLoading}
-                  fallback={
-                    <LwMetricsCountSlots>
-                      <LwMetricsCount isLoading loadingScreenReaderText='Loading status summary' />
-                      <LwMetricsCount isLoading />
-                      <LwMetricsCount isLoading />
-                      <LwMetricsCount isLoading />
-                    </LwMetricsCountSlots>
-                  }
-                >
-                  <LwMetricsCountSlots>
-                    <LwMetricsCount
-                      value={displayMeta?.count ?? filteredVulns.length}
-                      label='Total'
-                    />
-                    <LwMetricsCount
-                      value={displayMeta?.criticalCount ?? 0}
-                      label='Critical'
-                      color='red'
-                    />
-                    <LwMetricsCount
-                      value={displayMeta?.statusCounts?.[ON_HOLD_STATUS] ?? 0}
-                      label={ON_HOLD_STATUS}
-                      color='none'
-                    />
-                    <LwMetricsCount
-                      value={displayMeta?.statusCounts?.[UNREMEDIATED_STATUS] ?? 0}
-                      label={NO_REMEDIATION_LABEL}
-                    />
-                  </LwMetricsCountSlots>
-                </LwLoaded>
-              </LwMetricsCard>
+                <LwMetricsDonutChart
+                  data={summaryDonut.data}
+                  colorScale={summaryDonut.colorScale}
+                  getLabel={formatSummarySlice}
+                  width={SUMMARY_DONUT_SIZE}
+                  height={SUMMARY_DONUT_SIZE}
+                  title={String(summaryTotal)}
+                  subTitle='Total'
+                  ariaDesc='Donut chart of vulnerabilities by status'
+                  legendAriaLabel='Vulnerability status summary'
+                  showLegend
+                  legendPosition='responsive'
+                />
+              </LwLoaded>
             </PageChromeSlot>
-          ) : null}
-        </PageChromeSlots>
+            <PageChromeSlot style={{ flex: 1, alignItems: 'stretch', justifyContent: 'center' }}>
+              <LwMetricsStepper
+                isHorizontal
+                aria-label='Submission pipeline metrics'
+                isHydrated={isPipelineHydrated}
+                steps={pipelineMetricSteps}
+              />
+            </PageChromeSlot>
+          </PageChromeSlots>
+        ) : null}
       </LwPageHeader>
       <PageSection data-ouia-component-id='lightwell-beacon-controls'>
         {selectedCustomerId ? (
-          <LwButtonGroup>
-            <LwMenu
-              fieldLabel='Customer ID'
-              label={selectedCustomerId}
-              toggleProps={{ variant: 'primary', ouiaId: 'customer-id-select-toggle' }}
-              isDisabled={customerIdMenuItems.length === 0}
-              items={customerIdMenuItems}
-            />
-            {showExport ? (
+          <Flex
+            justifyContent={{ default: 'justifyContentSpaceBetween' }}
+            alignItems={{ default: 'alignItemsFlexEnd' }}
+          >
+            <LwButtonGroup>
               <LwMenu
-                label='Export'
-                busyLabel='Exporting'
-                isBusy={isExportBusy}
-                toggleProps={{ variant: 'secondary', ouiaId: 'lightwell-beacon-export-toggle' }}
-                popperProps={{ position: 'right' }}
-                items={exportItems}
+                fieldLabel='Customer ID'
+                label={selectedCustomerId}
+                toggleProps={{ variant: 'primary', ouiaId: 'customer-id-select-toggle' }}
+                isDisabled={customerIdMenuItems.length === 0}
+                items={customerIdMenuItems}
               />
-            ) : null}
-          </LwButtonGroup>
+              {showExport ? (
+                <LwMenu
+                  label='Export'
+                  isDisabled={isPackageView}
+                  busyLabel='Exporting'
+                  isBusy={isExportBusy}
+                  toggleProps={{ variant: 'secondary', ouiaId: 'lightwell-beacon-export-toggle' }}
+                  popperProps={{ position: 'right' }}
+                  items={exportItems}
+                />
+              ) : null}
+            </LwButtonGroup>
+            <LwToggleGroup
+              aria-label='Table view'
+              items={[
+                { value: 'vulnerabilities', label: 'Vulnerabilities' },
+                { value: 'packages', label: 'Packages' },
+              ]}
+              value={view}
+              onChange={(next) => {
+                closePackageDetails();
+                setView(next as 'vulnerabilities' | 'packages');
+              }}
+            />
+          </Flex>
         ) : null}
       </PageSection>
       <PageSection
@@ -538,32 +708,21 @@ const Beacon = () => {
             // LwDataView tracks its active sort by column index internally; remount
             // when the visible-column set/order changes so a stale index can't end
             // up pointing at a different field after a column is hidden/shown.
-            key={visibleColumnsKey}
-            aria-label='Vulnerability tracking table'
-            // Package + Vulnerability ID columns set isStickyColumn (below) —
-            // isSticky is what actually activates PF's OuterScrollContainer /
-            // InnerScrollContainer wrappers those columns need to render
-            // correctly. Opt-in per the skill (verified layout context, not
-            // auto-derived) — this is that verified case.
-            isSticky
-            manageColumns={{
-              columns: manageColumnsCatalog,
-              onApply: (newColumns) => setColumns(newColumns as VulnerabilityTableColumn[]),
-              onReset: () => setColumns(createDefaultVulnerabilityColumns()),
-            }}
-            columns={dataViewColumns}
-            rows={dataViewRows}
-            onSortChange={(columnIndex, direction) => {
-              const sortBy = SERVER_SORT_FIELDS[visibleColumns[columnIndex]?.key];
-              setSort(sortBy ? { sortBy, direction } : undefined);
-            }}
+            key={`${view}:${tableView.columnKeys.join(',')}`}
+            aria-label={tableView.ariaLabel}
+            columns={tableView.columns}
+            rows={tableView.rows}
+            manageColumns={tableView.manageColumns}
+            onSortChange={tableView.onSortChange}
+            indexBy='id'
+            isResident={false}
             isLoading={isLoading}
             isPlaceholderData={isPlaceholderData}
             emptyState={{
               // What the displayed rows were fetched with, not the live UI state: the search is
               // debounced, so right after Reset/clear the UI is already empty while the rows are
               // still the filtered result. Using the UI count would flash "no data" for that tick.
-              hasActiveFilters: queryFilters !== undefined,
+              hasActiveFilters: queryFilters !== undefined || filterAddressed,
               titleText: 'No results match the current filters',
               bodyText: 'Reset filters to show more results.',
               onClearFilters: resetFilters,
@@ -575,10 +734,10 @@ const Beacon = () => {
             search={{
               value: searchQuery,
               onChange: setSearchQuery,
-              placeholder: 'Filter by ID, package, or title',
-              ariaLabel: 'Filter vulnerabilities by ID, package, or title',
+              placeholder: 'Filter by ID, key, package, or title',
+              ariaLabel: 'Filter vulnerabilities by ID, key, package, or title',
             }}
-            pagination={{ ...paginationProps, itemCount }}
+            pagination={{ ...paginationProps, itemCount: tableView.itemCount }}
             // Uncontrolled — LwDataView owns expanded state, seeded by breakpoint (D15).
             panelToggle={{}}
             panel={
@@ -589,7 +748,7 @@ const Beacon = () => {
                       <LwCheckbox
                         key={sev}
                         id={`severity-${sev}`}
-                        label={severityLabel(sev)}
+                        label={sev}
                         isChecked={selectedSeverities.has(sev)}
                         onChange={() => toggleSeverity(sev)}
                       />
@@ -606,6 +765,19 @@ const Beacon = () => {
                       />
                     ))}
                   </FormGroup>
+                  {/* Its own group, unlabelled: it filters whole packages rather
+                      than narrowing to a status, so it doesn't belong under the
+                      Status heading — but it needs no heading of its own. */}
+                  {isPackageView && (
+                    <FormGroup>
+                      <LwCheckbox
+                        id='packages-all-addressed'
+                        label='All addressed'
+                        isChecked={allAddressed}
+                        onChange={() => setAllAddressed((current) => !current)}
+                      />
+                    </FormGroup>
+                  )}
                   {ltwlsuptTicketIds.length > 0 && (
                     <FormGroup label='Support ticket'>
                       {ltwlsuptTicketIds.map((ticketId) => (
@@ -645,6 +817,137 @@ const Beacon = () => {
           />
         ) : null}
       </PageSection>
+      {packageDrawer.isOverlayMounted &&
+        createPortal(
+          <Backdrop
+            onClick={(event) => {
+              if (event.target === event.currentTarget) closePackageDetails();
+            }}
+          >
+            <LwDrawer
+              className='beacon-package-drawer'
+              position='end'
+              isExpanded={packageDrawer.isOverlayExpanded}
+              onTransitionEnd={packageDrawer.onOverlayTransitionEnd}
+              onPanelClose={closePackageDetails}
+              panelCloseAriaLabel='Close package details'
+              panelProps={{
+                id: 'beacon-package-drawer',
+                className: 'beacon-package-drawer-panel',
+                isGlass: true,
+                defaultSize: 'min(100%, 52rem)',
+                minSize: 'min(100%, 28rem)',
+                maxSize: '100%',
+                resizeAriaLabel: 'Resize package details drawer',
+                focusTrap: {
+                  enabled: true,
+                  elementToFocusOnExpand: '#beacon-package-drawer-title',
+                  'aria-labelledby': 'beacon-package-drawer-title',
+                },
+              }}
+              panelHead={
+                selectedPackage && (
+                  <header className='beacon-package-drawer-header'>
+                    <div className='beacon-package-drawer-title'>
+                      <LwTitle
+                        id='beacon-package-drawer-title'
+                        tabIndex={-1}
+                        headingLevel='h2'
+                        size='lg'
+                      >
+                        {selectedPackage.summary.package}
+                      </LwTitle>
+                      {packageSeverity && (
+                        <LwLabel
+                          variant='outline'
+                          isCompact
+                          color={SEVERITY_COLORS[packageSeverity]}
+                          aria-label={`Highest severity: ${packageSeverity}`}
+                        >
+                          {packageSeverity}
+                        </LwLabel>
+                      )}
+                    </div>
+                    <p>
+                      Version <strong>{selectedPackage.summary.version}</strong> in{' '}
+                      <strong>{selectedPackage.summary.ecosystem}</strong> with{' '}
+                      <strong>{selectedPackage.summary.vulnerabilities}</strong>{' '}
+                      {selectedPackage.summary.vulnerabilities === 1
+                        ? 'vulnerability'
+                        : 'vulnerabilities'}
+                    </p>
+                  </header>
+                )
+              }
+              panelContent={
+                selectedPackage && (
+                  <>
+                    {detailSummary && (
+                      <>
+                        <LwTitle
+                          headingLevel='h3'
+                          size='lg'
+                          className='beacon-package-details-heading'
+                        >
+                          Details
+                        </LwTitle>
+                        <DescriptionList
+                          isHorizontal
+                          isCompact
+                          className='beacon-package-drawer-summary'
+                        >
+                          {PACKAGE_COLUMNS.filter(
+                            ({ key }) =>
+                              key === 'statuses' ||
+                              // A package with no fixed release has nothing to put
+                              // here — drop the row rather than print a bare term.
+                              (key === 'publishedVersions' && selectedPackage.hasPublishedVersion),
+                          ).map(({ key, cell }) => (
+                            <DescriptionListGroup key={key}>
+                              <DescriptionListTerm>{cell}</DescriptionListTerm>
+                              <DescriptionListDescription>
+                                {selectedPackage.summary[key]}
+                              </DescriptionListDescription>
+                            </DescriptionListGroup>
+                          ))}
+                        </DescriptionList>
+                      </>
+                    )}
+                    {detailQuery.isError && !detailQuery.data ? (
+                      <Alert
+                        isInline
+                        variant='danger'
+                        title='Unable to load package vulnerabilities'
+                      />
+                    ) : (
+                      <PackageDetails
+                        key={selectedPackage.id}
+                        pkg={selectedPackage.pkg}
+                        vulnerabilities={detailQuery.data?.vulnerabilities ?? []}
+                        count={detailQuery.data?.count ?? selectedPackage.pkg.vulnerabilityCount}
+                        hasPublishedVersion={selectedPackage.hasPublishedVersion}
+                        isLoading={detailQuery.isLoading}
+                        isPlaceholderData={detailQuery.isPlaceholderData}
+                        pagination={{
+                          widgetId: 'beacon-package-vulnerabilities',
+                          itemCount: detailQuery.data?.count ?? 0,
+                          page: detailPage,
+                          perPage: detailPerPage,
+                          onSetPage: (_event, nextPage) => setDetailPage(nextPage),
+                          onPerPageSelect: (_event, nextPerPage, nextPage) => {
+                            setDetailPerPage(nextPerPage);
+                            setDetailPage(nextPage);
+                          },
+                        }}
+                      />
+                    )}
+                  </>
+                )
+              }
+            />
+          </Backdrop>,
+          document.body,
+        )}
     </>
   );
 };

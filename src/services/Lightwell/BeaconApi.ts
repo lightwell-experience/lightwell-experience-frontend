@@ -1,10 +1,20 @@
 import axios from 'axios';
 
 import { objectToUrlParams } from 'helpers';
-import type { Severity, Status, Vulnerability } from 'Pages/Lightwell/Beacon/types';
+import {
+  BEACON_WORKFLOW,
+  type Severity,
+  type Status,
+  type Vulnerability,
+} from 'Pages/Lightwell/Beacon/types';
 import { LIGHTWELL_BEACON_USE_MOCK } from 'Pages/Lightwell/constants';
 import { mockVulnerabilities } from 'Pages/Lightwell/mockVulnerabilities';
 import type { Meta, SortDirection } from './types';
+import {
+  getAddressedPackageIds,
+  packageIdentity,
+} from 'Pages/Lightwell/Beacon/utils/addressedPackages';
+import { summarizePackages } from 'Pages/Lightwell/Beacon/utils/summarizePackages';
 
 export const VULNERABILITIES_PATH = '/api/content-sources/v1/lightwell/beacon/vulnerabilities/';
 const STATUS_PATH = '/api/content-sources/v1/lightwell/beacon/status/';
@@ -59,6 +69,7 @@ export type BeaconData = {
 export type LightwellVulnerabilityResponse = {
   uuid: string;
   vulnerability_id: string;
+  vulnerability_key?: string;
   purl?: string;
   component_name: string;
   package: string;
@@ -75,12 +86,14 @@ export type LightwellVulnerabilityResponse = {
   customer_priority?: string;
   status: string;
   resolution_reason?: string;
+  on_hold_reasons?: string[];
   ecosystem?: string;
   submitted_date: string;
   last_updated: string;
   age_days: number;
   duplicate: boolean;
   duplicate_of?: string;
+  duplicate_of_status?: string;
   ltwlsupt_ticket_ids: string[];
 };
 
@@ -116,16 +129,26 @@ function formatDateTime(value: string): string {
   return `${pad(date.getMonth() + 1)}-${pad(date.getDate())}-${date.getFullYear()} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
-function mapSeverity(severity: string): Severity {
-  if (severity === 'Low') {
-    return 'Minor';
+/**
+ * The API sends On Hold reasons as final customer-facing text, already in display order.
+ * Only tidy them: trim, drop blanks, and remove repeats (the first one wins). Returns
+ * undefined when nothing is left, so a row without reasons looks the same as before.
+ */
+function normalizeOnHoldReasons(reasons?: string[]): string[] | undefined {
+  if (!Array.isArray(reasons)) {
+    return undefined;
   }
 
-  return severity as Severity;
-}
+  const cleaned = [
+    ...new Set(
+      reasons
+        .filter((reason): reason is string => typeof reason === 'string')
+        .map((reason) => reason.trim())
+        .filter(Boolean),
+    ),
+  ];
 
-function mapSeverityToApi(severity: Severity): string {
-  return severity === 'Minor' ? 'Low' : severity;
+  return cleaned.length > 0 ? cleaned : undefined;
 }
 
 export function mapLightwellVulnerability(
@@ -137,6 +160,7 @@ export function mapLightwellVulnerability(
   return {
     uuid: vulnerability.uuid,
     vulnerabilityId: vulnerability.vulnerability_id,
+    vulnerabilityKey: vulnerability.vulnerability_key?.trim() ?? '',
     purl: vulnerability.purl ?? '',
     componentName: vulnerability.component_name,
     componentVersion: vulnerability.component_version,
@@ -144,7 +168,7 @@ export function mapLightwellVulnerability(
     title: vulnerability.title ?? '',
     cwe: vulnerability.cwe ?? '',
     description: vulnerability.description ?? '',
-    severity: mapSeverity(vulnerability.severity),
+    severity: vulnerability.severity as Severity,
     cvss: vulnerability.cvss ?? 0,
     cvssVector: vulnerability.cvss_vector,
     exploitTested: vulnerability.exploit_tested,
@@ -152,19 +176,24 @@ export function mapLightwellVulnerability(
     customerPriority: vulnerability.customer_priority as Vulnerability['customerPriority'],
     status,
     resolutionReason: vulnerability.resolution_reason?.trim() || undefined,
+    onHoldReasons: normalizeOnHoldReasons(vulnerability.on_hold_reasons),
     ecosystem: vulnerability.ecosystem ?? '',
     submittedDate: formatDate(vulnerability.submitted_date),
     lastUpdated: formatDateTime(vulnerability.last_updated),
     ageDays: vulnerability.age_days,
     duplicate: vulnerability.duplicate,
-    duplicateOf: vulnerability.duplicate_of,
+    duplicateOf: vulnerability.duplicate_of?.trim() || undefined,
+    duplicateOfStatus: vulnerability.duplicate_of_status?.trim() || undefined,
     ltwlsupt_ticket_ids: ticketIds,
     ltwlsupt_ticket_id: ticketIds[0],
   };
 }
 
 export function mapCollectionMeta(
-  meta: LightwellVulnerabilityCollectionResponse['meta'],
+  meta: Pick<
+    LightwellVulnerabilityCollectionResponse['meta'],
+    'count' | 'critical_count' | 'status_counts'
+  >,
 ): BeaconVulnerabilityMeta {
   return {
     count: meta.count,
@@ -186,7 +215,7 @@ export function buildVulnerabilityQueryParams(
   };
 
   if (filters?.severities?.length) {
-    params.severity = filters.severities.map(mapSeverityToApi).join(',');
+    params.severity = filters.severities.join(',');
   }
   if (filters?.statuses?.length) {
     params.status = filters.statuses.join(',');
@@ -241,6 +270,7 @@ function filterMockVulnerabilities(
       const query = search.toLowerCase();
       if (
         !vulnerability.vulnerabilityId.toLowerCase().includes(query) &&
+        !vulnerability.vulnerabilityKey.toLowerCase().includes(query) &&
         !vulnerability.componentName.toLowerCase().includes(query) &&
         !vulnerability.title.toLowerCase().includes(query)
       ) {
@@ -405,3 +435,194 @@ export const getVulnerabilities = async (
     meta,
   };
 };
+
+const PACKAGES_PATH = '/api/content-sources/v1/lightwell/beacon/packages/';
+
+export type BeaconPackageIdentity = Pick<
+  Vulnerability,
+  'ecosystem' | 'componentName' | 'componentVersion'
+>;
+type PackageSummary = {
+  vulnerabilityCount: number;
+  highestSeverity?: Severity;
+  statusCounts: Record<string, number>;
+  highestPublishedVersion?: string;
+};
+
+export type BeaconPackage = BeaconPackageIdentity &
+  PackageSummary & {
+    severityCounts: Record<string, number>;
+  };
+
+export type BeaconPackageVulnerability = Pick<
+  Vulnerability,
+  | 'uuid'
+  | 'vulnerabilityId'
+  | 'title'
+  | 'severity'
+  | 'cvss'
+  | 'status'
+  | 'lastUpdated'
+  | 'resolutionReason'
+  | 'onHoldReasons'
+  | 'duplicate'
+  | 'duplicateOf'
+  | 'duplicateOfStatus'
+  | 'publishedVersions'
+>;
+
+type PackageSummaryResponse = {
+  vulnerability_count: number;
+  highest_severity: string | null;
+  status_counts: Record<string, number>;
+  highest_published_version: string | null;
+};
+
+type PackageListResponse = {
+  data: (PackageSummaryResponse & {
+    ecosystem: string;
+    component_name: string;
+    component_version: string;
+    severity_counts: Record<string, number>;
+  })[];
+  meta: Meta & { vulnerability_summary: Parameters<typeof mapCollectionMeta>[0] };
+};
+
+type PackageDetailResponse = {
+  data: (Pick<
+    LightwellVulnerabilityResponse,
+    | 'uuid'
+    | 'vulnerability_id'
+    | 'title'
+    | 'severity'
+    | 'cvss'
+    | 'status'
+    | 'last_updated'
+    | 'resolution_reason'
+    | 'on_hold_reasons'
+    | 'duplicate_of'
+    | 'duplicate_of_status'
+    | 'published_versions'
+  > & { duplicate?: boolean })[];
+  meta: Meta & PackageSummaryResponse;
+};
+
+function mapPackageSummary(summary: PackageSummaryResponse): PackageSummary {
+  return {
+    vulnerabilityCount: summary.vulnerability_count,
+    highestSeverity: summary.highest_severity ? (summary.highest_severity as Severity) : undefined,
+    statusCounts: summary.status_counts,
+    highestPublishedVersion: summary.highest_published_version ?? undefined,
+  };
+}
+
+export async function getBeaconPackages(
+  customerId: string,
+  filters: BeaconVulnerabilityFilters | undefined,
+  pagination: BeaconPagination,
+  allAddressed: boolean,
+  signal?: AbortSignal,
+) {
+  if (LIGHTWELL_BEACON_USE_MOCK) {
+    const { vulnerabilities } = await getVulnerabilities(customerId);
+    const eligible = allAddressed ? getAddressedPackageIds(vulnerabilities) : undefined;
+    const packages = summarizePackages(
+      filterMockVulnerabilities(vulnerabilities, filters).filter(
+        (v) => !eligible || eligible.has(packageIdentity(v)),
+      ),
+    );
+    const summary = packages.reduce<BeaconVulnerabilityMeta>(
+      (total, pkg) => {
+        total.count += pkg.vulnerabilityCount;
+        total.criticalCount += pkg.severityCounts.critical;
+        for (const [status, count] of Object.entries(pkg.statusCounts)) {
+          total.statusCounts[status] = (total.statusCounts[status] ?? 0) + count;
+        }
+        return total;
+      },
+      { count: 0, criticalCount: 0, statusCounts: {} },
+    );
+    return {
+      packages: packages.slice(pagination.offset, pagination.offset + pagination.limit),
+      count: packages.length,
+      summary,
+    };
+  }
+
+  const params = new URLSearchParams(
+    buildVulnerabilityQueryParams(customerId, filters, pagination),
+  );
+  if (allAddressed) params.set('all_addressed', 'true');
+  const { data } = await axios.get<PackageListResponse>(`${PACKAGES_PATH}?${params}`, { signal });
+  return {
+    packages: data.data.map((pkg): BeaconPackage => ({
+      ...mapPackageSummary(pkg),
+      ecosystem: pkg.ecosystem,
+      componentName: pkg.component_name,
+      componentVersion: pkg.component_version,
+      severityCounts: {
+        critical: pkg.severity_counts.Critical,
+        important: pkg.severity_counts.Important,
+        moderate: pkg.severity_counts.Moderate,
+        low: pkg.severity_counts.Low,
+      },
+    })),
+    count: data.meta.count,
+    summary: mapCollectionMeta(data.meta.vulnerability_summary),
+  };
+}
+
+export async function getBeaconPackageVulnerabilities(
+  customerId: string,
+  pkg: BeaconPackageIdentity,
+  pagination: BeaconPagination,
+  signal?: AbortSignal,
+) {
+  if (LIGHTWELL_BEACON_USE_MOCK) {
+    const { vulnerabilities } = await getVulnerabilities(customerId);
+    const identity = packageIdentity(pkg);
+    const order = [
+      ...BEACON_WORKFLOW.statuses,
+      BEACON_WORKFLOW.onHold,
+      BEACON_WORKFLOW.unremediated,
+    ];
+    const records = vulnerabilities
+      .filter((v) => packageIdentity(v) === identity)
+      .sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status));
+    return {
+      vulnerabilities: records.slice(pagination.offset, pagination.offset + pagination.limit),
+      count: records.length,
+      summary: summarizePackages(records)[0],
+    };
+  }
+
+  const params = new URLSearchParams({
+    ...buildVulnerabilityQueryParams(customerId, undefined, pagination),
+    ecosystem: pkg.ecosystem,
+    component_name: pkg.componentName,
+    component_version: pkg.componentVersion,
+  });
+  const { data } = await axios.get<PackageDetailResponse>(
+    `${PACKAGES_PATH}vulnerabilities/?${params}`,
+    { signal },
+  );
+  return {
+    vulnerabilities: data.data.map((v): BeaconPackageVulnerability => ({
+      uuid: v.uuid,
+      vulnerabilityId: v.vulnerability_id,
+      title: v.title ?? '',
+      severity: v.severity as Severity,
+      cvss: v.cvss ?? 0,
+      status: v.status as Status,
+      lastUpdated: formatDateTime(v.last_updated),
+      resolutionReason: v.resolution_reason?.trim() || undefined,
+      onHoldReasons: normalizeOnHoldReasons(v.on_hold_reasons),
+      duplicate: v.duplicate ?? false,
+      duplicateOf: v.duplicate_of?.trim() || undefined,
+      duplicateOfStatus: v.duplicate_of_status?.trim() || undefined,
+      publishedVersions: v.published_versions ?? [],
+    })),
+    count: data.meta.count,
+    summary: mapPackageSummary(data.meta),
+  };
+}

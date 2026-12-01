@@ -1,5 +1,6 @@
 import { ContentItem } from 'services/Content/ContentApi';
 import { formatDistributionUrl, formatPythonIndexUrl } from '../../helpers';
+import { capitalize } from 'lodash';
 
 export interface ConnectCodeSnippet {
   label: string;
@@ -68,20 +69,26 @@ const getRenovateTab = (registryUrl?: string): ConnectSnippetTab => ({
   ],
 });
 
-const getMavenRepoId = (repository: RepositoryContext): string => {
-  const securityLevel = repository.name.includes('remediated') ? 'remediated' : 'validated';
+const getMavenRepoId = (repositoryName: string): string => {
+  const securityLevel = getRepositorySecurityLevel(repositoryName);
+  if (!securityLevel) {
+    return 'lightwell';
+  }
   return `lightwell-${securityLevel}`;
 };
 
-const getMavenRepoName = (repository: RepositoryContext): string => {
-  const securityLevel = repository.name.includes('remediated') ? 'Remediated' : 'Validated';
-  return `Red Hat Lightwell Network - ${securityLevel}`;
+const getMavenRepoName = (repositoryName: string): string => {
+  const securityLevel = getRepositorySecurityLevel(repositoryName);
+  if (!securityLevel) {
+    return 'Red Hat Lightwell Network';
+  }
+  return `Red Hat Lightwell Network - ${capitalize(securityLevel)}`;
 };
 
 const getMavenSnippetTabs = (repository: RepositoryContext): ConnectSnippetTab[] => {
   const distributionUrl = formatDistributionUrl(repository.published_distribution_url || '');
-  const repoId = getMavenRepoId(repository);
-  const repoName = getMavenRepoName(repository);
+  const repoId = getMavenRepoId(repository.name);
+  const repoName = getMavenRepoName(repository.name);
   const securityLevel = getRepositorySecurityLevel(repository.name);
   const renovateTab =
     securityLevel === 'remediated'
@@ -314,7 +321,7 @@ default = true`,
   ];
 };
 
-// TODO: add docsUrl to each tab once the JavaScript build tool docs page is published.
+// TODO: add docsUrl to the yarn and artifactory tabs once the respective JavaScript docs pages are published.
 const getNpmSnippetTabs = (repository: RepositoryContext): ConnectSnippetTab[] => {
   const registryUrl = formatDistributionUrl(repository.published_distribution_url || '');
   // npm keys per-registry auth on the protocol-less registry URL.
@@ -324,6 +331,8 @@ const getNpmSnippetTabs = (repository: RepositoryContext): ConnectSnippetTab[] =
     {
       eventKey: 'npm',
       title: 'npm',
+      docsUrl:
+        'https://docs.redhat.com/en/documentation/lightwell_network/current/configure-configure_your_npm_client_to_use_the_lightwell_network_repository',
       snippets: [
         {
           label: 'Add credentials to ~/.npmrc:',
@@ -381,6 +390,8 @@ npmAuthIdent: "<service_account_username>:<service_account_token>"`,
     {
       eventKey: 'nexus',
       title: 'Nexus',
+      docsUrl:
+        'https://docs.redhat.com/en/documentation/lightwell_network/current/configure-configure_nexus_for_the_lightwell_network_javascript_repository',
       snippets: [
         {
           label: 'Configure as an npm proxy repository:',

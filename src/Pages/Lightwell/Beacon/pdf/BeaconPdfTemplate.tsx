@@ -15,7 +15,9 @@ import {
   NO_REMEDIATION_LABEL,
   ON_HOLD_STATUS,
   STATUSES,
+  statusDetail,
   statusLabel,
+  vulnerabilityStatusLabel,
   UNREMEDIATED_STATUS,
 } from '../constants';
 import { getPipelineStepPresentation } from '../pipeline';
@@ -208,6 +210,7 @@ const BeaconPdfTemplate = ({ asyncData, additionalData }: BeaconPdfTemplateProps
           background-color: #fafafa;
         }
         .beacon-pdf .beacon-pdf-col-vulnerabilityId,
+        .beacon-pdf .beacon-pdf-col-vulnerabilityKey,
         .beacon-pdf .beacon-pdf-col-lastUpdated,
         .beacon-pdf .beacon-pdf-col-severity,
         .beacon-pdf .beacon-pdf-col-cvss,
@@ -264,14 +267,13 @@ const BeaconPdfTemplate = ({ asyncData, additionalData }: BeaconPdfTemplateProps
           <div className='beacon-pdf-pipeline' role='list' aria-label='Submission pipeline metrics'>
             {STATUSES.map((status, index) => {
               const presentation = getPipelineStepPresentation(status);
-              const fill =
-                (presentation && PDF_STEP_FILL[presentation.color]) || DEFAULT_COUNT_FILL;
+              const fill = PDF_STEP_FILL[presentation.color] || DEFAULT_COUNT_FILL;
 
               return (
                 <div key={status} className='beacon-pdf-step' role='listitem'>
                   <div className='beacon-pdf-step-track'>
                     <span className='beacon-pdf-step-icon' style={{ backgroundColor: fill }}>
-                      {presentation?.icon}
+                      {presentation.icon}
                     </span>
                     {index < STATUSES.length - 1 ? (
                       <span className='beacon-pdf-step-connector' aria-hidden='true' />
@@ -309,26 +311,29 @@ const BeaconPdfTemplate = ({ asyncData, additionalData }: BeaconPdfTemplateProps
         <Tbody>
           {vulnerabilities.map((vulnerability) => (
             <Tr key={vulnerability.uuid}>
-              {columns.map((column) => (
-                <Td
-                  key={column.key}
-                  dataLabel={column.title}
-                  className={`beacon-pdf-col-${column.key}`}
-                >
-                  {column.key === 'status' ? (
-                    <>
-                      <span>{statusLabel(vulnerability.status)}</span>
-                      {vulnerability.resolutionReason ? (
-                        <Content component='small' className='beacon-pdf-status-reason'>
-                          {vulnerability.resolutionReason}
-                        </Content>
-                      ) : null}
-                    </>
-                  ) : (
-                    getVulnerabilityColumnValue(column.key, vulnerability)
-                  )}
-                </Td>
-              ))}
+              {columns.map((column) => {
+                const detail = column.key === 'status' ? statusDetail(vulnerability) : undefined;
+                return (
+                  <Td
+                    key={column.key}
+                    dataLabel={column.title}
+                    className={`beacon-pdf-col-${column.key}`}
+                  >
+                    {column.key === 'status' ? (
+                      <>
+                        <span>{vulnerabilityStatusLabel(vulnerability)}</span>
+                        {detail ? (
+                          <Content component='small' className='beacon-pdf-status-reason'>
+                            {detail}
+                          </Content>
+                        ) : null}
+                      </>
+                    ) : (
+                      getVulnerabilityColumnValue(column.key, vulnerability)
+                    )}
+                  </Td>
+                );
+              })}
             </Tr>
           ))}
         </Tbody>

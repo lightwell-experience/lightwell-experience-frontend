@@ -15,8 +15,17 @@ const mockDeleteFileMutate = jest.fn();
 const mockDeleteSubmissionMutate = jest.fn();
 const mockSubmitMutate = jest.fn();
 const mockProcessMutate = jest.fn();
+const mockCreateMutateAsync = jest.fn();
+const mockDeleteSubmissionMutateAsync = jest.fn();
+const mockInvalidateQueries = jest.fn();
+
+jest.mock('@tanstack/react-query', () => ({
+  useQueryClient: () => ({ invalidateQueries: mockInvalidateQueries }),
+}));
 
 jest.mock('services/Lightwell/ClearinghouseQueries', () => ({
+  CLEARINGHOUSE_SUBMISSIONS_KEY: 'CLEARINGHOUSE_SUBMISSIONS_KEY',
+  useCreateSubmissionMutation: () => ({ mutateAsync: mockCreateMutateAsync, isPending: false }),
   useSubmissionQuery: () => ({
     data: mockSubmission,
     isLoading: mockIsLoading,
@@ -24,7 +33,11 @@ jest.mock('services/Lightwell/ClearinghouseQueries', () => ({
   }),
   useAddSubmissionFilesMutation: () => ({ mutate: mockAddMutate, isPending: false }),
   useDeleteSubmissionFileMutation: () => ({ mutate: mockDeleteFileMutate, isPending: false }),
-  useDeleteSubmissionMutation: () => ({ mutate: mockDeleteSubmissionMutate, isPending: false }),
+  useDeleteSubmissionMutation: () => ({
+    mutate: mockDeleteSubmissionMutate,
+    mutateAsync: mockDeleteSubmissionMutateAsync,
+    isPending: false,
+  }),
   useSubmitSubmissionMutation: () => ({ mutate: mockSubmitMutate, isPending: false }),
   useProcessSubmissionMutation: () => ({ mutate: mockProcessMutate, isPending: false }),
 }));
@@ -244,5 +257,130 @@ describe('useSubmissionDetail', () => {
 
     act(() => finish());
     await waitFor(() => expect(result.current.isDownloadingArchive).toBe(false));
+  });
+
+  describe('resend', () => {
+    const invalidSubmission: ClearinghouseSubmission = {
+      ...pendingSubmission,
+      files: pendingSubmission.files!.slice(0, 1),
+      package_summary: { total: 5, invalid_purls: 2, ecosystems: [] },
+    };
+    const corrected = new File(['{}'], 'fixed.json', { type: 'application/json' });
+
+    beforeEach(() => {
+      mockSubmission = invalidSubmission;
+    });
+
+    it('is offered only with invalid packages, no reproducers and delete permission', () => {
+      const { result, rerender } = render({ uuid: 'sub-1' });
+      expect(result.current.canResend).toBe(true);
+      expect(result.current.invalidPackageCount).toBe(2);
+
+      mockSubmission = { ...invalidSubmission, files: pendingSubmission.files };
+      rerender();
+      expect(result.current.canResend).toBe(false);
+
+      mockSubmission = { ...invalidSubmission, can_delete: false };
+      rerender();
+      expect(result.current.canResend).toBe(false);
+
+      mockSubmission = {
+        ...invalidSubmission,
+        package_summary: { total: 5, invalid_purls: 0, ecosystems: [] },
+      };
+      rerender();
+      expect(result.current.canResend).toBe(false);
+
+      mockSubmission = { ...invalidSubmission, package_summary: undefined };
+      rerender();
+      expect(result.current.canResend).toBe(false);
+    });
+
+    it('creates the new submission, then deletes this one and reports the new uuid', async () => {
+      mockCreateMutateAsync.mockResolvedValue({ uuid: 'sub-2' });
+      mockDeleteSubmissionMutateAsync.mockResolvedValue(undefined);
+      const onResent = jest.fn();
+      const onDeleted = jest.fn();
+      const { result } = render({ uuid: 'sub-1', onResent, onDeleted });
+
+      await act(() => result.current.resend(corrected));
+
+      expect(mockCreateMutateAsync).toHaveBeenCalledWith(corrected);
+      expect(mockDeleteSubmissionMutateAsync).toHaveBeenCalledWith('sub-1');
+      expect(mockCreateMutateAsync.mock.invocationCallOrder[0]).toBeLessThan(
+        mockDeleteSubmissionMutateAsync.mock.invocationCallOrder[0],
+      );
+      expect(onResent).toHaveBeenCalledWith('sub-2');
+      expect(onDeleted).not.toHaveBeenCalled();
+      expect(mockNotify).toHaveBeenCalledWith(expect.objectContaining({ variant: 'success' }));
+      expect(result.current.isResending).toBe(false);
+    });
+
+    it('keeps the original when creating the replacement fails', async () => {
+      mockCreateMutateAsync.mockRejectedValue(new Error('bad'));
+      const onResent = jest.fn();
+      const { result } = render({ uuid: 'sub-1', onResent });
+
+      await act(() => result.current.resend(corrected));
+
+      expect(mockDeleteSubmissionMutateAsync).not.toHaveBeenCalled();
+      expect(onResent).not.toHaveBeenCalled();
+      expect(mockNotify).toHaveBeenCalledWith(expect.objectContaining({ variant: 'danger' }));
+      expect(result.current.isResending).toBe(false);
+    });
+
+    it('still opens the replacement and warns when deleting the original fails', async () => {
+      mockCreateMutateAsync.mockResolvedValue({ uuid: 'sub-2' });
+      mockDeleteSubmissionMutateAsync.mockRejectedValue(new Error('x'));
+      const onResent = jest.fn();
+      const { result } = render({ uuid: 'sub-1', onResent });
+
+      await act(() => result.current.resend(corrected));
+
+      expect(onResent).toHaveBeenCalledWith('sub-2');
+      expect(mockInvalidateQueries).toHaveBeenCalledWith({
+        queryKey: ['CLEARINGHOUSE_SUBMISSIONS_KEY'],
+      });
+      expect(mockNotify).toHaveBeenCalledWith(expect.objectContaining({ variant: 'warning' }));
+    });
+
+    it('still deletes the original when unmounted mid-upload, without reopening it', async () => {
+      let resolveCreate!: (value: { uuid: string }) => void;
+      mockCreateMutateAsync.mockReturnValue(
+        new Promise((resolve) => {
+          resolveCreate = resolve;
+        }),
+      );
+      mockDeleteSubmissionMutateAsync.mockResolvedValue(undefined);
+      const onResent = jest.fn();
+      const { result, unmount } = render({ uuid: 'sub-1', onResent });
+
+      let pending!: Promise<void>;
+      act(() => {
+        pending = result.current.resend(corrected);
+      });
+      // The drawer closes while the upload is still in flight.
+      unmount();
+      resolveCreate({ uuid: 'sub-2' });
+      await pending;
+
+      expect(mockDeleteSubmissionMutateAsync).toHaveBeenCalledWith('sub-1');
+      expect(onResent).not.toHaveBeenCalled();
+      expect(mockNotify).toHaveBeenCalledWith(expect.objectContaining({ variant: 'success' }));
+    });
+
+    it('rejects a non-JSON/CSV file without calling the backend', () => {
+      const { result } = render({ uuid: 'sub-1' });
+
+      act(() => result.current.resend(new File(['x'], 'report.txt')));
+
+      expect(mockCreateMutateAsync).not.toHaveBeenCalled();
+      expect(mockNotify).toHaveBeenCalledWith(
+        expect.objectContaining({
+          variant: 'danger',
+          description: 'Only .json or .csv files are accepted.',
+        }),
+      );
+    });
   });
 });

@@ -52,6 +52,7 @@ export type CustomerPriority = 'Priority 1' | 'Priority 2' | 'Priority 3' | 'Pri
 export interface Vulnerability {
   uuid: string;
   vulnerabilityId: string;
+  vulnerabilityKey: string;
   purl: string;
   componentName: string;
   componentVersion: string;
@@ -67,12 +68,15 @@ export interface Vulnerability {
   customerPriority?: CustomerPriority;
   status: Status;
   resolutionReason?: string;
+  /** Customer-facing reasons an On Hold vulnerability is blocked, in display order. */
+  onHoldReasons?: string[];
   ecosystem: string;
   submittedDate: string;
   lastUpdated: string;
   ageDays: number;
   duplicate: boolean;
   duplicateOf?: string;
+  duplicateOfStatus?: string;
   ltwlsupt_ticket_id?: string;
   ltwlsupt_ticket_ids?: string[];
 }

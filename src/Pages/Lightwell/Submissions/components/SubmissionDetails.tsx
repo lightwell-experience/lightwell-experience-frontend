@@ -38,6 +38,7 @@ import SubmissionEcosystemChart from './SubmissionEcosystemChart';
 import SubmissionPackageSummary, { pluralizePackages } from './SubmissionPackageSummary';
 import SubmissionPackagesTable from './SubmissionPackagesTable';
 import SubmissionFindingsSummary from './SubmissionFindingsSummary';
+import ReproducerScanStatus from './ReproducerScanStatus';
 
 export type SubmissionDetailsProps = {
   /** The submission to render; the component fetches it itself. */
@@ -283,6 +284,11 @@ const SubmissionDetails = ({
             <StackItem>
               <Content component='small'>{uploadedLabel}</Content>
             </StackItem>
+            {file.scan_status ? (
+              <StackItem>
+                <ReproducerScanStatus file={file} />
+              </StackItem>
+            ) : null}
           </Stack>
         </FlexItem>
         {file.can_download ? (

@@ -122,6 +122,38 @@ describe('SubmissionDetails', () => {
     ).toBeInTheDocument();
   });
 
+  it("shows each reproducer's scan result under its upload note", () => {
+    const [repro, trace] = buildHook().reproducerFiles;
+    mockedHook.mockReturnValue(
+      buildHook({
+        reproducerFiles: [
+          { ...repro, scan_status: 'not_scanned', not_scanned_reason: 'binary' },
+          {
+            ...trace,
+            scan_status: 'scanned',
+            findings_summary: {
+              total: 1,
+              emails: 1,
+              home_usernames: 0,
+              credentials: 0,
+              ip_addresses: 0,
+            },
+          },
+        ],
+      }),
+    );
+    render(<SubmissionDetails uuid='sub-1' />);
+
+    expect(screen.getByText('Not scanned — not a text file')).toBeInTheDocument();
+    expect(screen.getByText(/^1 possible sensitive item found/)).toBeInTheDocument();
+  });
+
+  it('shows no scan line for reproducers uploaded before scanning existed', () => {
+    render(<SubmissionDetails uuid='sub-1' />);
+
+    expect(screen.queryByText(/scanned|possible sensitive/i)).not.toBeInTheDocument();
+  });
+
   it('omits "by <name>" for files the current user uploaded, keeping the date', () => {
     mockCurrentUsername = 'author@example.com';
     render(<SubmissionDetails uuid='sub-1' />);

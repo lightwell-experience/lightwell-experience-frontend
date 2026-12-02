@@ -25,6 +25,12 @@ export const describeFindings = (summary: ClearinghouseFindingsSummary) =>
 
 export type SubmissionFindingsSummaryProps = {
   summary: ClearinghouseFindingsSummary;
+  /** What was scanned: the main report (default) or a reproducer file. Drives the copy. */
+  subject?: 'report' | 'file';
+  /** A tar archive whose non-text members were skipped; the popover says so. */
+  isPartial?: boolean;
+  /** OUIA id of the root; set a unique one when several summaries share a page. */
+  ouiaId?: string;
 };
 
 const useStyles = createUseStyles({
@@ -52,12 +58,20 @@ const useStyles = createUseStyles({
  * report. It is kept to one short line; the "Learn more" popover holds the
  * per-kind breakdown, the STAM review note and the limits of automatic
  * detection. Callers render this only when `summary.total > 0`.
+ *
+ * Reproducer rows reuse it with `subject='file'` (and `isPartial` for an archive
+ * that was only partly scanned).
  */
-const SubmissionFindingsSummary = ({ summary }: SubmissionFindingsSummaryProps) => {
+const SubmissionFindingsSummary = ({
+  summary,
+  subject = 'report',
+  isPartial = false,
+  ouiaId = 'submission-findings-summary',
+}: SubmissionFindingsSummaryProps) => {
   const classes = useStyles();
 
   return (
-    <div className={classes.root} data-ouia-component-id='submission-findings-summary'>
+    <div className={classes.root} data-ouia-component-id={ouiaId}>
       <span className={classes.message}>
         <LwIcon size='sm'>
           <ShieldAltIcon />
@@ -71,19 +85,22 @@ const SubmissionFindingsSummary = ({ summary }: SubmissionFindingsSummaryProps) 
         hasBody={
           <>
             <p>Found: {describeFindings(summary)}.</p>
+            {isPartial ? (
+              <p>Some files in this archive are not text and were not scanned.</p>
+            ) : null}
             <p>
-              You can review your report before submitting it. Either way, your STAM reviews it
+              You can review your {subject} before submitting it. Either way, your STAM reviews it
               first and scrubs any sensitive data.
             </p>
             <p>
-              We scan reports for email addresses, usernames in file paths, credentials and IP
-              addresses. Your report is not changed. The scan can flag values that are not sensitive
-              and cannot find everything (e.g. customer names, internal hostnames).
+              We scan {subject}s for email addresses, usernames in file paths, credentials and IP
+              addresses. Your {subject} is not changed. The scan can flag values that are not
+              sensitive and cannot find everything (e.g. customer names, internal hostnames).
             </p>
           </>
         }
         hasTrigger={
-          <LwButton variant='link' isInline size='sm' ouiaId='submission-findings-info'>
+          <LwButton variant='link' isInline size='sm' ouiaId={`${ouiaId}-info`}>
             Learn more
           </LwButton>
         }

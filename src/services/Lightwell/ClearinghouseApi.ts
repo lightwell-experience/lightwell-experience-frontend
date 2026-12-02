@@ -14,10 +14,25 @@ export type ClearinghouseSubmissionFile = {
   created_at: string;
   // True for the main report file; the rest are reproducers.
   submission?: boolean;
+  // How much of this reproducer was scanned for possible personal data and
+  // secrets. Only UTF-8 text files and plain uncompressed tar archives of up to
+  // 10 MiB are scanned; `partially_scanned` is a tar whose non-text members were
+  // skipped. Absent for the main report (its findings are on the submission) and
+  // for files uploaded before scanning was added.
+  scan_status?: ClearinghouseFileScanStatus;
+  // Why the file was not scanned. Present only when scan_status is `not_scanned`.
+  not_scanned_reason?: ClearinghouseFileNotScannedReason;
+  // Possible findings in the scanned content; the file is stored unchanged.
+  // Present when scan_status is `scanned` or `partially_scanned`.
+  findings_summary?: ClearinghouseFindingsSummary;
   // Caller permissions for this file, computed by the backend.
   can_delete: boolean;
   can_download: boolean;
 };
+
+export type ClearinghouseFileScanStatus = 'scanned' | 'partially_scanned' | 'not_scanned';
+
+export type ClearinghouseFileNotScannedReason = 'too_large' | 'compressed' | 'binary';
 
 export type ClearinghouseSubmission = {
   uuid: string;

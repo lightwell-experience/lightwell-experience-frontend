@@ -145,13 +145,10 @@ describe('ManifestUpload', () => {
     ).toBeInTheDocument();
     expect(screen.getByText(/not accurate by itself/)).toBeInTheDocument();
     expect(screen.getByText(/Upload an SBOM for a more accurate analysis/)).toBeInTheDocument();
-    expect(
-      screen.queryByRole('heading', { name: 'Generate an SBOM from pom.xml' }),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Generate an SBOM' })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'How to generate an SBOM' }));
-    expect(
-      await screen.findByRole('heading', { name: 'Generate an SBOM from pom.xml' }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Generate an SBOM' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Python' })).toBeInTheDocument();
     expect(
       screen.getByText(
         /File size limit: Up to 10MB for POM files. Up to 15MB for all other supported formats./,

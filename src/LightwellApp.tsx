@@ -34,7 +34,7 @@ import { LwPageHeader } from 'kit/components/assemblies';
 export default function LightwellApp() {
   const pageSafe = usePageSafe();
   const { hideGlobalFilter } = useChrome();
-  const { features, isFetchingPermissions, permissionsError } = useAppContext();
+  const { features, isFetchingPermissions, permissionsError, rbac } = useAppContext();
 
   useEffect(() => {
     hideGlobalFilter(true);
@@ -179,6 +179,13 @@ export default function LightwellApp() {
         </LwPageHeader>
       ) : isFetchingPermissions ? (
         <Loader />
+      ) : rbac && !rbac.repoRead ? (
+        <LwPageHeader hero>
+          <LwErrorState
+            titleText='You do not have permission to access Lightwell'
+            bodyText='Contact your Organization Administrator to request access.'
+          />
+        </LwPageHeader>
       ) : termsEnabled ? (
         <TermsGuard>{routes}</TermsGuard>
       ) : (

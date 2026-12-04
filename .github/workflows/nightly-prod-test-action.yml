@@ -1,5 +1,8 @@
 name: 'E2E tests: Prod'
 on:
+  pull_request:
+    types: [ opened, reopened, synchronize ]
+
   schedule:
     - cron: '0 12 * * *' # Daily at 12:00 UTC (noon)
 
@@ -11,6 +14,7 @@ concurrency:
 
 jobs:
   playwright-integration-test:
+    if: ${{ ! contains(github.event.pull_request.labels.*.name, 'skip-integration-tests') }}
     runs-on:
       - codebuild-lightwell-experience-integration-${{ github.run_id }}-${{ github.run_attempt }}
       - instance-size:large
@@ -21,6 +25,7 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Get prod tests
+        if: ${{ github.event_name != 'pull_request' }}
         run: ./.github/workflowScripts/getProdTests.sh
 
       - name: Cache node_modules
@@ -48,8 +53,13 @@ jobs:
           echo "PROD=true" >> .env
           echo "CI=true" >> .env
           echo "INTEGRATION=true" >> .env
-          echo "BASE_URL=$PROD_BASE_URL" >> .env
-          echo "PROXY=$RH_PROXY_URL" >> .env
+          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
+            # prod.foo sends Chrome, SSO, and APIs to prod. The routes file keeps only this app local.
+            echo "BASE_URL=https://prod.foo.redhat.com:1337" >> .env
+          else
+            echo "BASE_URL=$PROD_BASE_URL" >> .env
+            echo "PROXY=$RH_PROXY_URL" >> .env
+          fi
 
           if [ -z "$PROD_CREDS" ]; then
             echo "::warning::PROD_CREDS secret is not set."
@@ -58,6 +68,36 @@ jobs:
           fi
 
           echo "✅ Environment file created successfully"
+
+      ### Pull request specific steps ###
+
+      # This prevents an error related to minimum watchers when running the front-end and playwright
+      - name: Increase file watchers limit
+        if: ${{ github.event_name == 'pull_request' }}
+        run: echo fs.inotify.max_user_watches=524288 | sudo tee -a /etc/sysctl.conf && sudo sysctl -p
+
+      - name: Update /etc/hosts
+        if: ${{ github.event_name == 'pull_request' }}
+        run: sudo npm run patch:hosts
+
+      - name: Build frontend
+        if: ${{ github.event_name == 'pull_request' }}
+        run: yarn build
+
+      - name: Frontend run (static)
+        if: ${{ github.event_name == 'pull_request' }}
+        run: yarn fec static --port 8003 &
+
+      - name: Wait for frontend to be ready
+        if: ${{ github.event_name == 'pull_request' }}
+        timeout-minutes: 3
+        run: npx wait-on http://localhost:8003/apps/lightwell-experience/
+
+      - name: Run testing proxy
+        if: ${{ github.event_name == 'pull_request' }}
+        run: docker run -d --network=host -e HTTPS_PROXY=$RH_PROXY_URL -e ROUTES_JSON_PATH=/config/routes-ci-integration.json -v "$(pwd)/config:/config:ro,Z" --name frontend-development-proxy quay.io/redhat-user-workloads/hcc-platex-services-tenant/frontend-development-proxy:latest
+
+      ### End of pull request specific steps ###
 
       - name: Run Playwright tests
         env:

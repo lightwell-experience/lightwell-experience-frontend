@@ -11,10 +11,6 @@ import {
   MenuToggle,
   PageBreadcrumb,
   PageSection,
-  Tab,
-  TabContent,
-  TabContentBody,
-  Tabs,
   TabTitleText,
   Truncate,
 } from '@patternfly/react-core';
@@ -23,7 +19,7 @@ import { useFlag } from '@unleash/proxy-client-react';
 import { CodeIcon } from '@patternfly/react-icons/dist/esm/icons/code-icon';
 import spacing from '@patternfly/react-styles/css/utilities/Spacing/spacing';
 import { createUseStyles } from 'react-jss';
-import { createRef, useLayoutEffect, useMemo, useState } from 'react';
+import { useLayoutEffect, useMemo, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 
 import PackageDetailsSkeleton from './components/PackageDetailsSkeleton';
@@ -75,6 +71,7 @@ import {
   PageChromeSlotFooter,
   PageChromeSlots,
   PageTitleStack,
+  LwTabsGroup,
 } from 'kit/components/assemblies';
 import { LwAlert, LwButton, LwCard } from 'kit/components/primitives';
 import { useLightwellNavigateTo } from 'Hooks/Lightwell/navigation/useLightwellNavigateTo';
@@ -108,14 +105,11 @@ const PackageDetails = () => {
   const packageName = packageNameParam ? decodeURIComponent(packageNameParam) : '';
   const packageGroup = decodeURIComponent(groupParam);
 
-  const [activeTabKey, setActiveTabKey] = useState(0);
+  const [activeTabKey, setActiveTabKey] = useState<string>('overview');
   const [selectedVersion, setSelectedVersion] = useState<string>('');
   const [versionDropdownOpen, setVersionDropdownOpen] = useState(false);
 
-  const overviewTabRef = createRef<HTMLElement>();
-  const releasesTabRef = createRef<HTMLElement>();
-  const versionsTabRef = createRef<HTMLElement>();
-  const remediationsTabRef = createRef<HTMLElement>();
+  // Tab refs are now inside LwTabs assembly (items → tabContentRef)
 
   const useMock = LIGHTWELL_USE_MOCK;
 
@@ -312,8 +306,8 @@ const PackageDetails = () => {
     repositoryMatchesRoute && hasRelease && repository?.security_level === 'remediated';
 
   useLayoutEffect(() => {
-    if (!showRemediationsTab && activeTabKey === 2) {
-      setActiveTabKey(0);
+    if (!showRemediationsTab && activeTabKey === 'remediations') {
+      setActiveTabKey('overview');
     }
   }, [showRemediationsTab, activeTabKey]);
 
@@ -620,153 +614,127 @@ const PackageDetails = () => {
               <CardBody>
                 <Grid hasGutter>
                   <GridItem md={8}>
-                    <Tabs
+                    <LwTabsGroup
                       activeKey={activeTabKey}
-                      onSelect={(_, eventKey) => setActiveTabKey(eventKey as number)}
+                      onSelect={(key) => setActiveTabKey(key as string)}
                       aria-label='Package detail tabs'
                       ouiaId='lightwell-package-detail-tabs'
-                    >
-                      <Tab
-                        eventKey={0}
-                        title={<TabTitleText>Overview</TabTitleText>}
-                        tabContentRef={overviewTabRef}
-                        ouiaId='lightwell-package-overview-tab'
-                      />
-                      {showReleasesTab && (
-                        <Tab
-                          eventKey={1}
-                          title={<TabTitleText>Releases</TabTitleText>}
-                          tabContentRef={releasesTabRef}
-                          ouiaId='lightwell-package-releases-tab'
-                        />
-                      )}
-                      {showVersionsTab && (
-                        <Tab
-                          eventKey={1}
-                          title={<TabTitleText>Versions</TabTitleText>}
-                          tabContentRef={versionsTabRef}
-                          ouiaId='lightwell-package-versions-tab'
-                        />
-                      )}
-                      {showRemediationsTab && (
-                        <Tab
-                          eventKey={2}
-                          title={<TabTitleText>Remediations</TabTitleText>}
-                          tabContentRef={remediationsTabRef}
-                          ouiaId='lightwell-package-remediations-tab'
-                        />
-                      )}
-                    </Tabs>
-                    <>
-                      <TabContent
-                        eventKey={0}
-                        id='lightwell-package-overview-panel'
-                        ref={overviewTabRef}
-                        aria-label='Overview'
-                      >
-                        <TabContentBody hasPadding>
-                          {isNpm && npmDetailQuery.isError && (
-                            <p role='alert'>Unable to load version metadata.</p>
-                          )}
-                          <PackageOverviewTab
-                            isMaven={isMaven}
-                            group={packageGroup}
-                            name={packageName}
-                            latestRelease={displayVersion}
-                            packageVersion={upstreamVersion}
-                            hasRelease={hasRelease}
-                            summary={isMaven ? mavenDetail?.summary : pythonDetail?.summary}
-                            sourceUrl={formatDistributionUrl(
-                              repository.published_distribution_url ?? '',
-                            )}
-                            repository={{
-                              uuid: repository.uuid,
-                              name: repository.name,
-                              published_distribution_url: formatDistributionUrl(
-                                repository.published_distribution_url ?? '',
-                              ),
-                              content_type: repository.content_type ?? '',
-                              security_level: repository.security_level,
-                            }}
-                          />
-                        </TabContentBody>
-                      </TabContent>
-                      {showReleasesTab && (
-                        <TabContent
-                          eventKey={1}
-                          id='lightwell-package-releases-panel'
-                          ref={releasesTabRef}
-                          aria-label='Releases'
-                          hidden
-                        >
-                          <TabContentBody hasPadding>
-                            <PackageReleasesTab
-                              version={upstreamVersion}
-                              builds={releaseBuilds}
-                              isLoading={isLoadingDetail}
-                              packageCoordinate={{
-                                name: packageName,
-                                group: packageGroup,
-                                ecosystem,
-                              }}
-                            />
-                          </TabContentBody>
-                        </TabContent>
-                      )}
-                      {showVersionsTab && (
-                        <TabContent
-                          eventKey={1}
-                          id='lightwell-package-versions-panel'
-                          ref={versionsTabRef}
-                          aria-label='Versions'
-                          hidden
-                        >
-                          <TabContentBody hasPadding>
-                            <PackageVersionsTab
-                              currentVersion={selectedVersion || activeVersion}
-                              versions={versionOptions}
-                              latestReleases={
-                                isNpm
-                                  ? (npmVersionsQuery.data?.versions.flatMap(
-                                      (v) => v.builds ?? [],
-                                    ) ?? [])
-                                  : isPython
-                                    ? pythonVersionReleases
-                                    : mavenAllReleases
-                              }
-                              onVersionSelect={setSelectedVersion}
-                            />
-                          </TabContentBody>
-                        </TabContent>
-                      )}
-                      {showRemediationsTab && (
-                        <TabContent
-                          eventKey={2}
-                          id='lightwell-package-remediations-panel'
-                          ref={remediationsTabRef}
-                          aria-label='Remediations'
-                          hidden
-                        >
-                          <TabContentBody hasPadding>
-                            <PackageRemediationsTab
-                              key={`${repository.name}-${packageName}-${activeVersion}`}
-                              name={packageName}
-                              version={activeVersion}
-                              remediations={packageRemediations}
-                              isLoading={isLoadingRemediations}
-                              isFetching={isFetchingRemediations}
-                              isPlaceholderData={isPlaceholderRemediations}
-                              formatCopyText={(version) =>
-                                formatReleaseCopyText(
-                                  { name: packageName, group: packageGroup, ecosystem },
-                                  version,
-                                )
-                              }
-                            />
-                          </TabContentBody>
-                        </TabContent>
-                      )}
-                    </>
+                      items={[
+                        {
+                          eventKey: 'overview',
+                          title: <TabTitleText>Overview</TabTitleText>,
+                          ouiaId: 'lightwell-package-overview-tab',
+                          id: 'lightwell-package-overview-panel',
+                          tabProps: { 'aria-label': 'Overview' },
+                          content: (
+                            <>
+                              {isNpm && npmDetailQuery.isError && (
+                                <p role='alert'>Unable to load version metadata.</p>
+                              )}
+                              <PackageOverviewTab
+                                isMaven={isMaven}
+                                group={packageGroup}
+                                name={packageName}
+                                latestRelease={displayVersion}
+                                packageVersion={upstreamVersion}
+                                hasRelease={hasRelease}
+                                summary={isMaven ? mavenDetail?.summary : pythonDetail?.summary}
+                                sourceUrl={formatDistributionUrl(
+                                  repository.published_distribution_url ?? '',
+                                )}
+                                repository={{
+                                  uuid: repository.uuid,
+                                  name: repository.name,
+                                  published_distribution_url: formatDistributionUrl(
+                                    repository.published_distribution_url ?? '',
+                                  ),
+                                  content_type: repository.content_type ?? '',
+                                  security_level: repository.security_level,
+                                }}
+                              />
+                            </>
+                          ),
+                        },
+                        ...(showReleasesTab
+                          ? [
+                              {
+                                eventKey: 'releases',
+                                title: <TabTitleText>Releases</TabTitleText>,
+                                ouiaId: 'lightwell-package-releases-tab',
+                                id: 'lightwell-package-releases-panel',
+                                tabProps: { 'aria-label': 'Releases' },
+                                content: (
+                                  <PackageReleasesTab
+                                    version={upstreamVersion}
+                                    builds={releaseBuilds}
+                                    isLoading={isLoadingDetail}
+                                    packageCoordinate={{
+                                      name: packageName,
+                                      group: packageGroup,
+                                      ecosystem,
+                                    }}
+                                  />
+                                ),
+                              } as const,
+                            ]
+                          : []),
+                        ...(showVersionsTab
+                          ? [
+                              {
+                                eventKey: 'versions',
+                                title: <TabTitleText>Versions</TabTitleText>,
+                                ouiaId: 'lightwell-package-versions-tab',
+                                id: 'lightwell-package-versions-panel',
+                                tabProps: { 'aria-label': 'Versions' },
+                                content: (
+                                  <PackageVersionsTab
+                                    currentVersion={selectedVersion || activeVersion}
+                                    versions={versionOptions}
+                                    latestReleases={
+                                      isNpm
+                                        ? (npmVersionsQuery.data?.versions.flatMap(
+                                            (v) => v.builds ?? [],
+                                          ) ?? [])
+                                        : isPython
+                                          ? pythonVersionReleases
+                                          : mavenAllReleases
+                                    }
+                                    onVersionSelect={setSelectedVersion}
+                                  />
+                                ),
+                              } as const,
+                            ]
+                          : []),
+                        ...(showRemediationsTab
+                          ? [
+                              {
+                                eventKey: 'remediations',
+                                title: <TabTitleText>Remediations</TabTitleText>,
+                                ouiaId: 'lightwell-package-remediations-tab',
+                                id: 'lightwell-package-remediations-panel',
+                                tabProps: { 'aria-label': 'Remediations' },
+                                content: (
+                                  <PackageRemediationsTab
+                                    key={`${repository.name}-${packageName}-${activeVersion}`}
+                                    name={packageName}
+                                    version={activeVersion}
+                                    remediations={packageRemediations}
+                                    isLoading={isLoadingRemediations}
+                                    isFetching={isFetchingRemediations}
+                                    isPlaceholderData={isPlaceholderRemediations}
+                                    formatCopyText={(version) =>
+                                      formatReleaseCopyText(
+                                        { name: packageName, group: packageGroup, ecosystem },
+                                        version,
+                                      )
+                                    }
+                                  />
+                                ),
+                              } as const,
+                            ]
+                          : []),
+                      ]}
+                    />
                   </GridItem>
                   <GridItem md={4}>
                     <PackageSidebar

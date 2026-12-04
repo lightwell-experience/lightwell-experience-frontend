@@ -14,10 +14,9 @@ import {
   Spinner,
   Stack,
   StackItem,
-  Tab,
-  Tabs,
   TabTitleText,
 } from '@patternfly/react-core';
+import { LwTabsGroup } from 'kit/components/assemblies';
 import { WarningModal } from '@patternfly/react-component-groups';
 import { CheckCircleIcon } from '@patternfly/react-icons/dist/esm/icons/check-circle-icon';
 import { DownloadIcon } from '@patternfly/react-icons/dist/esm/icons/download-icon';
@@ -471,40 +470,47 @@ const SubmissionDetails = ({
 
           {packageSummary ? (
             <StackItem>
-              <Tabs
-                activeKey={currentTab}
-                onSelect={(_event, key) => handleTabSelect(key as SubmissionDrawerTab)}
+              <LwTabsGroup
                 mountOnEnter
+                unmountOnExit
+                activeKey={currentTab}
+                onSelect={(key) => handleTabSelect(key as SubmissionDrawerTab)}
                 aria-label='Submission details tabs'
                 ouiaId='submission-details-tabs'
-              >
-                <Tab
-                  eventKey='reproducers'
-                  title={<TabTitleText>Reproducers ({reproducerFiles.length})</TabTitleText>}
-                  ouiaId='submission-details-tab-reproducers'
-                >
-                  <Stack hasGutter className={classes.tabBody}>
-                    {reproducersSection}
-                  </Stack>
-                </Tab>
-                <Tab
-                  eventKey='packages'
-                  title={<TabTitleText>Packages ({packageSummary.total})</TabTitleText>}
-                  ouiaId='submission-details-tab-packages'
-                >
-                  <div className={classes.packagesTabBody}>
-                    {packageSummary.ecosystems.length ? (
-                      <SubmissionEcosystemChart ecosystems={packageSummary.ecosystems} />
-                    ) : null}
-                    <SubmissionPackagesTable
-                      key={invalidFilterKey}
-                      initialValidity={invalidFilterKey ? ['invalid'] : undefined}
-                      uuid={uuid}
-                      ecosystems={packageSummary.ecosystems.map(({ ecosystem }) => ecosystem)}
-                    />
-                  </div>
-                </Tab>
-              </Tabs>
+                hasPadding={false}
+                items={[
+                  {
+                    eventKey: 'reproducers',
+                    title: <TabTitleText>Reproducers ({reproducerFiles.length})</TabTitleText>,
+                    ouiaId: 'submission-details-tab-reproducers',
+                    id: 'submission-reproducers-panel',
+                    content: (
+                      <Stack hasGutter className={classes.tabBody}>
+                        {reproducersSection}
+                      </Stack>
+                    ),
+                  },
+                  {
+                    eventKey: 'packages',
+                    title: <TabTitleText>Packages ({packageSummary.total})</TabTitleText>,
+                    ouiaId: 'submission-details-tab-packages',
+                    id: 'submission-packages-panel',
+                    content: (
+                      <div className={classes.packagesTabBody}>
+                        {packageSummary.ecosystems.length ? (
+                          <SubmissionEcosystemChart ecosystems={packageSummary.ecosystems} />
+                        ) : null}
+                        <SubmissionPackagesTable
+                          key={invalidFilterKey}
+                          initialValidity={invalidFilterKey ? ['invalid'] : undefined}
+                          uuid={uuid}
+                          ecosystems={packageSummary.ecosystems.map(({ ecosystem }) => ecosystem)}
+                        />
+                      </div>
+                    ),
+                  },
+                ]}
+              />
             </StackItem>
           ) : (
             <>

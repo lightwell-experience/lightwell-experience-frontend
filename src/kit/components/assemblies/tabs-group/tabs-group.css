@@ -1,0 +1,4 @@
+/* LwTabs assembly — kit assembly, co-located CSS.
+ * Header is PF Tabs (lw-c-tabs via primitive), panels are TabContentBody.
+ * No overrides yet; portal safety is in TS (mountOnEnter+unmountOnExit).
+ */

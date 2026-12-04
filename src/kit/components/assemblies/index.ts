@@ -80,3 +80,6 @@ export type { LwCardProps } from '../primitives/card/card';
 
 export { LwPopover } from '../primitives/popover/popover';
 export type { LwPopoverProps } from '../primitives/popover/popover';
+
+export { LwTabsGroup } from './tabs-group/tabs-group';
+export type { LwTabsGroupProps, LwTabsGroupItem } from './tabs-group/tabs-group';

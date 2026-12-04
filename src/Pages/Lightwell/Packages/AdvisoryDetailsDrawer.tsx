@@ -3,10 +3,9 @@ import {
   Drawer,
   DrawerContent,
   DrawerContentBody,
-  Tab,
-  Tabs,
   TabTitleText,
 } from '@patternfly/react-core';
+import { LwTabsGroup } from 'kit/components/assemblies';
 import drawerStyles from '@patternfly/react-styles/css/components/Drawer/drawer';
 import { useLayoutEffect, useState, PropsWithChildren } from 'react';
 import { createPortal } from 'react-dom';
@@ -133,44 +132,48 @@ const AdvisoryDetailsDrawer = ({ children, preferredRecord }: AdvisoryDetailsDra
       onClose={closeDrawer}
     >
       {isLoading || tabContent ? (
-        <Tabs
+        <LwTabsGroup
           key={detailKey}
+          mountOnEnter
+          unmountOnExit
           activeKey={isLoading || isDetailsUnavailable ? AdvisoryDetailTab.OVERVIEW : activeTabKey}
-          onSelect={(_, eventKey) => setActiveTabKey(eventKey as AdvisoryDetailTab)}
+          onSelect={(key) => setActiveTabKey(key as AdvisoryDetailTab)}
           aria-label='Vulnerability details tabs'
           ouiaId='lightwell-vulnerability-details-tabs'
-        >
-          <Tab
-            eventKey={AdvisoryDetailTab.OVERVIEW}
-            title={<TabTitleText>Overview</TabTitleText>}
-            aria-label='Vulnerability overview tab'
-            ouiaId='lightwell-vulnerability-overview-tab'
-          >
-            {isLoading ? (
-              <AdvisoryDetailsSkeleton advisoryName={advisoryName} />
-            ) : (
-              tabContent?.overview
-            )}
-          </Tab>
-          <Tab
-            eventKey={AdvisoryDetailTab.REMEDIATIONS}
-            title={<TabTitleText>Remediations</TabTitleText>}
-            aria-label='Vulnerability remediations tab'
-            ouiaId='lightwell-vulnerability-remediations-tab'
-            isDisabled={isLoading || isDetailsUnavailable}
-          >
-            {tabContent?.remediations}
-          </Tab>
-          <Tab
-            eventKey={AdvisoryDetailTab.OSV}
-            title={<TabTitleText>OSV</TabTitleText>}
-            aria-label='Vulnerability OSV tab'
-            ouiaId='lightwell-vulnerability-osv-tab'
-            isDisabled={isLoading || isDetailsUnavailable}
-          >
-            {tabContent?.osv}
-          </Tab>
-        </Tabs>
+          hasPadding={false}
+          items={[
+            {
+              eventKey: AdvisoryDetailTab.OVERVIEW,
+              title: <TabTitleText>Overview</TabTitleText>,
+              ouiaId: 'lightwell-vulnerability-overview-tab',
+              id: 'vulnerability-overview-panel',
+              tabProps: { 'aria-label': 'Vulnerability overview tab' },
+              content: isLoading ? (
+                <AdvisoryDetailsSkeleton advisoryName={advisoryName} />
+              ) : (
+                tabContent?.overview
+              ),
+            },
+            {
+              eventKey: AdvisoryDetailTab.REMEDIATIONS,
+              title: <TabTitleText>Remediations</TabTitleText>,
+              ouiaId: 'lightwell-vulnerability-remediations-tab',
+              id: 'vulnerability-remediations-panel',
+              isDisabled: isLoading || isDetailsUnavailable,
+              tabProps: { 'aria-label': 'Vulnerability remediations tab' },
+              content: tabContent?.remediations,
+            },
+            {
+              eventKey: AdvisoryDetailTab.OSV,
+              title: <TabTitleText>OSV</TabTitleText>,
+              ouiaId: 'lightwell-vulnerability-osv-tab',
+              id: 'vulnerability-osv-panel',
+              isDisabled: isLoading || isDetailsUnavailable,
+              tabProps: { 'aria-label': 'Vulnerability OSV tab' },
+              content: tabContent?.osv,
+            },
+          ]}
+        />
       ) : null}
     </AdvisoryDetailsPanel>
   );

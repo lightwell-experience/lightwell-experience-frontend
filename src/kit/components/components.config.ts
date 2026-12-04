@@ -282,6 +282,11 @@ export type LwFormConfig = Partial<
   Omit<import('@patternfly/react-core').FormProps, 'children' | 'ref'>
 >;
 
+// ─── Primitive: LwTabs ───────────────────────────────────────────────────────
+
+/** Defaults for `LwTabs` — Tabs host; call-site wins via merge. Portal leak: mountOnEnter implies unmountOnExit. */
+export type LwTabsConfig = Partial<import('@patternfly/react-core').TabsProps>;
+
 // ─── Primitive: LwModal ──────────────────────────────────────────────────────
 
 /** Defaults for `LwModal` — Modal host; call-site wins via merge. */
@@ -373,6 +378,7 @@ export interface LwComponentsConfig {
   content: LwContentConfig;
   drawer: LwDrawerConfig;
   form: LwFormConfig;
+  tabs: LwTabsConfig;
   pageHeader: LwPageHeaderConfig;
   pageHeaderHero: LwPageHeaderHeroConfig;
   buttonGroup: LwButtonGroupConfig;
@@ -446,6 +452,10 @@ export const componentsConfig: LwComponentsConfig = {
   },
   form: {
     // No Lightwell-specific Form defaults yet.
+  },
+  tabs: {
+    // Portal safety: if mountOnEnter is used without unmountOnExit, kit defaults unmountOnExit to true so
+    // Dropdown/Select portals in hidden tabs don't pin to viewport top. No other Lightwell baseline yet.
   },
   modal: {
     // Root-only harness — no Lightwell-specific Modal defaults yet.
@@ -589,6 +599,10 @@ export function getLwContentDefaults(): LwContentConfig {
 
 export function getLwFormDefaults(): LwFormConfig {
   return { ...componentsConfig.form };
+}
+
+export function getLwTabsDefaults(): LwTabsConfig {
+  return { ...componentsConfig.tabs };
 }
 
 export function getLwModalDefaults(): LwModalConfig {

@@ -380,6 +380,21 @@ it('clears every filter when the customer changes', async () => {
   ).toBe(true);
 });
 
+it('sorts by Last Updated through the API and leaves unsupported columns unsortable', async () => {
+  renderBeacon();
+  const user = await selectCustomer('CID-01');
+  const lastSort = () => (useBeaconData as jest.Mock).mock.lastCall?.[3];
+
+  expect(lastSort()).toBeUndefined();
+  expect(screen.queryByRole('button', { name: 'Title' })).not.toBeInTheDocument();
+
+  await user.click(screen.getByRole('button', { name: 'Last Updated' }));
+  expect(lastSort()).toEqual({ sortBy: 'last_updated', direction: 'asc' });
+
+  await user.click(screen.getByRole('button', { name: 'Last Updated' }));
+  expect(lastSort()).toEqual({ sortBy: 'last_updated', direction: 'desc' });
+});
+
 it('puts the SLA help trigger beside the Beacon heading and opens the SLA popover', async () => {
   (useCustomerIdsQuery as jest.Mock).mockReturnValue({
     isLoading: false,
@@ -684,6 +699,7 @@ it('requests one page of package summaries and returns to vulnerabilities', asyn
     undefined,
     undefined,
     expect.objectContaining({ offset: 0 }),
+    undefined,
   );
 
   await user.click(screen.getByRole('button', { name: 'Vulnerabilities', pressed: false }));
@@ -692,6 +708,7 @@ it('requests one page of package summaries and returns to vulnerabilities', asyn
     'CID-01',
     undefined,
     expect.objectContaining({ offset: 0 }),
+    undefined,
   );
 });
 
@@ -1115,6 +1132,7 @@ it('filters only package rows using complete statuses and leaves the vulnerabili
     'CID-01',
     undefined,
     expect.objectContaining({ offset: 0 }),
+    undefined,
   );
   expect(useBeaconPackagesQuery).toHaveBeenLastCalledWith(
     undefined,

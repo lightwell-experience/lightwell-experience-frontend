@@ -72,9 +72,13 @@ import { getVulnerabilityTableCellProps } from './components/vulnerabilityTableS
 import { renderVulnerabilityCell, SEVERITY_COLORS } from './utils/vulnerabilityTableCells';
 import { useBeaconData } from './hooks/useBeaconData';
 import {
+  BEACON_SORT_FIELDS,
+  type BeaconSort,
+  type BeaconSortBy,
   type BeaconVulnerabilityFilters,
   type BeaconVulnerabilityFlag,
 } from 'services/Lightwell/BeaconApi';
+import type { SortDirection } from 'services/Lightwell/types';
 import {
   useBeaconStatusQuery,
   useBeaconPackagesQuery,
@@ -153,8 +157,9 @@ function parseDisplayDate(value: string): number {
  * Comparable value for `LwDataViewTd.props.sortValue` (content-based sort, D16) —
  * distinct from `getVulnerabilityColumnValue` (export/display string) because sort
  * needs the *orderable* form, not the *displayed* one. Severity's rank — already
- * centralized in `SEVERITIES` — not its label, so "Critical" sorts above
- * "Important" instead of alphabetically; CVSS as a number, not a string, so "10.0"
+ * centralized in `SEVERITIES`, reversed to match the API — not its label, so
+ * "Critical" sorts above "Important" instead of alphabetically; status by its
+ * `FILTER_STATUSES` position; CVSS as a number, not a string, so "10.0"
  * doesn't sort before "9.8"; dates parsed to a timestamp since their display
  * format isn't lexically sortable. Every other column already has a directly-
  * comparable display string (IDs and text sort lexicographically), so delegates
@@ -163,7 +168,9 @@ function parseDisplayDate(value: string): number {
 function getBeaconSortValue(key: string, vulnerability: Vulnerability): string | number {
   switch (key) {
     case 'severity':
-      return SEVERITIES.indexOf(vulnerability.severity);
+      return SEVERITIES.length - 1 - SEVERITIES.indexOf(vulnerability.severity);
+    case 'status':
+      return FILTER_STATUSES.indexOf(vulnerability.status);
     case 'cvss':
       return vulnerability.cvss;
     case 'lastUpdated':
@@ -174,6 +181,9 @@ function getBeaconSortValue(key: string, vulnerability: Vulnerability): string |
       return getVulnerabilityColumnValue(key, vulnerability);
   }
 }
+
+/** Table column key → API `sort_by` field. Only columns listed here are sortable. */
+const SERVER_SORT_FIELDS: Partial<Record<string, BeaconSortBy>> = BEACON_SORT_FIELDS;
 
 const Beacon = () => {
   const rootPath = useLightwellRootPath();
@@ -207,6 +217,7 @@ const Beacon = () => {
   const paginationProps = { page, perPage, onSetPage, onPerPageSelect };
   const [searchQuery, setSearchQuery] = useState('');
   const [columns, setColumns] = useState(createDefaultVulnerabilityColumns);
+  const [sort, setSort] = useState<BeaconSort>();
   const [packageColumns, setPackageColumns] = useState(createDefaultPackageColumns);
 
   const debouncedSearch = useDebounce(searchQuery, searchQuery === '' ? 0 : 500);
@@ -246,7 +257,7 @@ const Beacon = () => {
 
   useEffect(() => {
     setPage(1);
-  }, [selectedCustomerId, queryFilters, view, filterAddressed]);
+  }, [selectedCustomerId, queryFilters, view, filterAddressed, sort]);
 
   const resetFilters = useCallback(() => {
     setSelectedSeverities(new Set());
@@ -287,13 +298,11 @@ const Beacon = () => {
     onSelect: () => handleCustomerIdChange(customerId),
   }));
 
-  // TODO: pass sort params to the API query when backend supports it.
-  // Wire `onSortChange` on LwDataView when that work begins.
-
   const vulnerabilityQuery = useBeaconData(
     isPackageView ? undefined : selectedCustomerId,
     queryFilters,
     pagination,
+    sort,
   );
   const packageQuery = useBeaconPackagesQuery(
     isPackageView ? selectedCustomerId : undefined,
@@ -314,6 +323,7 @@ const Beacon = () => {
   const { isBusy: isExportBusy, items: exportItems } = useBeaconExport({
     customerId: selectedCustomerId,
     filters: queryFilters,
+    sort,
     visibleColumns: getVisibleVulnerabilityColumns(columns),
     itemCount: isPackageView ? 0 : (displayMeta?.count ?? 0),
     lastUpdated: lastUpdated ?? undefined,
@@ -395,12 +405,21 @@ const Beacon = () => {
       ),
     [columns],
   );
+  const visibleColumnsKey = visibleColumns.map((c) => c.key).join(',');
+
+  // Switching view or visible columns remounts LwDataView and clears its sort indicator; clear the API sort too.
+  useEffect(() => {
+    setSort(undefined);
+  }, [view, visibleColumnsKey]);
 
   const dataViewColumns: LwDataViewTh[] = useMemo(
     () =>
       visibleColumns.map((column) => ({
         cell: column.title,
-        props: getVulnerabilityTableCellProps(column.key),
+        props: {
+          ...getVulnerabilityTableCellProps(column.key),
+          isSortable: column.key in SERVER_SORT_FIELDS,
+        },
       })),
     [visibleColumns],
   );
@@ -509,6 +528,10 @@ const Beacon = () => {
         columnKeys: visibleColumns.map((column) => column.key),
         columns: dataViewColumns,
         rows: dataViewRows,
+        onSortChange: (columnIndex: number, direction: SortDirection) => {
+          const sortBy = SERVER_SORT_FIELDS[visibleColumns[columnIndex]?.key];
+          setSort(sortBy ? { sortBy, direction } : undefined);
+        },
         itemCount: displayMeta?.count ?? 0,
         manageColumns: {
           columns: manageColumnsCatalog,
@@ -690,6 +713,7 @@ const Beacon = () => {
             columns={tableView.columns}
             rows={tableView.rows}
             manageColumns={tableView.manageColumns}
+            onSortChange={tableView.onSortChange}
             indexBy='id'
             isResident={false}
             isLoading={isLoading}

@@ -5,14 +5,11 @@ import {
   Content,
   Flex,
   FlexItem,
-  Tab,
-  TabContent,
-  Tabs,
-  TabTitleText,
 } from '@patternfly/react-core';
+import { LwTabs } from 'kit/components/primitives';
 import { ExternalLinkAltIcon } from '@patternfly/react-icons/dist/esm/icons/external-link-alt-icon';
 import spacing from '@patternfly/react-styles/css/utilities/Spacing/spacing';
-import { createRef, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import { ContentItem } from 'services/Content/ContentApi';
 
@@ -23,7 +20,7 @@ type ConnectRepositoryContentProps = {
 };
 
 const renderTabPanel = (tab: ConnectSnippetTab) => (
-  <Flex direction={{ default: 'column' }} gap={{ default: 'gapMd' }}>
+  <Flex direction={{ default: 'column' }} gap={{ default: 'gapMd' }} className={spacing.ptMd}>
     {tab.snippets.map((snippet) => (
       <FlexItem key={snippet.label}>
         <Content component='p' style={{ textAlign: 'left' }}>
@@ -69,18 +66,6 @@ const ConnectRepositoryContent = ({ repository }: ConnectRepositoryContentProps)
   const tabs = useMemo(() => getConnectSnippetTabs(repository), [repository]);
   const firstTabKey = tabs[0]?.eventKey ?? '';
   const [activeTabKey, setActiveTabKey] = useState(firstTabKey);
-
-  const tabRefs = useMemo(
-    () =>
-      tabs.reduce(
-        (refs, tab) => {
-          refs[tab.eventKey] = createRef<HTMLElement>();
-          return refs;
-        },
-        {} as Record<string, React.RefObject<HTMLElement>>,
-      ),
-    [tabs],
-  );
 
   useEffect(() => {
     setActiveTabKey(firstTabKey);
@@ -129,35 +114,18 @@ const ConnectRepositoryContent = ({ repository }: ConnectRepositoryContentProps)
             Learn more about Lightwell Network
           </Button>
         </Content>
-        <Tabs
+        <LwTabs
           activeKey={activeTabKey}
-          onSelect={(_, eventKey) => setActiveTabKey(eventKey as string)}
+          onSelect={(key) => setActiveTabKey(key as string)}
           aria-label='Connect repository snippets'
           ouiaId='lightwell-connect-snippets-tabs'
-        >
-          {tabs.map((tab) => (
-            <Tab
-              key={tab.eventKey}
-              eventKey={tab.eventKey}
-              title={<TabTitleText>{tab.title}</TabTitleText>}
-              tabContentRef={tabRefs[tab.eventKey]}
-              ouiaId={`lightwell-connect-tab-${tab.eventKey}`}
-            />
-          ))}
-        </Tabs>
-        {tabs.map((tab, index) => (
-          <TabContent
-            key={tab.eventKey}
-            eventKey={tab.eventKey}
-            id={`lightwell-connect-panel-${tab.eventKey}`}
-            aria-label={tab.title}
-            ref={tabRefs[tab.eventKey]}
-            hidden={index > 0}
-            className={spacing.ptMd}
-          >
-            {renderTabPanel(tab)}
-          </TabContent>
-        ))}
+          items={tabs.map((tab) => ({
+            eventKey: tab.eventKey,
+            title: tab.title,
+            ouiaId: `lightwell-connect-tab-${tab.eventKey}`,
+            content: renderTabPanel(tab),
+          }))}
+        />
       </FlexItem>
     </Flex>
   );

@@ -7,14 +7,11 @@ import {
   Skeleton,
   Stack,
   StackItem,
-  Tab,
-  TabContent,
-  Tabs,
-  TabTitleText,
   Title,
 } from '@patternfly/react-core';
+import { LwTabs } from 'kit/components/primitives';
 import spacing from '@patternfly/react-styles/css/utilities/Spacing/spacing';
-import React, { createRef, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 
 import ConnectRepositoryModal from '../../Repositories/components/ConnectRepositoryModal';
 import { ConnectSnippetTab } from '../../Repositories/components/connectSnippets';
@@ -114,20 +111,8 @@ const PackageOverviewTab = ({
     enabled: showLatestReleaseFixes && Boolean(packageCoordinate) && Boolean(packageVersion),
   });
 
-  const tabRefs = useMemo(
-    () =>
-      tabs.reduce(
-        (refs, tab) => {
-          refs[tab.eventKey] = createRef<HTMLElement>();
-          return refs;
-        },
-        {} as Record<string, React.RefObject<HTMLElement>>,
-      ),
-    [tabs],
-  );
-
   const renderTabPanel = (tab: ConnectSnippetTab) => (
-    <Stack hasGutter>
+    <Stack hasGutter className={spacing.ptSm}>
       {tab.snippets.map((snippet) => (
         <StackItem key={snippet.label}>
           <Content component='p'>{snippet.label}</Content>
@@ -204,35 +189,18 @@ const PackageOverviewTab = ({
             <span>{`First, ${configureBuildToolText} to use this repository.`}</span>
           )}
         </Content>
-        <Tabs
+        <LwTabs
           activeKey={activeTabKey}
-          onSelect={(_, eventKey) => setActiveTabKey(eventKey as string)}
+          onSelect={(key) => setActiveTabKey(key as string)}
           aria-label='Package dependency snippets'
           ouiaId='lightwell-package-dependency-tabs'
-        >
-          {tabs.map((tab) => (
-            <Tab
-              key={tab.eventKey}
-              eventKey={tab.eventKey}
-              title={<TabTitleText>{tab.title}</TabTitleText>}
-              tabContentRef={tabRefs[tab.eventKey]}
-              ouiaId={`lightwell-dependency-tab-${tab.eventKey}`}
-            />
-          ))}
-        </Tabs>
-        {tabs.map((tab, index) => (
-          <TabContent
-            key={tab.eventKey}
-            eventKey={tab.eventKey}
-            id={`lightwell-dependency-panel-${tab.eventKey}`}
-            aria-label={tab.title}
-            ref={tabRefs[tab.eventKey]}
-            hidden={index > 0}
-            className={spacing.ptSm}
-          >
-            {renderTabPanel(tab)}
-          </TabContent>
-        ))}
+          items={tabs.map((tab) => ({
+            eventKey: tab.eventKey,
+            title: tab.title,
+            ouiaId: `lightwell-dependency-tab-${tab.eventKey}`,
+            content: renderTabPanel(tab),
+          }))}
+        />
       </Stack>
     </Flex>
   );

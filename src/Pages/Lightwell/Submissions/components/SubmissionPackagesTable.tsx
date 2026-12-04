@@ -84,6 +84,7 @@ export type SubmissionPackagesTableProps = {
   ecosystems: string[];
   /** Validity filter to start with, e.g. `['invalid']` to open on the invalid packages. */
   initialValidity?: Validity[];
+  resetKey?: string | number;
 };
 
 /**
@@ -96,6 +97,7 @@ const SubmissionPackagesTable = ({
   uuid,
   ecosystems,
   initialValidity,
+  resetKey,
 }: SubmissionPackagesTableProps) => {
   const [page, setPage] = useState(1);
   const [perPage, setPerPage] = useState(DEFAULT_PER_PAGE);
@@ -200,6 +202,7 @@ const SubmissionPackagesTable = ({
         filters={
           <DataViewFilters onChange={handleFilterChange} values={filters}>
             <DataViewCheckboxFilter
+              key={`ecosystem-${resetKey}`}
               filterId='ecosystem'
               ouiaId='submission-packages-filter-ecosystem'
               title='Ecosystem'
@@ -207,6 +210,7 @@ const SubmissionPackagesTable = ({
               options={ecosystemFilterOptions}
             />
             <DataViewCheckboxFilter
+              key={`validity-${resetKey}`}
               filterId='validity'
               ouiaId='submission-packages-filter-validity'
               title='Status'

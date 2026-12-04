@@ -61,5 +61,8 @@ export type { LwTitleProps } from './title/title';
 export { LwToggleGroup } from './toggle-group/toggle-group';
 export type { LwToggleGroupProps, LwToggleGroupItem } from './toggle-group/toggle-group';
 
+export { LwTabs } from './tabs/tabs';
+export type { LwTabsProps, LwTabsItem } from './tabs/tabs';
+
 export { LwTooltip } from './tooltip/tooltip';
 export type { LwTooltipProps } from './tooltip/tooltip';

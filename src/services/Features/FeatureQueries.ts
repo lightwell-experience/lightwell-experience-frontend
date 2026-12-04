@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Features, getFeatures } from './FeatureApi';
 import useErrorNotification from 'Hooks/useErrorNotification';
+import axios from 'axios';
 
 export const useFetchFeaturesQuery = () => {
   const [isLoading, setIsLoading] = useState(false);
@@ -12,6 +13,10 @@ export const useFetchFeaturesQuery = () => {
     try {
       features = await getFeatures();
     } catch (err: unknown) {
+      if (axios.isAxiosError(err) && err.response?.status == 401) {
+        setIsLoading(false);
+        return null;
+      }
       errorNotifier('Error fetching features', 'An error occurred', err, 'fetch-features-error');
     }
     setIsLoading(false);

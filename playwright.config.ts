@@ -28,6 +28,10 @@ try {
 }
 populate(process.env, creds);
 
+if (process.env.PROD === 'true') {
+  process.env.PLAYWRIGHT_NO_COPY_PROMPT = '1';
+}
+
 /**
  * See https://playwright.dev/docs/test-configuration.
  */

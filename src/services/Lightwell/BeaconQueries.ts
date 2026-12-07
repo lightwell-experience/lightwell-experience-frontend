@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { packageIdentity } from 'Pages/Lightwell/Beacon/utils/addressedPackages';
 
 import {
+  getBeaconGlobalStatistics,
   getBeaconStatus,
   getBeaconPackages,
   getBeaconPackageVulnerabilities,
@@ -16,8 +17,25 @@ import {
 export const BEACON_VULNERABILITIES_KEY = 'BEACON_VULNERABILITIES_KEY';
 export const BEACON_LTWLSUPT_TICKET_IDS_KEY = 'BEACON_LTWLSUPT_TICKET_IDS_KEY';
 export const BEACON_STATUS_KEY = 'BEACON_STATUS_KEY';
+export const BEACON_GLOBAL_STATISTICS_KEY = 'BEACON_GLOBAL_STATISTICS_KEY';
 
 export type { BeaconData } from './BeaconApi';
+
+/**
+ * Lightwell Network monthly statistics for a customer: the query behind the Beacon trends
+ * drawer. The backend aggregates 12 months per request, hence the 5-minute `staleTime`.
+ */
+export const useBeaconGlobalStatisticsQuery = (customerId?: string) =>
+  useQuery({
+    queryKey: [BEACON_GLOBAL_STATISTICS_KEY, customerId],
+    queryFn: ({ signal }) => getBeaconGlobalStatistics(customerId!, signal),
+    enabled: Boolean(customerId),
+    staleTime: 5 * 60_000,
+    meta: {
+      title: 'Error loading Beacon trends',
+      id: 'get-beacon-global-statistics-error',
+    },
+  });
 
 export const useBeaconStatusQuery = () =>
   useQuery({

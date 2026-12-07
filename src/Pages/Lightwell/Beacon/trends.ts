@@ -1,7 +1,7 @@
 import type { LwMetricsTrendSeries } from 'kit/components/assemblies';
 import { lightwellConfig } from 'kit/lightwell.config';
 
-import type { BeaconGlobalStatistics } from './types';
+import type { LightwellBeaconGlobalStatisticsResponse } from 'services/Lightwell/BeaconApi';
 
 /**
  * Beacon submission-trends model (LWLP-6371): maps the `global_statistics` payload
@@ -23,8 +23,6 @@ export type BeaconTrends = {
   metrics: BeaconTrendMetric[];
 };
 
-export const TREND_WINDOW_MONTHS = 6;
-
 // One colour means "your data" on every chart; other members are neutral. Both are borrowed
 // placeholder tokens (the stepper's blue and Lens's "no match" gray) until design agrees a
 // palette for these charts.
@@ -33,33 +31,28 @@ const OTHERS_FILL = lightwellConfig.colors.matchStatus.none;
 
 type TrendMonth = { month: number; label: string; name: string };
 
-/** The last `count` calendar months ending on `now`'s month, oldest first. */
-export function getRollingMonths(now = new Date(), count = TREND_WINDOW_MONTHS): TrendMonth[] {
-  return Array.from({ length: count }, (_, i) => {
-    const date = new Date(now.getFullYear(), now.getMonth() - (count - 1 - i), 1);
-    return {
-      month: date.getMonth() + 1,
-      label: date.toLocaleString('en-US', { month: 'short' }),
-      name: date.toLocaleString('en-US', { month: 'long' }),
-    };
-  });
-}
-
-/**
- * Index of the earliest month in `rolling` that the API returned any row for, or -1 when it
- * returned none. The API looks back at most 6 months and sends fewer for a short history, so
- * months before this are not part of the member's story and are not plotted.
- */
-const firstMonthWithData = (rolling: TrendMonth[], stats: BeaconGlobalStatistics): number => {
-  const returned = new Set(
-    [...stats.total_vulnerabilities, ...stats.shared_vulnerabilities, ...stats.shared_packages].map(
-      ({ month }) => month,
-    ),
-  );
-  return rolling.findIndex(({ month }) => returned.has(month));
+/** Month names from a 1-12 month number. The API sends no year, and names do not need one. */
+const toTrendMonth = (month: number): TrendMonth => {
+  const date = new Date(2000, month - 1, 1);
+  return {
+    month,
+    label: date.toLocaleString('en-US', { month: 'short' }),
+    name: date.toLocaleString('en-US', { month: 'long' }),
+  };
 };
 
-/** Counts by month number; a month the API did not return plots as 0. */
+/**
+ * The month axis comes from the response itself: the API returns the trailing 12 UTC calendar
+ * months, oldest first, in every series. Reading the axis from the response, not from the
+ * browser's clock, keeps it right near month boundaries and across time zones. The longest
+ * series is used, so a short or empty one cannot shorten the axis.
+ */
+const monthsOf = (stats: LightwellBeaconGlobalStatisticsResponse): TrendMonth[] =>
+  [stats.total_vulnerabilities, stats.shared_vulnerabilities, stats.shared_packages]
+    .reduce((longest, rows) => (rows.length > longest.length ? rows : longest))
+    .map(({ month }) => toTrendMonth(month));
+
+/** Counts by month number; a month a series does not include counts as 0. */
 const countsByMonth = <T extends { month: number }>(
   rows: T[],
   months: TrendMonth[],
@@ -78,16 +71,28 @@ const cumulative = (counts: number[]): number[] => {
   return counts.map((count) => (total += count));
 };
 
-export function buildBeaconTrends(stats: BeaconGlobalStatistics, now = new Date()): BeaconTrends {
-  const rolling = getRollingMonths(now);
-  const start = firstMonthWithData(rolling, stats);
-  if (start === -1) return { months: [], metrics: [] };
-
-  const months = rolling.slice(start);
-  const own = countsByMonth(stats.total_vulnerabilities, months, (row) => row.cid_count);
-  const global = countsByMonth(stats.total_vulnerabilities, months, (row) => row.global_count);
+export function buildBeaconTrends(stats: LightwellBeaconGlobalStatisticsResponse): BeaconTrends {
+  const axis = monthsOf(stats);
+  const own = countsByMonth(stats.total_vulnerabilities, axis, (row) => row.cid_count);
+  const global = countsByMonth(stats.total_vulnerabilities, axis, (row) => row.global_count);
   // `global_count` includes the member's own count. Clamp per month, then accumulate.
   const others = global.map((total, i) => Math.max(0, total - own[i]));
+  const sharedVulnerabilities = countsByMonth(
+    stats.shared_vulnerabilities,
+    axis,
+    (row) => row.cid_count,
+  );
+  const sharedPackages = countsByMonth(stats.shared_packages, axis, (row) => row.cid_count);
+
+  // The API zero-fills all 12 months, so a short history shows up as leading months with
+  // nothing in any series. The first month with anything is where the story, and the running
+  // totals, start. No such month means no history (or a CID the user cannot see).
+  const start = axis.findIndex(
+    (_, i) => own[i] || global[i] || sharedVulnerabilities[i] || sharedPackages[i],
+  );
+  if (start === -1) return { months: [], metrics: [] };
+  const fromStart = (counts: number[]) => cumulative(counts.slice(start));
+  const months = axis.slice(start);
 
   return {
     months: months.map(({ label }) => label),
@@ -95,15 +100,14 @@ export function buildBeaconTrends(stats: BeaconGlobalStatistics, now = new Date(
     metrics: [
       {
         id: 'network',
-        // TODO(LWLP-6371): the counts are vulnerabilities; this wording may change to match.
         title: 'Fixes contributed to the Lightwell Network',
         help: 'Fixes completed for you, compared with fixes completed for all other members across the Lightwell Network, as a running total from the first month shown. Together they make up the total number of fixes in the network.',
         series: [
-          { id: 'yours', label: 'Your fixes', data: cumulative(own), fill: YOURS_FILL },
+          { id: 'yours', label: 'Your fixes', data: fromStart(own), fill: YOURS_FILL },
           {
             id: 'others',
             label: "Other members' fixes",
-            data: cumulative(others),
+            data: fromStart(others),
             fill: OTHERS_FILL,
           },
         ],
@@ -116,9 +120,7 @@ export function buildBeaconTrends(stats: BeaconGlobalStatistics, now = new Date(
           {
             id: 'shared',
             label: 'Shared vulnerabilities',
-            data: cumulative(
-              countsByMonth(stats.shared_vulnerabilities, months, (row) => row.cid_count),
-            ),
+            data: fromStart(sharedVulnerabilities),
             fill: YOURS_FILL,
           },
         ],
@@ -131,7 +133,7 @@ export function buildBeaconTrends(stats: BeaconGlobalStatistics, now = new Date(
           {
             id: 'shared',
             label: 'Shared packages',
-            data: cumulative(countsByMonth(stats.shared_packages, months, (row) => row.cid_count)),
+            data: fromStart(sharedPackages),
             fill: YOURS_FILL,
           },
         ],

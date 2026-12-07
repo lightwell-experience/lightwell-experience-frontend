@@ -1,21 +1,20 @@
 import { useMemo } from 'react';
 
-import { getMockBeaconGlobalStatistics } from 'Pages/Lightwell/mockBeaconGlobalStatistics';
+import { useBeaconGlobalStatisticsQuery } from 'services/Lightwell/BeaconQueries';
 
 import { buildBeaconTrends, type BeaconTrends } from '../trends';
 
 /**
- * Beacon submission trends for a customer.
- *
- * MOCK until the `global_statistics` endpoint (LWLP-6369) exists: the body below builds a
- * payload in the endpoint's shape. Swap it for a `useQuery` that returns the same payload
- * through `buildBeaconTrends`. The return shape (`data` undefined until loaded) matches a
- * React Query result, so `Beacon.tsx` does not change.
+ * Beacon submission trends for a customer: the `global_statistics` response (LWLP-6369),
+ * mapped to chart series. `data` is undefined while loading and when the request fails, so
+ * callers treat "no data" and "no history" the same way and show no entry point. That is
+ * intentional: the trends link is secondary, and the query raises the error toast on failure.
  */
 export function useBeaconTrends(customerId?: string): { data: BeaconTrends | undefined } {
+  const { data: statistics } = useBeaconGlobalStatisticsQuery(customerId);
   const data = useMemo(
-    () => (customerId ? buildBeaconTrends(getMockBeaconGlobalStatistics()) : undefined),
-    [customerId],
+    () => (statistics ? buildBeaconTrends(statistics) : undefined),
+    [statistics],
   );
   return { data };
 }

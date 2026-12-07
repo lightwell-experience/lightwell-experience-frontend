@@ -80,31 +80,3 @@ export interface Vulnerability {
   ltwlsupt_ticket_id?: string;
   ltwlsupt_ticket_ids?: string[];
 }
-
-/** One month of the member's own vs Clearinghouse-wide vulnerability count. */
-export type BeaconGlobalStatisticsTotal = {
-  /** 1-12, no year: the client reads at most the last 6 months, so it is unambiguous. */
-  month: number;
-  /** Clearinghouse-wide count for the month. Includes the member's own `cid_count`. */
-  global_count: number;
-  /** The member's own count for the month. */
-  cid_count: number;
-};
-
-/** One month of a count that is already scoped to the member (overlap metrics). */
-export type BeaconGlobalStatisticsShared = {
-  month: number;
-  cid_count: number;
-};
-
-/**
- * Clearinghouse-wide monthly statistics (LWLP-6369):
- * `GET /lightwell/beacon/global_statistics?cid=CID-####`.
- * Counts are per month, not cumulative. Aggregates only: nothing member-specific
- * other than the requesting member's own counts.
- */
-export type BeaconGlobalStatistics = {
-  total_vulnerabilities: BeaconGlobalStatisticsTotal[];
-  shared_vulnerabilities: BeaconGlobalStatisticsShared[];
-  shared_packages: BeaconGlobalStatisticsShared[];
-};

@@ -64,27 +64,24 @@ jest.mock('services/Lightwell/CustomerQueries', () => ({
 }));
 
 jest.mock('services/Lightwell/BeaconQueries', () => ({
+  useBeaconGlobalStatisticsQuery: jest.fn(),
   useBeaconStatusQuery: jest.fn(),
   useBeaconPackagesQuery: jest.fn(),
   useBeaconPackageVulnerabilitiesQuery: jest.fn(),
   useLtwlsuptTicketIdsQuery: jest.fn(),
 }));
 
-// Real by default; a test overrides it to simulate a member with no trend history.
-jest.mock('./hooks/useBeaconTrends', () => ({
-  useBeaconTrends: jest.fn(jest.requireActual('./hooks/useBeaconTrends').useBeaconTrends),
-}));
-
 import { useBeaconData } from './hooks/useBeaconData';
-import { useBeaconTrends } from './hooks/useBeaconTrends';
 import { useCustomerIdsQuery } from 'services/Lightwell/CustomerQueries';
 import {
+  useBeaconGlobalStatisticsQuery,
   useBeaconStatusQuery,
   useBeaconPackagesQuery,
   useBeaconPackageVulnerabilitiesQuery,
   useLtwlsuptTicketIdsQuery,
 } from 'services/Lightwell/BeaconQueries';
 import { mockVulnerabilities } from '../mockVulnerabilities';
+import { getMockBeaconGlobalStatistics } from '../mockBeaconGlobalStatistics';
 
 const mockPackageDetailSource = jest.fn();
 
@@ -196,6 +193,10 @@ beforeEach(() => {
 
   (useBeaconStatusQuery as jest.Mock).mockReturnValue({
     data: '10-02-2026 08:00',
+  });
+
+  (useBeaconGlobalStatisticsQuery as jest.Mock).mockReturnValue({
+    data: getMockBeaconGlobalStatistics(),
   });
 });
 
@@ -1210,16 +1211,30 @@ it('resets All addressed when the customer changes', async () => {
 
 describe('submission trends drawer', () => {
   const getCta = () => screen.getByRole('button', { name: 'View Beacon submission trends' });
-  const actualUseBeaconTrends = jest.requireActual('./hooks/useBeaconTrends').useBeaconTrends;
+  const noHistory = () => {
+    const stats = getMockBeaconGlobalStatistics();
+    return {
+      total_vulnerabilities: stats.total_vulnerabilities.map((row) => ({
+        ...row,
+        global_count: 0,
+        cid_count: 0,
+      })),
+      shared_vulnerabilities: stats.shared_vulnerabilities.map((row) => ({ ...row, cid_count: 0 })),
+      shared_packages: stats.shared_packages.map((row) => ({ ...row, cid_count: 0 })),
+    };
+  };
 
-  afterEach(() => {
-    (useBeaconTrends as jest.Mock).mockImplementation(actualUseBeaconTrends);
+  it("asks for the selected customer's statistics, and only once one is selected", async () => {
+    renderBeacon();
+    expect(useBeaconGlobalStatisticsQuery).toHaveBeenLastCalledWith(undefined);
+
+    await selectCustomer('CID-01');
+
+    expect(useBeaconGlobalStatisticsQuery).toHaveBeenLastCalledWith('CID-01');
   });
 
-  it('hides the trends link for a member with no history', async () => {
-    (useBeaconTrends as jest.Mock).mockImplementation(() => ({
-      data: { months: [], metrics: [] },
-    }));
+  it('hides the trends link when every month is zero', async () => {
+    (useBeaconGlobalStatisticsQuery as jest.Mock).mockReturnValue({ data: noHistory() });
     renderBeacon();
 
     await selectCustomer('CID-01');
@@ -1229,18 +1244,43 @@ describe('submission trends drawer', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('names the first month shown in the intro instead of a fixed month', async () => {
+  it('hides the trends link for the empty response sent for a customer the user cannot see', async () => {
+    (useBeaconGlobalStatisticsQuery as jest.Mock).mockReturnValue({
+      data: { total_vulnerabilities: [], shared_vulnerabilities: [], shared_packages: [] },
+    });
+    renderBeacon();
+
+    await selectCustomer('CID-01');
+
+    expect(
+      screen.queryByRole('button', { name: 'View Beacon submission trends' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('hides the trends link while loading and when the request fails', async () => {
+    (useBeaconGlobalStatisticsQuery as jest.Mock).mockReturnValue({ data: undefined });
+    renderBeacon();
+
+    await selectCustomer('CID-01');
+
+    expect(
+      screen.queryByRole('button', { name: 'View Beacon submission trends' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('names the first month with data in the intro instead of a fixed month', async () => {
+    // A fixed "now" (months Jan-Dec); the mock's first three months are zero, so the story
+    // starts at the fourth: April.
+    (useBeaconGlobalStatisticsQuery as jest.Mock).mockReturnValue({
+      data: getMockBeaconGlobalStatistics(new Date(Date.UTC(2026, 11, 15))),
+    });
     renderBeacon();
     const user = await selectCustomer('CID-01');
 
     await user.click(getCta());
 
     const drawer = within(await screen.findByRole('dialog', { name: 'Beacon Submission Trends' }));
-    const now = new Date();
-    const firstMonth = new Date(now.getFullYear(), now.getMonth() - 5, 1).toLocaleString('en-US', {
-      month: 'long',
-    });
-    expect(drawer.getByText(`Cumulative trends since ${firstMonth}`)).toBeInTheDocument();
+    expect(drawer.getByText('Cumulative trends since April')).toBeInTheDocument();
   });
 
   it('offers the trends link only once a customer is selected', async () => {

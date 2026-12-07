@@ -8,6 +8,7 @@ import {
   type Vulnerability,
 } from 'Pages/Lightwell/Beacon/types';
 import { LIGHTWELL_BEACON_USE_MOCK } from 'Pages/Lightwell/constants';
+import { getMockBeaconGlobalStatistics } from 'Pages/Lightwell/mockBeaconGlobalStatistics';
 import { mockVulnerabilities } from 'Pages/Lightwell/mockVulnerabilities';
 import type { Meta, SortDirection } from './types';
 import {
@@ -20,6 +21,7 @@ export const VULNERABILITIES_PATH = '/api/content-sources/v1/lightwell/beacon/vu
 const STATUS_PATH = '/api/content-sources/v1/lightwell/beacon/status/';
 const TICKET_IDS_PATH =
   '/api/content-sources/v1/lightwell/beacon/vulnerabilities/ltwlsupt-ticket-ids/';
+const GLOBAL_STATISTICS_PATH = '/api/content-sources/v1/lightwell/beacon/global_statistics/';
 const PAGE_SIZE = 200;
 const MIN_SEARCH_LENGTH = 2;
 
@@ -352,6 +354,56 @@ export const getLtwlsuptTicketIds = async (customerId: string): Promise<string[]
   );
 
   return data.data ?? [];
+};
+
+/** One month of shipped vulnerabilities (fixes) for the whole Lightwell Network and the CID. */
+export type LightwellBeaconTotalVulnerabilityMonth = {
+  /** Calendar month, 1-12. No year: the API returns the trailing 12 months. */
+  month: number;
+  /** Non-duplicate vulnerabilities shipped to the Lightwell Network. Includes `cid_count`. */
+  global_count: number;
+  /** Those linked to the requested CID. */
+  cid_count: number;
+};
+
+/** One month of a count that is already scoped to the requested CID. */
+export type LightwellBeaconGlobalStatisticsMonth = {
+  month: number;
+  cid_count: number;
+};
+
+/**
+ * `GET /lightwell/beacon/global_statistics/?cid=` (LWLP-6369). Each series is the trailing
+ * 12 UTC calendar months, oldest first, zero-filled, with per-month (not cumulative) counts.
+ * A CID the user may not see gets three empty arrays, not an error.
+ */
+export type LightwellBeaconGlobalStatisticsResponse = {
+  total_vulnerabilities: LightwellBeaconTotalVulnerabilityMonth[];
+  shared_vulnerabilities: LightwellBeaconGlobalStatisticsMonth[];
+  shared_packages: LightwellBeaconGlobalStatisticsMonth[];
+};
+
+export const getBeaconGlobalStatistics = async (
+  customerId: string,
+  signal?: AbortSignal,
+): Promise<LightwellBeaconGlobalStatisticsResponse> => {
+  if (LIGHTWELL_BEACON_USE_MOCK) {
+    return getMockBeaconGlobalStatistics();
+  }
+
+  // The parameter is `cid` here, not `customer_id` as on the other Beacon endpoints.
+  const { data } = await axios.get<Partial<LightwellBeaconGlobalStatisticsResponse>>(
+    `${GLOBAL_STATISTICS_PATH}?${objectToUrlParams({ cid: customerId })}`,
+    { signal },
+  );
+
+  // A missing series reads as "no data" (the same as a CID the user cannot see), so a partial
+  // body hides the trends link instead of throwing while the page renders.
+  return {
+    total_vulnerabilities: data?.total_vulnerabilities ?? [],
+    shared_vulnerabilities: data?.shared_vulnerabilities ?? [],
+    shared_packages: data?.shared_packages ?? [],
+  };
 };
 
 export const getVulnerabilities = async (

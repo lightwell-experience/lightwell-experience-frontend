@@ -1,6 +1,7 @@
 import axios from 'axios';
 
 import {
+  getBeaconGlobalStatistics,
   getBeaconStatus,
   getBeaconPackages,
   getBeaconPackageVulnerabilities,
@@ -198,6 +199,49 @@ describe('getLtwlsuptTicketIds', () => {
     expect(get).toHaveBeenCalledWith(
       '/api/content-sources/v1/lightwell/beacon/vulnerabilities/ltwlsupt-ticket-ids/?customer_id=CID-01',
     );
+
+    get.mockRestore();
+  });
+});
+
+describe('getBeaconGlobalStatistics', () => {
+  const statistics = {
+    total_vulnerabilities: [{ month: 11, global_count: 40, cid_count: 5 }],
+    shared_vulnerabilities: [{ month: 11, cid_count: 2 }],
+    shared_packages: [{ month: 11, cid_count: 1 }],
+  };
+
+  it('requests the customer by `cid` and returns the body unchanged', async () => {
+    const get = jest.spyOn(axios, 'get').mockResolvedValue({ data: statistics });
+    const { signal } = new AbortController();
+
+    await expect(getBeaconGlobalStatistics('CID-01', signal)).resolves.toEqual(statistics);
+    expect(get).toHaveBeenCalledWith(
+      '/api/content-sources/v1/lightwell/beacon/global_statistics/?cid=CID-01',
+      { signal },
+    );
+
+    get.mockRestore();
+  });
+
+  it('reads a series missing from the body as empty instead of throwing later', async () => {
+    const get = jest.spyOn(axios, 'get').mockResolvedValue({
+      data: { total_vulnerabilities: statistics.total_vulnerabilities },
+    });
+
+    await expect(getBeaconGlobalStatistics('CID-01')).resolves.toEqual({
+      total_vulnerabilities: statistics.total_vulnerabilities,
+      shared_vulnerabilities: [],
+      shared_packages: [],
+    });
+
+    get.mockRestore();
+  });
+
+  it('lets request failures reach the query so it can raise the error toast', async () => {
+    const get = jest.spyOn(axios, 'get').mockRejectedValue(new Error('Network Error'));
+
+    await expect(getBeaconGlobalStatistics('CID-01')).rejects.toThrow('Network Error');
 
     get.mockRestore();
   });

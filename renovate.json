@@ -6,6 +6,8 @@
         "on Monday after 3am and before 10am"
     ],
     "minimumReleaseAge": "5 days",
+    "semanticCommits": "disabled",
+    "commitMessagePrefix": "Build:",
     "packageRules": [
       {
         "description": "Disable all npm dependency updates (owned by dependabot)",

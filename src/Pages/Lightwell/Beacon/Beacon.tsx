@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useRemoteHook } from '@scalprum/react-core';
 import { useFlag } from '@unleash/proxy-client-react';
@@ -17,6 +17,8 @@ import {
   FormGroup,
   PageSection,
 } from '@patternfly/react-core';
+import ChartBarIcon from '@patternfly/react-icons/dist/esm/icons/chart-bar-icon';
+import InfoCircleIcon from '@patternfly/react-icons/dist/esm/icons/info-circle-icon';
 import UserIcon from '@patternfly/react-icons/dist/esm/icons/user-icon';
 import HelpIcon from '@patternfly/react-icons/dist/esm/icons/help-icon';
 
@@ -38,9 +40,11 @@ import {
   type LwDataViewTr,
 } from 'kit/components/assemblies';
 import { LwMetricsDonutChart } from 'kit/components/assemblies/metrics/donut/metrics-donut-chart';
+import { LwMetricsTrendChart } from 'kit/components/assemblies/metrics/trend/metrics-trend-chart';
 import {
   LwButton,
   LwCheckbox,
+  LwContent,
   LwDrawer,
   LwEmptyState,
   LwForm,
@@ -53,6 +57,7 @@ import {
   LwToggleGroup,
 } from 'kit/components/primitives';
 
+import { useContainerWidth } from '../hooks/useContainerWidth';
 import { useDrawerOverlay } from '../hooks/useDrawerOverlay';
 import { lightwellBeaconPerPageKey } from 'Pages/Lightwell/constants';
 import { FILTER_STATUSES, SEVERITIES, SLA_POLICY_HEADER, statusLabel } from './constants';
@@ -71,6 +76,7 @@ import { useBeaconExport } from './hooks/useBeaconExport';
 import { getVulnerabilityTableCellProps } from './components/vulnerabilityTableStickyColumns';
 import { renderVulnerabilityCell, SEVERITY_COLORS } from './utils/vulnerabilityTableCells';
 import { useBeaconData } from './hooks/useBeaconData';
+import { useBeaconTrends } from './hooks/useBeaconTrends';
 import {
   type BeaconVulnerabilityFilters,
   type BeaconVulnerabilityFlag,
@@ -95,6 +101,11 @@ import '../../../../styles/lightwell-beacon.scss';
 // Fixed ring size (px) for the status summary donut. No measuring: the donut slot never
 // needs the ring to scale.
 const SUMMARY_DONUT_SIZE = 220;
+
+// Trends drawer: charts are measured to the panel width; this is only the pre-measure width.
+const TRENDS_CHART_WIDTH = 400;
+const TRENDS_CHART_HEIGHT = 200;
+const TRENDS_DRAWER_TITLE_ID = 'beacon-trends-drawer-title';
 
 const DROP_LAST_CHROME_SEGMENT_OPTIONS = { dropLastChromeSegment: true };
 
@@ -380,6 +391,28 @@ const Beacon = () => {
     onClose: closePackageDetails,
   });
 
+  // Trends drawer: open only while a customer is selected; the two drawers never stack.
+  const [isTrendsOpen, setIsTrendsOpen] = useState(false);
+  const { data: trends } = useBeaconTrends(selectedCustomerId);
+  // No history (a new member) means nothing to chart: no link, and no drawer.
+  const hasTrends = Boolean(trends?.months.length);
+  const showTrends = isTrendsOpen && Boolean(selectedCustomerId) && hasTrends;
+  // PF's drawer focus trap focuses without `preventScroll` (open, popover close, close), and on
+  // close it returns focus to the link, scrolling the page back to it if it is off-screen. PF
+  // gives no way to opt out, so the trap is off and focus is handed over here instead.
+  const trendsLinkRef = useRef<HTMLButtonElement>(null);
+  const closeTrends = useCallback(() => {
+    setIsTrendsOpen(false);
+    trendsLinkRef.current?.focus({ preventScroll: true });
+  }, []);
+  const focusTrendsTitle = () =>
+    document.getElementById(TRENDS_DRAWER_TITLE_ID)?.focus({ preventScroll: true });
+  const openTrends = () => {
+    closePackageDetails();
+    setIsTrendsOpen(true);
+  };
+  const { containerRef: trendsRef, width: trendsWidth } = useContainerWidth(TRENDS_CHART_WIDTH);
+
   useEffect(() => {
     if (selectedPackageId && !listedPackage && !packageQuery.isFetching) {
       setSelectedPackageId(undefined);
@@ -486,6 +519,7 @@ const Beacon = () => {
                   onClick={() => {
                     setDetailPage(1);
                     setDetailPerPage(PACKAGE_VULNERABILITIES_PER_PAGE);
+                    setIsTrendsOpen(false);
                     setSelectedPackageId(id);
                   }}
                 >
@@ -526,6 +560,8 @@ const Beacon = () => {
 
   const showCustomerEmpty = !selectedCustomerId && !isLoadingCustomers;
   const slaPolicyBody = <LwList items={SLA_POLICY_ITEMS} />;
+  const trendMonths = trends?.months ?? [];
+  const trendMetrics = trends?.metrics ?? [];
 
   if (isError) throw error;
 
@@ -561,6 +597,20 @@ const Beacon = () => {
               ouiaId='lightwell-beacon-header'
             />
           </PageChromeSlot>
+          {selectedCustomerId && hasTrends ? (
+            <PageChromeSlot className='lightwell-beacon-trends-cta'>
+              <LwButton
+                innerRef={trendsLinkRef}
+                variant='link'
+                icon={<ChartBarIcon />}
+                aria-expanded={showTrends}
+                aria-controls='beacon-trends-drawer'
+                onClick={openTrends}
+              >
+                View Beacon submission trends
+              </LwButton>
+            </PageChromeSlot>
+          ) : null}
           {showCustomerEmpty ? (
             <PageChromeSlot>
               <LwEmptyState
@@ -924,6 +974,70 @@ const Beacon = () => {
           </Backdrop>,
           document.body,
         )}
+      <LwDrawer
+        isViewport
+        isExpanded={showTrends}
+        onExpand={focusTrendsTitle}
+        onPanelClose={closeTrends}
+        panelCloseAriaLabel='Close submission trends'
+        panelHead={
+          <LwTitle id={TRENDS_DRAWER_TITLE_ID} tabIndex={-1} headingLevel='h2' size='xl'>
+            Beacon Submission Trends
+          </LwTitle>
+        }
+        panelProps={{
+          id: 'beacon-trends-drawer',
+          defaultSize: '42rem',
+          minSize: '32rem',
+          resizeAriaLabel: 'Resize submission trends drawer',
+          role: 'dialog',
+          'aria-labelledby': TRENDS_DRAWER_TITLE_ID,
+          onKeyDown: (event) => {
+            if (event.key === 'Escape') closeTrends();
+          },
+        }}
+        panelContent={
+          <LwLoaded isLoaded={Boolean(trends)}>
+            <div ref={trendsRef} className='lightwell-beacon-trends'>
+              <LwContent component='p' className='lightwell-beacon-trends__intro'>
+                <strong>Cumulative trends since {trends?.since}</strong>
+                <br />
+                Your shared activity vs other members (quantitative data only)
+                <br />
+                <span>
+                  <InfoCircleIcon className='lightwell-beacon-trends__privacy-icon' />
+                  Privacy-safe: only aggregate counts and overlap quantities are shown.
+                </span>
+              </LwContent>
+              {trendMetrics.map((metric) => (
+                <section key={metric.id} aria-labelledby={`beacon-trends-${metric.id}-title`}>
+                  <div className='lightwell-beacon-trends__heading'>
+                    <LwTitle id={`beacon-trends-${metric.id}-title`} headingLevel='h3' size='md'>
+                      {metric.title}
+                    </LwTitle>
+                    <LwPopover
+                      hasHeader={metric.title}
+                      hasBody={metric.help}
+                      hasTrigger={
+                        <LwButton isCircle variant='plain' aria-label={`About ${metric.title}`}>
+                          <HelpIcon />
+                        </LwButton>
+                      }
+                    />
+                  </div>
+                  <LwMetricsTrendChart
+                    categories={trendMonths}
+                    series={metric.series}
+                    width={trendsWidth}
+                    height={TRENDS_CHART_HEIGHT}
+                    a11yTable={{ caption: `${metric.title}, running total by month` }}
+                  />
+                </section>
+              ))}
+            </div>
+          </LwLoaded>
+        }
+      />
     </>
   );
 };

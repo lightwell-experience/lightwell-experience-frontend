@@ -31,6 +31,7 @@ each replace lands. Nothing is deleted in this scaffolding pass.
 | Stat item   | `LwStatItem`          | Compact value + label (no PF host); prefer Count when bar/tooltip needed | [`stat-item/README.md`](./stat-item/README.md) |
 | Donut chart | `LwMetricsDonutChart` | Donut / utilization metrics                                              | [`donut/ROADMAP.md`](./donut/ROADMAP.md)       |
 | Stack chart | `LwMetricsStackChart` | Stacked bar / area metrics                                               | [`stack/ROADMAP.md`](./stack/ROADMAP.md)       |
+| Trend chart | `LwMetricsTrendChart` | Vertical bar / stacked-bar time series                                   | [`trend/ROADMAP.md`](./trend/ROADMAP.md)       |
 
 Add a unit row here when a unit folder + roadmap + README are created. Do **not**
 put step APIs, animation details, or chart series props in this file.

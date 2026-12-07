@@ -2,3 +2,26 @@
  * Root host is PF Drawer — lw-c-drawer merges onto that node.
  * KitCssScopePlugin wraps this in html.lightwell-v1-theme { ... } — do not re-state.
  */
+
+/* PF gap fill: `isViewport` drawer (PF 6.7.0). Tracked in docs/patternfly-gaps.md.
+ *
+ * The console shell serves PF CSS 6.6.x, so `.pf-m-viewport` has no rule and the drawer
+ * renders in page flow. These are PF 6.7.0's two rules, verbatim. 6.7.0 changed no other
+ * Drawer rule.
+ *
+ * Wrapped in `:where()` so the fill adds no weight of its own. KitCssScopePlugin's
+ * html.lightwell-v1-theme wrapper still makes it (0,1,1), and PF's own
+ * `.pf-v6-c-drawer.pf-m-viewport` rules (0,2,0 and up) beat that, so once the shell ships
+ * 6.7 they win automatically and this block becomes dead code.
+ * Remove when the shell's pf-v6.css contains `.pf-v6-c-drawer.pf-m-viewport`. */
+:where(.pf-v6-c-drawer.pf-m-viewport) {
+  position: fixed;
+  inset: 0;
+  z-index: var(--pf-t--global--z-index--lg);
+  pointer-events: none;
+}
+
+:where(.pf-v6-c-drawer.pf-m-viewport > .pf-v6-c-drawer__main > .pf-v6-c-drawer__panel) {
+  overscroll-behavior: none;
+  pointer-events: auto;
+}

@@ -217,3 +217,41 @@
   gap: var(--pf-t--global--spacer--sm);
   margin-block-end: var(--pf-t--global--spacer--sm);
 }
+
+/* Submission-trends link: the header's second slot, at the right edge of the title row. Pushed
+   down so it is level with the first description line ("Track your Lightwell submissions…"):
+   the title row (as tall as its circle help button) plus the title stack's `spacer--lg` gap,
+   less half the difference between that button and a description line. Chrome slots only sit
+   side by side from 62rem; below that the link stacks under the description, no offset. */
+.lightwell-beacon-trends-cta {
+  @media (min-width: 62rem) {
+    padding-block-start: calc(var(--pf-t--global--spacer--lg) + 1.75rem);
+  }
+}
+
+/* Submission-trends drawer body */
+.lightwell-beacon-trends {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pf-t--global--spacer--lg);
+}
+
+/* The container's gap spaces the intro from the first chart, so drop the paragraph's own
+   bottom margin. PF's `.pf-v6-c-content--p:not(:last-child)` rule out-specifies a plain
+   `margin-block-end`, so override the variable it reads instead. */
+.lightwell-beacon-trends__intro {
+  --pf-v6-c-content--MarginBlockEnd: 0;
+  color: var(--pf-t--global--text--color--subtle--default);
+}
+
+.lightwell-beacon-trends__privacy-icon {
+  margin-inline-end: var(--pf-t--global--spacer--xs);
+  color: var(--pf-t--global--icon--color--status--info--default);
+  vertical-align: -0.125em;
+}
+
+.lightwell-beacon-trends__heading {
+  display: flex;
+  align-items: center;
+  gap: var(--pf-t--global--spacer--sm);
+}

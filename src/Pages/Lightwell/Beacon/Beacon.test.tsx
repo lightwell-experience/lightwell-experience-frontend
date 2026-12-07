@@ -70,7 +70,13 @@ jest.mock('services/Lightwell/BeaconQueries', () => ({
   useLtwlsuptTicketIdsQuery: jest.fn(),
 }));
 
+// Real by default; a test overrides it to simulate a member with no trend history.
+jest.mock('./hooks/useBeaconTrends', () => ({
+  useBeaconTrends: jest.fn(jest.requireActual('./hooks/useBeaconTrends').useBeaconTrends),
+}));
+
 import { useBeaconData } from './hooks/useBeaconData';
+import { useBeaconTrends } from './hooks/useBeaconTrends';
 import { useCustomerIdsQuery } from 'services/Lightwell/CustomerQueries';
 import {
   useBeaconStatusQuery,
@@ -1200,4 +1206,146 @@ it('resets All addressed when the customer changes', async () => {
     expect.objectContaining({ offset: 0 }),
     false,
   );
+});
+
+describe('submission trends drawer', () => {
+  const getCta = () => screen.getByRole('button', { name: 'View Beacon submission trends' });
+  const actualUseBeaconTrends = jest.requireActual('./hooks/useBeaconTrends').useBeaconTrends;
+
+  afterEach(() => {
+    (useBeaconTrends as jest.Mock).mockImplementation(actualUseBeaconTrends);
+  });
+
+  it('hides the trends link for a member with no history', async () => {
+    (useBeaconTrends as jest.Mock).mockImplementation(() => ({
+      data: { months: [], metrics: [] },
+    }));
+    renderBeacon();
+
+    await selectCustomer('CID-01');
+
+    expect(
+      screen.queryByRole('button', { name: 'View Beacon submission trends' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('names the first month shown in the intro instead of a fixed month', async () => {
+    renderBeacon();
+    const user = await selectCustomer('CID-01');
+
+    await user.click(getCta());
+
+    const drawer = within(await screen.findByRole('dialog', { name: 'Beacon Submission Trends' }));
+    const now = new Date();
+    const firstMonth = new Date(now.getFullYear(), now.getMonth() - 5, 1).toLocaleString('en-US', {
+      month: 'long',
+    });
+    expect(drawer.getByText(`Cumulative trends since ${firstMonth}`)).toBeInTheDocument();
+  });
+
+  it('offers the trends link only once a customer is selected', async () => {
+    renderBeacon();
+    expect(
+      screen.queryByRole('button', { name: 'View Beacon submission trends' }),
+    ).not.toBeInTheDocument();
+
+    await selectCustomer('CID-01');
+
+    expect(getCta()).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('puts the link in the title row of the header, above the pipeline', async () => {
+    renderBeacon();
+    await selectCustomer('CID-01');
+
+    const titleRow = getCta().closest('.lw-c-page-header-chrome-slots') as HTMLElement;
+    expect(within(titleRow).getByRole('heading', { name: 'Beacon' })).toBeInTheDocument();
+    expect(
+      within(titleRow).queryByLabelText('Submission pipeline metrics'),
+    ).not.toBeInTheDocument();
+  });
+
+  it('opens a drawer with one chart section per metric and closes from its close button', async () => {
+    renderBeacon();
+    const user = await selectCustomer('CID-01');
+
+    await user.click(getCta());
+
+    expect(getCta()).toHaveAttribute('aria-expanded', 'true');
+    const drawer = within(await screen.findByRole('dialog', { name: 'Beacon Submission Trends' }));
+    expect(
+      drawer.getByRole('heading', { name: 'Fixes contributed to the Lightwell Network' }),
+    ).toBeVisible();
+    expect(drawer.getByRole('heading', { name: 'Shared Vulnerabilities' })).toBeVisible();
+    expect(drawer.getByRole('heading', { name: 'Shared Packages' })).toBeVisible();
+    expect(drawer.getAllByRole('table')).toHaveLength(3);
+    expect(drawer.getByText(/only aggregate counts and overlap quantities/)).toBeInTheDocument();
+
+    await user.click(drawer.getByRole('button', { name: 'Close submission trends' }));
+
+    expect(getCta()).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('hands focus to the drawer title on open and back to the link on close without scrolling', async () => {
+    // PF's drawer focus trap focuses without `preventScroll`, which scrolls the page to the
+    // top, so this drawer has no trap and moves focus itself.
+    const focus = jest.spyOn(HTMLElement.prototype, 'focus');
+    renderBeacon();
+    const user = await selectCustomer('CID-01');
+    await user.click(getCta());
+    const panel = await screen.findByRole('dialog', { name: 'Beacon Submission Trends' });
+    expect(panel).not.toHaveAttribute('aria-modal');
+    // user-event's own click focus on the link is not ours to judge.
+    focus.mockClear();
+
+    // jsdom runs no transitions; PF expands the panel (and calls onExpand) on `transitionend`.
+    act(() => {
+      panel.dispatchEvent(
+        Object.assign(new Event('transitionend', { bubbles: true }), {
+          propertyName: 'transform',
+        }),
+      );
+    });
+    const title = within(panel).getByRole('heading', { name: 'Beacon Submission Trends' });
+    expect(title).toHaveFocus();
+
+    await user.click(within(panel).getByRole('button', { name: 'Close submission trends' }));
+    expect(getCta()).toHaveFocus();
+
+    // Every focus move onto the title or the link must opt out of scrolling.
+    const moves = focus.mock.calls.flatMap((args, i) =>
+      [title, getCta()].includes(focus.mock.contexts[i]) ? [args[0]] : [],
+    );
+    expect(moves.length).toBeGreaterThanOrEqual(2);
+    expect(moves.every((options) => options?.preventScroll === true)).toBe(true);
+    focus.mockRestore();
+  });
+
+  it('closes on Escape', async () => {
+    renderBeacon();
+    const user = await selectCustomer('CID-01');
+    await user.click(getCta());
+    const drawer = within(await screen.findByRole('dialog', { name: 'Beacon Submission Trends' }));
+    drawer.getByRole('button', { name: 'Close submission trends' }).focus();
+
+    await user.keyboard('{Escape}');
+
+    expect(getCta()).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('closes package details when trends opens, and trends when a package opens', async () => {
+    const { user, toggles } = await renderPackageView();
+    await user.click(toggles[0]);
+    expect(toggles[0]).toHaveAttribute('aria-expanded', 'true');
+
+    await user.click(getCta());
+
+    expect(toggles[0]).toHaveAttribute('aria-expanded', 'false');
+    expect(getCta()).toHaveAttribute('aria-expanded', 'true');
+
+    await user.click(toggles[0]);
+
+    expect(toggles[0]).toHaveAttribute('aria-expanded', 'true');
+    expect(getCta()).toHaveAttribute('aria-expanded', 'false');
+  });
 });

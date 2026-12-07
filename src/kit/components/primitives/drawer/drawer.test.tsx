@@ -261,3 +261,11 @@ it('responsive: panel stays reachable (overlay, not forced closed) below every b
   expect(drawer).toHaveClass('pf-m-expanded');
   expect(drawer).not.toHaveClass('pf-m-inline');
 });
+
+// ─── PF gap fill: viewport drawer ────────────────────────────────────────────
+
+it('forwards isViewport to PF Drawer (pf-m-viewport; CSS fill lives in drawer.css)', () => {
+  const { container } = render(<LwDrawer isExpanded isViewport panelContent={<div>Panel</div>} />);
+
+  expect(container.querySelector('.pf-v6-c-drawer')).toHaveClass('pf-m-viewport');
+});

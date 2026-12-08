@@ -876,7 +876,9 @@ it('keeps loading while the repository lookup still has the previous repository'
 
   renderPackageDetails();
 
-  expect(await screen.findByRole('progressbar')).toBeInTheDocument();
+  expect(
+    await screen.findByRole('status', { name: 'Loading package details' }),
+  ).toBeInTheDocument();
   expect(screen.queryByRole('tab', { name: 'Remediations' })).not.toBeInTheDocument();
   expect(screen.queryByTestId('lightwell-package-fix-summary')).not.toBeInTheDocument();
   expect(usePackageAdvisoriesQuery).not.toHaveBeenCalledWith(

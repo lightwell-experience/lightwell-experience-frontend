@@ -393,6 +393,38 @@ it('shows notification column and modal when user has stored notification prefer
   });
 });
 
+it('keeps the notifications column mounted while repository subscriptions load', async () => {
+  (useLightwellNotificationPrefs as jest.Mock).mockReturnValue({
+    prefs: { enabled: true, minimumSeverity: 'critical' },
+    isLoading: false,
+    isError: false,
+    shouldExposeNotifications: true,
+  });
+  (useLightwellRepoNotifications as jest.Mock).mockReturnValue({
+    isRepoSubscribed: jest.fn(),
+    setRepoSubscribed: jest.fn(),
+    isLoading: true,
+    isError: false,
+    pendingEventType: undefined,
+  });
+  (useContentListQuery as jest.Mock).mockImplementation(() => ({
+    isLoading: false,
+    data: {
+      data: [javaRemediatedContentItem],
+      meta: { count: 1, limit: 20, offset: 0 },
+    },
+  }));
+
+  renderRepositoriesTable();
+
+  expect(await screen.findByRole('columnheader', { name: 'Email alerts' })).toBeInTheDocument();
+  expect(
+    screen.queryByRole('switch', {
+      name: `Toggle notifications for ${javaRemediatedContentItem.name}`,
+    }),
+  ).not.toBeInTheDocument();
+});
+
 it('disables notification features when preferences fail to load', async () => {
   (useLightwellNotificationPrefs as jest.Mock).mockReturnValue({
     prefs: undefined,

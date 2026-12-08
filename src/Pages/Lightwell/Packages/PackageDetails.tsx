@@ -26,7 +26,7 @@ import { createUseStyles } from 'react-jss';
 import { createRef, useLayoutEffect, useMemo, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 
-import Loader from 'components/Loader';
+import PackageDetailsSkeleton from './components/PackageDetailsSkeleton';
 import LightwellEmptyState from '../components/LightwellEmptyState';
 import LightwellNotFound from '../components/LightwellNotFound';
 import {
@@ -431,7 +431,7 @@ const PackageDetails = () => {
   const releases = summaryUnavailable ? 0 : releaseBuilds.filter((build) => !!build.release).length;
 
   if (isResolvingRepository || (repository && !repositoryMatchesRoute)) {
-    return <Loader />;
+    return <PackageDetailsSkeleton />;
   }
 
   if (isError) throw error;
@@ -492,7 +492,7 @@ const PackageDetails = () => {
   const showReleasesTab = hasRelease && (isMaven || isPython);
 
   if (!doneLoading) {
-    return <Loader />;
+    return <PackageDetailsSkeleton />;
   }
 
   const singleVersionLabel =

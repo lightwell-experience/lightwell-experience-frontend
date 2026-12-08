@@ -12,6 +12,7 @@ import {
   PageSection,
   Pagination,
   PaginationVariant,
+  Skeleton,
   Stack,
   Switch,
 } from '@patternfly/react-core';
@@ -171,7 +172,7 @@ const RepositoriesTable = () => {
   } = useLightwellRepoNotifications(!countIsZero);
 
   const shouldShowNotificationButton = (shouldExposeNotifications && !countIsZero) || isDemo;
-  const showNotificationsColumn = prefs?.enabled === true && !isRepoNotificationsLoading;
+  const showNotificationsColumn = prefs?.enabled === true;
 
   const columnHeaders: {
     title: string;
@@ -424,13 +425,20 @@ const RepositoriesTable = () => {
                             </Td>
                             {showNotificationsColumn ? (
                               <Td>
-                                {security_level === 'remediated' ||
-                                security_level === 'predisclosure' ? (
+                                {isRepoNotificationsLoading ? (
+                                  <Skeleton
+                                    width='40px'
+                                    height='24px'
+                                    screenreaderText='Loading notification settings'
+                                  />
+                                ) : security_level === 'remediated' ||
+                                  security_level === 'predisclosure' ? (
                                   <Switch
                                     id={`notify-toggle-${uuid}`}
                                     aria-label={`Toggle notifications for ${name}`}
                                     isDisabled={
                                       isDemo ||
+                                      isRepoNotificationsLoading ||
                                       isRepoNotificationsError ||
                                       pendingEventType === eventType
                                     }

@@ -48,6 +48,7 @@ export type CoverageReportPackageFilters = {
   search?: string;
   match_status?: string[];
   ecosystem?: string[];
+  cve_severities?: string[];
 };
 
 type CoverageReportBase = {
@@ -121,6 +122,7 @@ export const getCoverageReportPackages = async (
         match_status: filters.match_status?.join(','),
         // objectToUrlParams does not escape #, so ecosystem=C# never reached the backend
         ecosystem: filters.ecosystem?.map(encodeURIComponent).join(','),
+        cve_severities: filters.cve_severities?.join(','),
       },
     )}`,
   );

@@ -1276,6 +1276,32 @@ describe('submission trends drawer', () => {
     expect(getCta()).toHaveAttribute('aria-expanded', 'false');
   });
 
+  it('shows a message in place of a chart that has no counts', async () => {
+    const stats = getMockBeaconGlobalStatistics();
+    (useBeaconGlobalStatisticsQuery as jest.Mock).mockReturnValue({
+      data: {
+        ...stats,
+        shared_vulnerabilities: stats.shared_vulnerabilities.map((row) => ({
+          ...row,
+          cid_count: 0,
+        })),
+      },
+    });
+    renderBeacon();
+    const user = await selectCustomer('CID-01');
+
+    await user.click(getCta());
+
+    const drawer = within(await screen.findByRole('dialog', { name: 'Beacon Submission Trends' }));
+    // The chart's heading and help stay; the empty plot is replaced by a sentence.
+    expect(drawer.getByRole('heading', { name: 'Shared Vulnerabilities' })).toBeVisible();
+    expect(
+      drawer.getByText('No vulnerabilities shared with another member in this period.'),
+    ).toBeVisible();
+    // The other two charts are still drawn (one screen-reader table each).
+    expect(drawer.getAllByRole('table')).toHaveLength(2);
+  });
+
   it('is a modal dialog labelled by its title, with the page behind it dimmed', async () => {
     renderBeacon();
     const user = await selectCustomer('CID-01');

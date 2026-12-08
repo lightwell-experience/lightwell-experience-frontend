@@ -13,6 +13,9 @@ export type BeaconTrendMetric = {
   title: string;
   help: string;
   series: LwMetricsTrendSeries[];
+  /** True when every count in every series is zero: show `emptyText`, not an empty plot. */
+  isEmpty: boolean;
+  emptyText: string;
 };
 
 export type BeaconTrends = {
@@ -71,6 +74,14 @@ const cumulative = (counts: number[]): number[] => {
   return counts.map((count) => (total += count));
 };
 
+type MetricDefinition = Omit<BeaconTrendMetric, 'isEmpty'>;
+
+/** A metric whose counts are all zero has nothing to plot, whatever the other metrics show. */
+const toMetric = (metric: MetricDefinition): BeaconTrendMetric => ({
+  ...metric,
+  isEmpty: metric.series.every(({ data }) => data.every((count) => count === 0)),
+});
+
 export function buildBeaconTrends(stats: LightwellBeaconGlobalStatisticsResponse): BeaconTrends {
   const axis = monthsOf(stats);
   const own = countsByMonth(stats.total_vulnerabilities, axis, (row) => row.cid_count);
@@ -98,7 +109,7 @@ export function buildBeaconTrends(stats: LightwellBeaconGlobalStatisticsResponse
     months: months.map(({ label }) => label),
     since: months[0].name,
     metrics: [
-      {
+      toMetric({
         id: 'network',
         title: 'Fixes contributed to the Lightwell Network',
         help: 'Fixes completed for you, compared with fixes completed for all other members across the Lightwell Network, as a running total from the first month shown. Together they make up the total number of fixes in the network.',
@@ -111,8 +122,9 @@ export function buildBeaconTrends(stats: LightwellBeaconGlobalStatisticsResponse
             fill: OTHERS_FILL,
           },
         ],
-      },
-      {
+        emptyText: 'No fixes shipped in this period.',
+      }),
+      toMetric({
         id: 'shared-vulnerabilities',
         title: 'Shared Vulnerabilities',
         help: "The number of vulnerabilities you've submitted that at least one other member has also submitted, as a running total from the first month shown.",
@@ -124,8 +136,9 @@ export function buildBeaconTrends(stats: LightwellBeaconGlobalStatisticsResponse
             fill: YOURS_FILL,
           },
         ],
-      },
-      {
+        emptyText: 'No vulnerabilities shared with another member in this period.',
+      }),
+      toMetric({
         id: 'shared-packages',
         title: 'Shared Packages',
         help: 'The number of packages you requested fixes for that other members also requested, as a running total from the first month shown.',
@@ -137,7 +150,8 @@ export function buildBeaconTrends(stats: LightwellBeaconGlobalStatisticsResponse
             fill: YOURS_FILL,
           },
         ],
-      },
+        emptyText: 'No packages shared with another member in this period.',
+      }),
     ],
   };
 }

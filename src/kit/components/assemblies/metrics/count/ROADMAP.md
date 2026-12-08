@@ -26,8 +26,7 @@ around an invented chrome shell.
 ## Features (unit)
 
 1. Value + label via PF text componentry (white / default type — paint in CSS)
-2. Optional status **bar** from tenant chromatic (`steps`/match keys via
-   `lightwellConfig.colors.stepIcon` or `matchStatus`)
+2. Optional status **bar**: `status` → the status registry's `paint`
 3. Optional label tooltip (`LwTooltip` + help icon)
 4. `direction`: `column` (default) | `row`
 5. `isLoading` — renders matched-size `LwSkeleton`s on the same host/classes

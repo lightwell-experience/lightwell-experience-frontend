@@ -33,4 +33,7 @@
   /* Page title = configured title h1 (domain tokens from components.config.css). */
   --lw-font-size--page-title: var(--lw-font-size--title--h1);
   --lw-font-weight--page-title: var(--lw-font-weight--title--h1);
+
+  /* Section titles (h2) in the page header: PF Title 2xl (heading--lg). */
+  --lw-font-size--page-section-title: var(--pf-t--global--font--size--heading--lg);
 }

@@ -70,3 +70,8 @@
     flex-wrap: wrap;
   }
 }
+
+/* h2s in the header read at the page-family section size (page.config.css). */
+.lw-c-page-header h2.lw-c-title {
+  font-size: var(--lw-font-size--page-section-title);
+}

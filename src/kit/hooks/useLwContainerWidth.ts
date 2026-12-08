@@ -1,7 +1,7 @@
 import { useCallback, useLayoutEffect, useState } from 'react';
 import { getResizeObserver } from '@patternfly/react-core';
 
-export const useContainerWidth = (defaultWidth: number) => {
+export const useLwContainerWidth = (defaultWidth: number) => {
   const [container, setContainer] = useState<HTMLDivElement | null>(null);
   const [width, setWidth] = useState(defaultWidth);
 

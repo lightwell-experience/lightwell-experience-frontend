@@ -1,4 +1,23 @@
-import type { CSSProperties, HTMLAttributes } from 'react';
+import type { ComponentType, CSSProperties, HTMLAttributes } from 'react';
+import RhUiSeverityCriticalFillIcon from '@patternfly/react-icons/dist/esm/icons/rh-ui-severity-critical-fill-icon';
+import RhUiSeverityImportantFillIcon from '@patternfly/react-icons/dist/esm/icons/rh-ui-severity-important-fill-icon';
+import RhUiSeverityMinorFillIcon from '@patternfly/react-icons/dist/esm/icons/rh-ui-severity-minor-fill-icon';
+import RhUiSeverityModerateFillIcon from '@patternfly/react-icons/dist/esm/icons/rh-ui-severity-moderate-fill-icon';
+import RhUiSeverityNoneFillIcon from '@patternfly/react-icons/dist/esm/icons/rh-ui-severity-none-fill-icon';
+import {
+  t_chart_color_yellow_100,
+  t_chart_color_yellow_200,
+  t_chart_color_yellow_300,
+  t_chart_color_yellow_400,
+  t_global_border_color_nonstatus_blue_default,
+  t_global_border_color_nonstatus_gray_default,
+  t_global_border_color_nonstatus_green_default,
+  t_global_border_color_nonstatus_yellow_default,
+  t_global_icon_color_severity_critical_default,
+  t_global_icon_color_severity_important_default,
+  t_global_icon_color_severity_minor_default,
+  t_global_icon_color_severity_moderate_default,
+} from '@patternfly/react-tokens';
 import {
   ClipboardCopyVariant,
   type AlertProps,
@@ -24,7 +43,7 @@ import type { DataViewTableBasicProps } from '@patternfly/react-data-view/dist/d
 import type { DataViewToolbarProps } from '@patternfly/react-data-view/dist/dynamic/DataViewToolbar';
 import type { ErrorStateProps } from '@redhat-cloud-services/frontend-components/ErrorState';
 
-import { lightwellConfig, type LwStepIconColorKey } from '../lightwell.config';
+import { lightwellConfig } from '../lightwell.config';
 
 /**
  * Lightwell components domain config.
@@ -146,6 +165,49 @@ export type LwListConfig = Partial<LwListPassthroughProps>;
 /** Defaults for `LwLabel` — Label host; call-site wins via merge. */
 export type LwLabelConfig = Partial<LabelProps>;
 
+// ─── Shared: status ───────────────────────────────────────────────────────────
+
+/**
+ * Lightwell statuses — the one registry for status → look. Named as the data names them,
+ * camelCased (`'Fix in Progress'` → `fixInProgress`), so pages pass the raw value —
+ * `status={v.severity}` — and every kit unit (metrics count, donut) reads the same entry.
+ */
+export type LwStatus =
+  // Severity
+  | 'critical'
+  | 'important'
+  | 'moderate'
+  | 'low'
+  | 'none'
+  // Match, and partial-match level
+  | 'exact'
+  | 'partial'
+  | 'patch'
+  | 'minor'
+  | 'major'
+  | 'differentMajor'
+  // Totals
+  | 'total';
+
+/** What `status` accepts: a status, or a raw data value that normalizes to one. */
+export type LwStatusValue = LwStatus | (string & {});
+
+/** A PF token: `var` on screen; `value` where no CSS loads (PDF) or a raw color is needed. */
+export type LwToken = { var: string; value: string };
+
+/**
+ * One status, everywhere it shows. `label` = default text; `color` / `variant` = `LwLabel`;
+ * `icon` = the status glyph; `paint` = its one color — icon glyph, count bar, step
+ * background, chart slice. A PF token, not a class: charts and the PDF can't use kit CSS.
+ */
+export type LwStatusLook = Pick<LabelProps, 'color' | 'variant'> & {
+  label?: string;
+  icon?: ComponentType<{ style?: CSSProperties }>;
+  paint?: LwToken;
+};
+
+export type LwStatusConfig = Record<LwStatus, LwStatusLook>;
+
 // ─── Primitive: LwEmptyState (root only) ─────────────────────────────────────
 
 /** Defaults for `LwEmptyState` — EmptyState root; Footer/Actions/Body stay call-site children. */
@@ -228,11 +290,11 @@ export type LwMetricsStepperConfig = Partial<LwMetricsStepperPassthroughProps> &
 
 // ─── Assembly: LwMetricsCount (PF text + bar) ─────────────────────────────────
 
-/** Owned defaults for `LwMetricsCount` (layout direction + bar color). */
+/** Owned defaults for `LwMetricsCount` (layout direction + default status). */
 export type LwMetricsCountConfig = {
   direction?: 'column' | 'row';
-  /** Default status-bar key when call site omits `color`. */
-  color?: LwStepIconColorKey;
+  /** Default status (bar paint) when the call site omits `status`. */
+  status?: LwStatus;
 };
 
 // ─── Assembly: LwMetricsCard (LwCard shell) ───────────────────────────────────
@@ -363,6 +425,7 @@ export interface LwComponentsConfig {
   tooltip: LwTooltipConfig;
   list: LwListConfig;
   label: LwLabelConfig;
+  status: LwStatusConfig;
   emptyState: LwEmptyStateConfig;
   errorState: LwErrorStateConfig;
   skeleton: LwSkeletonConfig;
@@ -425,6 +488,53 @@ export const componentsConfig: LwComponentsConfig = {
   label: {
     // No Lightwell-specific Label defaults yet — PF default pattern only (filled, grey).
   },
+  // The status registry — change a status's look here, once.
+  status: {
+    critical: {
+      label: 'Critical',
+      color: 'red',
+      icon: RhUiSeverityCriticalFillIcon,
+      paint: t_global_icon_color_severity_critical_default,
+    },
+    important: {
+      label: 'Important',
+      color: 'orange',
+      icon: RhUiSeverityImportantFillIcon,
+      paint: t_global_icon_color_severity_important_default,
+    },
+    moderate: {
+      label: 'Moderate',
+      color: 'yellow',
+      icon: RhUiSeverityModerateFillIcon,
+      paint: t_global_icon_color_severity_moderate_default,
+    },
+    low: {
+      label: 'Low',
+      color: 'blue',
+      icon: RhUiSeverityMinorFillIcon,
+      paint: t_global_icon_color_severity_minor_default,
+    },
+    none: {
+      label: 'None',
+      color: 'grey',
+      icon: RhUiSeverityNoneFillIcon,
+      paint: t_global_border_color_nonstatus_gray_default,
+    },
+
+    exact: { label: 'Exact', color: 'green', paint: t_global_border_color_nonstatus_green_default },
+    partial: {
+      label: 'Partial',
+      color: 'yellow',
+      paint: t_global_border_color_nonstatus_yellow_default,
+    },
+    // Partial-match levels: one yellow ramp, darkest = closest match.
+    patch: { label: 'Same patch', paint: t_chart_color_yellow_400 },
+    minor: { label: 'Same minor', paint: t_chart_color_yellow_300 },
+    major: { label: 'Same major', paint: t_chart_color_yellow_200 },
+    differentMajor: { label: 'None (different major)', paint: t_chart_color_yellow_100 },
+
+    total: { label: 'Total', paint: t_global_border_color_nonstatus_blue_default },
+  },
   emptyState: {
     // Root-only harness — no Lightwell-specific EmptyState defaults yet.
   },
@@ -478,8 +588,8 @@ export const componentsConfig: LwComponentsConfig = {
   },
   metricsCount: {
     direction: 'column',
-    // Token-backed bar when call site omits `color` (e.g. Beacon Total → stepIcon.blue).
-    color: 'blue',
+    // Bar when the call site omits `status` (e.g. Beacon Total).
+    status: 'total',
   },
   metricsCard: {
     // Shell defaults live on LwCard / call-site composition.
@@ -550,6 +660,25 @@ export function getLwListDefaults(): LwListConfig {
 
 export function getLwLabelDefaults(): LwLabelConfig {
   return { ...componentsConfig.label };
+}
+
+/**
+ * Resolve a status value — `'critical'`, `'Critical'`, `'major-higher'` — to a
+ * status by camelCasing its words; `undefined` if it isn't one.
+ */
+export function toLwStatus(value: string): LwStatus | undefined {
+  const [first = '', ...rest] = value.split(/[^A-Za-z0-9]+/).filter(Boolean);
+  const key =
+    first.charAt(0).toLowerCase() +
+    first.slice(1) +
+    rest.map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()).join('');
+  return key in componentsConfig.status ? (key as LwStatus) : undefined;
+}
+
+/** The look for a status value; empty for an unknown value. */
+export function getLwStatus(value: string): LwStatusLook {
+  const status = toLwStatus(value);
+  return status ? { ...componentsConfig.status[status] } : {};
 }
 
 export function getLwEmptyStateDefaults(): LwEmptyStateConfig {

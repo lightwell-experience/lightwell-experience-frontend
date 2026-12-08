@@ -78,9 +78,9 @@ must cite this convention and not redefine it.
 F3+ are **replace** operations at call sites — additive kit, swap imports/JSX.
 
 **Lens coverage (F5a):** preserve the current hero layout by extracting donut/stack
-**jobs** into kit, composing pieces on `CoverageReport`, then restoring mutated
-`Lens/components` metrics blocks. Do not promote `CoverageSummaryBlock` /
-`EcosystemBreakdownBlock` wholesale. Details + layout snapshot:
+**jobs** into kit and composing pieces on `CoverageReport`. The old `Lens/components`
+metrics blocks (`CoverageSummaryBlock`, `MatchSummaryStats`, `EcosystemBreakdownBlock`)
+and Lens `MatchDonutChart` are deleted; the PDF uses `LwMetricsDonutChart isStatic`. Details + layout snapshot:
 [`examples/lens-coverage-layout-extract.md`](./examples/lens-coverage-layout-extract.md).
 
 ---

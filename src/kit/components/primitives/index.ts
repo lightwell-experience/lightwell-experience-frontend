@@ -33,6 +33,7 @@ export type { LwIconProps } from './icon/icon';
 
 export { LwLabel } from './label/label';
 export type { LwLabelProps, LwLabelStatus } from './label/label';
+export type { LwStatus, LwStatusValue } from 'kit/components/components.config';
 
 export { LwList } from './list/list';
 export type { LwListProps, LwListItem } from './list/list';

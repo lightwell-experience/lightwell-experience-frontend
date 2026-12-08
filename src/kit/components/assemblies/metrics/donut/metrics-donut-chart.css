@@ -8,6 +8,18 @@
   min-width: 0;
 }
 
+/* Measured (no `width` prop, no legend): the host stretches to its container and the
+ * plot (capped in the component) centers in it. The host never sizes to the plot it
+ * measures, so it grows back after shrinking. Like PF's responsive charts, it needs a
+ * container with a width. */
+.lw-c-metrics-donut-chart.lw-m-fluid {
+  align-self: stretch;
+
+  .lw-c-metrics-donut-chart__plot {
+    margin-inline: auto;
+  }
+}
+
 /* Legend on: host lays out ring + list. Ring sits beside the list by default. */
 .lw-c-metrics-donut-chart.lw-m-legend {
   display: flex;

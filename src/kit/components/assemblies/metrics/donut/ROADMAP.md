@@ -16,11 +16,11 @@ product slice catalogs (Beacon On Hold / In Pipeline, etc.).
 Configurable **donut / utilization** metrics surface. Pages pass series + labels;
 kit owns PF chart harness and default match-status color scale.
 
-**Host:** PatternFly Charts `ChartDonut` (Victory). Optional wrapping `div` for
-resize-observer call sites (ref on container).
+**Host:** PatternFly Charts `ChartDonut` (Victory) inside the unit's `div` host. The host
+carries the legend layout and is the measured box.
 
 **Convention:** [PF Resize Observer](https://www.patternfly.org/components/charts/resize-observer#responsive-bullet-chart-with-wrapping-legend)
-— call site measures width; unit renders at given `width` / `height`.
+— the unit measures its host (`useLwContainerWidth`) when `width` is omitted.
 
 ---
 
@@ -33,28 +33,39 @@ resize-observer call sites (ref on container).
     { x: 'Partial match', y: 15 },
     { x: 'No match', y: 25 },
   ]}
-  width={320}
-  height={280}
   title='75%'
   subTitle='packages matched'
-  containerRef={containerRef}
 />
 ```
 
-| Prop                  | Role                                                |
-| --------------------- | --------------------------------------------------- |
-| `data`                | `{ x, y }[]` slices                                 |
-| `width` / `height`    | Chart box                                           |
-| `title` / `subTitle?` | Center labels                                       |
-| `colorScale?`         | Default: match-status exact → partial → none        |
-| `allowTooltip?`       | Default true                                        |
-| `getLabel?`           | Tooltip label fn                                    |
-| `showLegend?`         | HTML legend built from `data` + `colorScale`        |
-| `legendPosition?`     | `'right'` (default) \| `'bottom'` \| `'responsive'` |
-| `formatLegendLabel?`  | Row text override; default `${x}: ${y}`             |
-| `legendAriaLabel?`    | Legend list name; defaults to `${ariaDesc} legend`  |
-| `containerRef?`       | Web measure host                                    |
-| `ariaDesc?`           | A11y                                                |
+| Prop                  | Role                                                  |
+| --------------------- | ----------------------------------------------------- |
+| `data`                | `{ x, y }[]` slices                                   |
+| `width?`              | Fixed width. Omit to measure the host                 |
+| `height?`             | Fixed height. Default `width / aspectRatio`           |
+| `aspectRatio?`        | Width ÷ height when `height` is omitted (default 8/7) |
+| `isStatic?`           | PDF / print surface (see below)                       |
+| `title` / `subTitle?` | Center labels                                         |
+| `colorScale?`         | Default: match-status exact → partial → none          |
+| `allowTooltip?`       | Default true                                          |
+| `getLabel?`           | Tooltip label fn                                      |
+| `showLegend?`         | HTML legend built from `data` + `colorScale`          |
+| `legendPosition?`     | `'right'` (default) \| `'bottom'` \| `'responsive'`   |
+| `formatLegendLabel?`  | Row text override; default `${x}: ${y}`               |
+| `legendAriaLabel?`    | Legend list name; defaults to `${ariaDesc} legend`    |
+| `innerRing?`          | Ring inside the main one (`LwMetricsDonutRing`)       |
+| `outerRing?`          | Slim ring outside the main one (`LwMetricsDonutRing`) |
+| `ariaDesc?`           | A11y                                                  |
+
+**Nested rings:** up to three concentric `ChartDonut`s share one center/SVG, ordered
+outside-in: `outerRing`, `data`, `innerRing`. Each is a band separated by `NESTED_RING_GAP` px,
+computed by `getBandRadii(…, ratios, index)` from the outermost in. Band thickness is per-ring:
+with an `outerRing` present it is slim (`OUTER_RING_THICKNESS_RATIO`) and the main ring widens
+(`MAIN_RING_THICKNESS_RATIO_WITH_OUTER`), keeping the inner ring at its two-ring position; otherwise
+`RING_THICKNESS_RATIO`. The center `title`/`subTitle` live on the innermost present ring.
+`buildRingSeries` owns alignment: for a ring with `under`, it scales the ring's slices to that main
+slice's arc and bookends them with transparent gap slices (internal keys, no tooltips). Every ring
+uses `padAngle={0}` and the main ring's order, so the arcs line up.
 
 ### Legend
 
@@ -76,6 +87,14 @@ container query, and an inline-size container collapses a shrink-wrapped parent 
 minimum width, so it would never leave the "under the ring" layout in a card that sizes
 itself from its content.
 
+### Static surface (`isStatic`)
+
+For documents rendered outside the app (the Lens PDF export). Tooltips and slice labels
+are off, nothing is measured, the plot gets a fixed box (no responsive container
+collapsing inside a flex row), and the center title uses a compact size with resolved
+token values. Kit CSS and `html.lightwell-v1-theme` are absent in that renderer, so the
+call site passes a `colorScale` of PF token vars; `--lw-color--*` would not resolve.
+
 Legend and tooltips both show the same text. Pass one formatter to `getLabel` and
 `formatLegendLabel` when you override it.
 
@@ -83,17 +102,14 @@ Legend and tooltips both show the same text. Pass one formatter to `getLabel` an
 
 ## Phases
 
-| Phase | Deliverable                                                           | Done when |
-| ----- | --------------------------------------------------------------------- | --------- |
-| D0    | README + this roadmap                                                 | Docs      |
-| D1    | Shell + defaults + unit test                                          | Green     |
-| D2    | Barrel; Lens CoverageReport compose; thin Lens `MatchDonutChart` wrap | Replace   |
-| D3    | HTML legend (`showLegend` / `legendPosition` / `formatLegendLabel`)   | Green     |
-| D4    | Harness owns width measurement + aspect ratio (opt-in)                | Follow-up |
+| Phase | Deliverable                                                            | Done when |
+| ----- | ---------------------------------------------------------------------- | --------- |
+| D0    | README + this roadmap                                                  | Docs      |
+| D1    | Shell + defaults + unit test                                           | Green     |
+| D2    | Barrel; Lens CoverageReport compose                                    | Replace   |
+| D3    | HTML legend (`showLegend` / `legendPosition` / `formatLegendLabel`)    | Green     |
+| D4    | Harness owns width measurement + aspect ratio (opt-in)                 | Green     |
+| D5    | `isStatic` surface; Lens PDF on the kit; delete Lens `MatchDonutChart` | Green     |
 
-**Progress:** D0 → D2 in extract pass; D3 for the Beacon status summary.
-
-**D4 (not started):** `useContainerWidth` and a height-from-width helper are repeated
-at every donut call site (Lens coverage report, Lens summary block). Move them into
-this unit once a second consumer needs them. Until then call sites pass `width` /
-`height`.
+**Progress:** D0 → D2 in extract pass; D3 for the Beacon status summary; D4 + D5 remove
+the last page-local donut (Lens PDF) and page-side measuring.

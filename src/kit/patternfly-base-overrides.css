@@ -1,6 +1,10 @@
 /* KitCssScopePlugin wraps this file in `html.lightwell-v1-theme { … }`.
  * Write rules for that root / its descendants — do not re-scope to `.lightwell-v1-theme`. */
 
+body {
+  text-wrap: pretty;
+}
+
 .pf-v6-c-page.pf-m-plain {
   .pf-v6-c-page__main-container {
     display: flex;

@@ -11,6 +11,23 @@ export type EcosystemCoverageSummary = {
   total: number;
 };
 
+// Per-ecosystem match breakdown as percentages within that ecosystem (sum ~100).
+// The partial-match sub-levels are major/minor/patch/none; exact and no_coverage
+// sit outside the partial breakdown. See LWLP-6123.
+export type EcosystemCoveragePercentages = {
+  ecosystem: string;
+  exact: number;
+  major: number;
+  minor: number;
+  patch: number;
+  none: number;
+  // Partial matches whose major sits above / below every catalog major (LWLP-5925).
+  // The UI folds both into "None (different major)" with `none`.
+  major_higher: number;
+  major_lower: number;
+  no_coverage: number;
+};
+
 export type CoverageMatchStatus = 'exact' | 'partial' | 'none';
 
 // Count of CVEs fixed in remediated repos, bucketed by severity.
@@ -70,6 +87,8 @@ export type CompletedCoverageReport = CoverageReportBase & {
   unmatched: number;
   total: number;
   ecosystem_coverage_summary: EcosystemCoverageSummary[];
+  // Per-ecosystem percentage breakdown; optional for older backends (LWLP-6123).
+  ecosystem_coverage_percentages?: EcosystemCoveragePercentages[];
   cve_summary: CveCount;
   completed_at: string;
 };

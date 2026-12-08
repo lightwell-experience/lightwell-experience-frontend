@@ -10,12 +10,14 @@ PF chart stack, tooltips, optional legend, and a11y table host.
 
 ## What it can do
 
-| Capability     | Notes                            |
-| -------------- | -------------------------------- |
-| Stacked series | Per-bar `fill` on data           |
-| Tooltips       | Per-series label                 |
-| Legend         | Optional (`showLegend`)          |
-| A11y table     | Optional structured table for SR |
+| Capability     | Notes                                                                           |
+| -------------- | ------------------------------------------------------------------------------- |
+| Stacked series | Per-bar `fill` on data                                                          |
+| Tooltips       | Per-series label                                                                |
+| Breakdown      | Per-bar `breakdown` (`{ status, value, share? }`) → `Same patch: 1 (20%)` lines |
+| Units          | `unit`: a word, or `{ one, other }` → `Partial match: 1 package`                |
+| Legend         | Optional (`showLegend`)                                                         |
+| A11y table     | Optional structured table for SR                                                |
 
 ## Related
 

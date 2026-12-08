@@ -3,20 +3,28 @@ import {
   Chart,
   ChartAxis,
   ChartBar,
+  ChartLabel,
   ChartStack,
   ChartTooltip,
   type ChartBarProps,
 } from '@patternfly/react-charts/victory';
 import type { CSSProperties, Ref } from 'react';
 
-import { mergeClassNames } from 'kit/components/components.config';
+import { getLwStatus, mergeClassNames } from 'kit/components/components.config';
+import type { LwMetricsDatum } from '../metrics-datum';
+import { formatMetricsCount, type LwMetricsUnit } from '../metrics-unit';
 import './metrics-stack-chart.css';
+
+/** One tooltip line under a bar: `Same patch: 1 (20%)`. `share` = percent, shown when given. */
+export type LwMetricsStackBreakdown = LwMetricsDatum & { share?: number };
 
 export type LwMetricsStackBarDatum = {
   x: string;
   y: number;
   fill: string;
   supported?: boolean;
+  /** Sub-counts listed in this bar's tooltip, one line each. Names from the status registry. */
+  breakdown?: LwMetricsStackBreakdown[];
 };
 
 export type LwMetricsStackSeries = {
@@ -43,6 +51,10 @@ const LEGEND_SWATCH_SIZE = 12;
 
 const BAR_STYLE: ChartBarProps['style'] = {
   data: { fill: ({ datum }) => (datum as LwMetricsStackBarDatum).fill },
+  // Tooltip text: start-aligned, so breakdown lines share one left edge however long they
+  // are. Set on the bar's labels (merged with the theme), not on the tooltip, so the
+  // tooltip keeps the theme's font and padding.
+  labels: { textAnchor: 'start' },
 };
 
 const CATEGORY_AXIS_STYLE = { tickLabels: { fontSize: 14 } };
@@ -56,12 +68,50 @@ const formatIntegerTicks = (tick: number): string =>
 
 const hasBarData = (bars: LwMetricsStackBarDatum[]): boolean => bars.some(({ y }) => y > 0);
 
-const getBarTooltipProps = (kind: string) => ({
-  labelComponent: <ChartTooltip constrainToVisibleArea />,
-  labels: ({ datum }: { datum: LwMetricsStackBarDatum }) =>
-    datum.y > 0
-      ? `${kind}: ${datum.y} packages${datum.supported === false ? ' (ecosystem unsupported)' : ''}`
-      : null,
+// Whole number when integral, else one decimal (20 → "20", 7.7 → "7.7").
+const formatShare = (share: number): string => `${Math.round(share * 10) / 10}`;
+
+const formatBreakdownLine = ({ status, label, value, share }: LwMetricsStackBreakdown): string =>
+  `${label ?? (status != null ? (getLwStatus(status).label ?? String(status)) : '')}: ${value}${
+    share != null ? ` (${formatShare(share)}%)` : ''
+  }`;
+
+/**
+ * A bar's tooltip: `{kind}: {count}` (with `unit`), an unsupported note, then one line per
+ * `breakdown` entry. Null for empty bars. Exported for unit testing.
+ */
+export const buildBarTooltipLabel = (
+  kind: string,
+  datum: LwMetricsStackBarDatum,
+  unit?: LwMetricsUnit,
+): string | null => {
+  if (datum.y <= 0) return null;
+  const base = `${kind}: ${formatMetricsCount(datum.y, unit)}${
+    datum.supported === false ? ' (ecosystem unsupported)' : ''
+  }`;
+  return [base, ...(datum.breakdown ?? []).map(formatBreakdownLine)].join('\n');
+};
+
+/**
+ * Tooltips open toward the chart's middle (left of bars in the right half) so they stay on
+ * screen sideways, and may extend above or below the plot: a breakdown tooltip is taller
+ * than a short chart, and pinning it inside pushed it off its bar and dropped the pointer.
+ * Exported for unit testing.
+ */
+export const getBarTooltipOrientation =
+  (chartWidth: number) =>
+  ({ x }: { x?: number }): 'left' | 'right' =>
+    (x ?? 0) > chartWidth / 2 ? 'left' : 'right';
+
+const getBarTooltipProps = (kind: string, chartWidth: number, unit?: LwMetricsUnit) => ({
+  // Victory's default label line height is 1 — loosen it for breakdown lines.
+  labelComponent: (
+    <ChartTooltip
+      orientation={getBarTooltipOrientation(chartWidth)}
+      labelComponent={<ChartLabel lineHeight={1.5} />}
+    />
+  ),
+  labels: ({ datum }: { datum: LwMetricsStackBarDatum }) => buildBarTooltipLabel(kind, datum, unit),
 });
 
 const getLegendSwatchStyle = (fill: string): CSSProperties => ({
@@ -132,6 +182,8 @@ export type LwMetricsStackChartProps = {
   height: number;
   containerRef?: Ref<HTMLDivElement>;
   allowTooltip?: boolean;
+  /** Tooltip unit for bar counts (`Exact match: 4 packages`). Omit for the bare count. */
+  unit?: LwMetricsUnit;
   showLegend?: boolean;
   legendItems?: LwMetricsStackLegendItem[];
   a11yTable?: LwMetricsStackA11yTable;
@@ -149,6 +201,7 @@ export function LwMetricsStackChart({
   height,
   containerRef,
   allowTooltip = true,
+  unit,
   showLegend = false,
   legendItems,
   a11yTable,
@@ -183,7 +236,9 @@ export function LwMetricsStackChart({
               key={layer.id}
               data={layer.data}
               style={BAR_STYLE}
-              {...(allowTooltip && hasBarData(layer.data) ? getBarTooltipProps(layer.label) : {})}
+              {...(allowTooltip && hasBarData(layer.data)
+                ? getBarTooltipProps(layer.label, width, unit)
+                : {})}
             />
           ))}
         </ChartStack>

@@ -32,12 +32,9 @@ import { useCoverageReportPackagesQuery } from 'services/Lightwell/CoverageRepor
 import { matchFilterOptions, usePackageCoverageTable } from '../hooks/usePackageCoverageTable';
 import type { CoverageReportPackage } from 'services/Lightwell/CoverageReportsApi';
 import type { EcosystemInfo } from '../utils/ecosystem';
-import {
-  CVE_SEVERITIES,
-  formatCvssRange,
-  getTotalCveCount,
-  renderCveSeverityIcon,
-} from '../utils/cveSeverity';
+import { getLwStatus } from 'kit/components/components.config';
+import { LwIcon } from 'kit/components/primitives';
+import { CVE_SEVERITY_KEYS, formatCvssRange, getTotalCveCount } from '../utils/cveSeverity';
 
 type ColumnWidth = 10 | 15 | 20 | 25;
 type ColumnDef = { name: string; width: ColumnWidth };
@@ -75,16 +72,16 @@ const renderCveFixesCell = (pkg: CoverageReportPackage) => {
       gap={{ default: 'gapMd' }}
       flexWrap={{ default: 'nowrap' }}
     >
-      {CVE_SEVERITIES.filter((meta) => pkg.cve_count[meta.key] > 0).map((meta) => (
-        <FlexItem key={meta.key}>
-          <Tooltip content={meta.label} position='top'>
+      {CVE_SEVERITY_KEYS.filter((severity) => pkg.cve_count[severity] > 0).map((severity) => (
+        <FlexItem key={severity}>
+          <Tooltip content={getLwStatus(severity).label} position='top'>
             <Flex
               alignItems={{ default: 'alignItemsCenter' }}
               gap={{ default: 'gapXs' }}
               flexWrap={{ default: 'nowrap' }}
             >
-              {renderCveSeverityIcon(meta)}
-              <span>{pkg.cve_count[meta.key]}</span>
+              <LwIcon status={severity} size='sm' />
+              <span>{pkg.cve_count[severity]}</span>
             </Flex>
           </Tooltip>
         </FlexItem>

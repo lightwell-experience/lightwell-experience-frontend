@@ -13,7 +13,12 @@
  * html.lightwell-v1-theme wrapper still makes it (0,1,1), and PF's own
  * `.pf-v6-c-drawer.pf-m-viewport` rules (0,2,0 and up) beat that, so once the shell ships
  * 6.7 they win automatically and this block becomes dead code.
- * Remove when the shell's pf-v6.css contains `.pf-v6-c-drawer.pf-m-viewport`. */
+ * Remove when the shell's pf-v6.css contains `.pf-v6-c-drawer.pf-m-viewport`.
+ *
+ * Stacking: `z-index: lg` (400) only clears the console masthead (300) because `LwDrawer`
+ * renders a viewport drawer into document.body. Left inside the page's main container
+ * (a stacking context at 100) it would be painted under the header at any z-index. The
+ * portal stays after this CSS fill is removed. */
 :where(.pf-v6-c-drawer.pf-m-viewport) {
   position: fixed;
   inset: 0;

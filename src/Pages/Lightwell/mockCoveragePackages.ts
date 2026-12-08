@@ -83,7 +83,9 @@ export const filterCoveragePackages = (
     (pkg) =>
       (!filters.search || pkg.name.toLowerCase().includes(filters.search.toLowerCase())) &&
       (!filters.match_status?.length || filters.match_status.includes(pkg.match_status)) &&
-      (!filters.ecosystem?.length || filters.ecosystem.includes(pkg.ecosystem)),
+      (!filters.ecosystem?.length || filters.ecosystem.includes(pkg.ecosystem)) &&
+      (!filters.cve_severities?.length ||
+        filters.cve_severities.some((severity) => pkg.cve_count[severity] > 0)),
   );
 
 export const getMockCoveragePackagesList = (

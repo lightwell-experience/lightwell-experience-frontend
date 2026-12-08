@@ -5,7 +5,12 @@ import useDebounce from 'Hooks/useDebounce';
 import { usePaginationLocalStorage } from 'Hooks/tables/usePaginationLocalStorage';
 import { lightwellCoveragePkgsPerPageKey } from 'Pages/Lightwell/constants';
 import type { CoverageReportPackageFilters } from 'services/Lightwell/CoverageReportsApi';
+import { CVE_SEVERITIES } from '../utils/cveSeverity';
 import { EcosystemInfo } from '../utils/ecosystem';
+
+export const cveSeverityFilterOptions: DataViewFilterOption[] = CVE_SEVERITIES.map(
+  ({ key, label }) => ({ label, value: key }),
+);
 
 export const matchFilterOptions: DataViewFilterOption[] = [
   { label: 'Exact', value: 'exact' },
@@ -17,6 +22,7 @@ const initialFilters: CoverageReportPackageFilters = {
   search: '',
   match_status: [],
   ecosystem: [],
+  cve_severities: [],
 };
 
 export const usePackageCoverageTable = (ecosystems: EcosystemInfo[]) => {
@@ -36,13 +42,15 @@ export const usePackageCoverageTable = (ecosystems: EcosystemInfo[]) => {
       initialFilters,
     });
 
-  const debouncedFilters = useDebounce(
-    filters,
-    !filters.search && !filters.match_status?.length && !filters.ecosystem?.length ? 0 : 500,
-  );
+  const hasActiveFilters =
+    !!filters.search ||
+    !!filters.match_status?.length ||
+    !!filters.ecosystem?.length ||
+    !!filters.cve_severities?.length;
 
-  const isFiltered =
-    !!filters.search || !!filters.match_status?.length || !!filters.ecosystem?.length;
+  const debouncedFilters = useDebounce(filters, hasActiveFilters ? 500 : 0);
+
+  const isFiltered = hasActiveFilters;
 
   const [filtersActiveAttributeResetKey, setFiltersActiveAttributeResetKey] = useState(0);
 

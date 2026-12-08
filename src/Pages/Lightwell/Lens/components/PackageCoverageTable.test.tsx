@@ -158,7 +158,7 @@ describe('PackageCoverageTable', () => {
     expect(screen.getByText('Unable to load packages')).toBeInTheDocument();
   });
 
-  it('renders filter controls for search, match, and ecosystem', async () => {
+  it('renders filter controls for search, match, ecosystem, and CVE severity', async () => {
     const user = userEvent.setup();
     renderTable();
 
@@ -171,5 +171,17 @@ describe('PackageCoverageTable', () => {
     expect(within(menu).getByRole('menuitem', { name: 'Package' })).toBeInTheDocument();
     expect(within(menu).getByRole('menuitem', { name: 'Match' })).toBeInTheDocument();
     expect(within(menu).getByRole('menuitem', { name: 'Ecosystem' })).toBeInTheDocument();
+    expect(within(menu).getByRole('menuitem', { name: 'CVE severity' })).toBeInTheDocument();
+  });
+
+  it('hides the CVE severity filter when the report has no fixed CVEs', async () => {
+    const user = userEvent.setup();
+    renderTable(DEFAULT_ECOSYSTEMS, false);
+
+    const filterCategoryToggle = screen.getByRole('button', { name: 'Package' });
+    await user.click(filterCategoryToggle);
+
+    const menu = screen.getByRole('menu');
+    expect(within(menu).queryByRole('menuitem', { name: 'CVE severity' })).not.toBeInTheDocument();
   });
 });

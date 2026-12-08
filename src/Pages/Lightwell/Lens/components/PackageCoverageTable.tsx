@@ -29,7 +29,11 @@ import {
   MOCK_COVERAGE_PACKAGES_QUERY_KEY,
 } from 'Pages/Lightwell/mockCoveragePackages';
 import { useCoverageReportPackagesQuery } from 'services/Lightwell/CoverageReportsQueries';
-import { matchFilterOptions, usePackageCoverageTable } from '../hooks/usePackageCoverageTable';
+import {
+  cveSeverityFilterOptions,
+  matchFilterOptions,
+  usePackageCoverageTable,
+} from '../hooks/usePackageCoverageTable';
 import type { CoverageReportPackage } from 'services/Lightwell/CoverageReportsApi';
 import type { EcosystemInfo } from '../utils/ecosystem';
 import {
@@ -277,6 +281,15 @@ const PackageCoverageTable = ({
               placeholder='Filter by ecosystem'
               options={ecosystemFilterOptions}
             />
+            {showCveColumns ? (
+              <DataViewCheckboxFilter
+                filterId='cve_severities'
+                ouiaId='lightwell-package-coverage-filter-cve-severity'
+                title='CVE severity'
+                placeholder='Filter by CVE severity'
+                options={cveSeverityFilterOptions}
+              />
+            ) : null}
           </DataViewFilters>
         }
       >

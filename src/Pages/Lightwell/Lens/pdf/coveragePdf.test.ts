@@ -66,7 +66,12 @@ describe('buildCoveragePackagesQueryParams', () => {
   it('serializes pagination and active filters', () => {
     expect(
       buildCoveragePackagesQueryParams(
-        { search: 'log4j', match_status: ['exact', 'partial'], ecosystem: ['Java'] },
+        {
+          search: 'log4j',
+          match_status: ['exact', 'partial'],
+          ecosystem: ['Java'],
+          cve_severities: ['critical', 'low'],
+        },
         { limit: 50, offset: 100 },
       ),
     ).toEqual({
@@ -75,6 +80,7 @@ describe('buildCoveragePackagesQueryParams', () => {
       search: 'log4j',
       match_status: 'exact,partial',
       ecosystem: 'Java',
+      cve_severities: 'critical,low',
     });
   });
 

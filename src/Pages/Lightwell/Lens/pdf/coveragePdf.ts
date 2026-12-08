@@ -77,6 +77,9 @@ export function buildCoveragePackagesQueryParams(
   if (filters?.ecosystem?.length) {
     params.ecosystem = filters.ecosystem.join(',');
   }
+  if (filters?.cve_severities?.length) {
+    params.cve_severities = filters.cve_severities.join(',');
+  }
 
   return params;
 }

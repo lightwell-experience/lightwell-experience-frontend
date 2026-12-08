@@ -1276,51 +1276,93 @@ describe('submission trends drawer', () => {
     expect(getCta()).toHaveAttribute('aria-expanded', 'false');
   });
 
-  it('hands focus to the drawer title on open and back to the link on close without scrolling', async () => {
-    // PF's drawer focus trap focuses without `preventScroll`, which scrolls the page to the
-    // top, so this drawer has no trap and moves focus itself.
-    const focus = jest.spyOn(HTMLElement.prototype, 'focus');
+  it('is a modal dialog labelled by its title, with the page behind it dimmed', async () => {
+    renderBeacon();
+    const user = await selectCustomer('CID-01');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(document.querySelector('.pf-v6-c-backdrop')).not.toBeInTheDocument();
+
+    await user.click(getCta());
+
+    const panel = await screen.findByRole('dialog', { name: 'Beacon Submission Trends' });
+    // From PF's focus trap, the same as the package drawer.
+    expect(panel).toHaveAttribute('aria-modal', 'true');
+    // Both the dimmed backdrop and the drawer sit directly in the body, above the page header.
+    const backdrop = document.querySelector('.pf-v6-c-backdrop');
+    expect(backdrop?.parentElement).toBe(document.body);
+    expect(panel.closest('.pf-v6-c-drawer')?.parentElement).toBe(document.body);
+  });
+
+  it('closes when the dimmed page behind it is clicked', async () => {
     renderBeacon();
     const user = await selectCustomer('CID-01');
     await user.click(getCta());
-    const panel = await screen.findByRole('dialog', { name: 'Beacon Submission Trends' });
-    expect(panel).not.toHaveAttribute('aria-modal');
-    // user-event's own click focus on the link is not ours to judge.
-    focus.mockClear();
+    await screen.findByRole('dialog', { name: 'Beacon Submission Trends' });
 
-    // jsdom runs no transitions; PF expands the panel (and calls onExpand) on `transitionend`.
-    act(() => {
-      panel.dispatchEvent(
-        Object.assign(new Event('transitionend', { bubbles: true }), {
-          propertyName: 'transform',
-        }),
-      );
-    });
-    const title = within(panel).getByRole('heading', { name: 'Beacon Submission Trends' });
-    expect(title).toHaveFocus();
+    await user.click(document.querySelector('.pf-v6-c-backdrop') as HTMLElement);
 
-    await user.click(within(panel).getByRole('button', { name: 'Close submission trends' }));
-    expect(getCta()).toHaveFocus();
-
-    // Every focus move onto the title or the link must opt out of scrolling.
-    const moves = focus.mock.calls.flatMap((args, i) =>
-      [title, getCta()].includes(focus.mock.contexts[i]) ? [args[0]] : [],
+    expect(getCta()).toHaveAttribute('aria-expanded', 'false');
+    // The hook unmounts the overlay once its exit transition has finished (or after a fallback).
+    await waitFor(() =>
+      expect(document.querySelector('.pf-v6-c-backdrop')).not.toBeInTheDocument(),
     );
-    expect(moves.length).toBeGreaterThanOrEqual(2);
-    expect(moves.every((options) => options?.preventScroll === true)).toBe(true);
-    focus.mockRestore();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('closes on Escape', async () => {
+  it('closes on Escape pressed anywhere on the page, not only inside the drawer', async () => {
+    renderBeacon();
+    const user = await selectCustomer('CID-01');
+    await user.click(getCta());
+    await screen.findByRole('dialog', { name: 'Beacon Submission Trends' });
+
+    // Escape is bound to the document, so it closes the drawer wherever focus is.
+    await user.keyboard('{Escape}');
+
+    expect(getCta()).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('closes only a metric help popover on Escape, then the drawer on the next', async () => {
     renderBeacon();
     const user = await selectCustomer('CID-01');
     await user.click(getCta());
     const drawer = within(await screen.findByRole('dialog', { name: 'Beacon Submission Trends' }));
-    drawer.getByRole('button', { name: 'Close submission trends' }).focus();
+
+    await user.click(
+      drawer.getByRole('button', { name: 'About Fixes contributed to the Lightwell Network' }),
+    );
+    expect(
+      await screen.findByRole('dialog', { name: /Fixes contributed to the Lightwell Network/ }),
+    ).toBeVisible();
+
+    await user.keyboard('{Escape}');
+
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: /Fixes contributed to the Lightwell Network/ }),
+      ).toBeNull(),
+    );
+    expect(screen.getByRole('dialog', { name: 'Beacon Submission Trends' })).toBeInTheDocument();
+    expect(getCta()).toHaveAttribute('aria-expanded', 'true');
 
     await user.keyboard('{Escape}');
 
     expect(getCta()).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('points the link at the drawer only while the drawer is mounted', async () => {
+    renderBeacon();
+    const user = await selectCustomer('CID-01');
+    expect(getCta()).not.toHaveAttribute('aria-controls');
+
+    await user.click(getCta());
+    await screen.findByRole('dialog', { name: 'Beacon Submission Trends' });
+    expect(getCta()).toHaveAttribute('aria-controls', 'beacon-trends-drawer');
+
+    // The drawer stays mounted until its slide-out ends, so the link keeps pointing at it
+    // until then.
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(getCta()).not.toHaveAttribute('aria-controls'));
+    expect(document.getElementById('beacon-trends-drawer')).toBeNull();
   });
 
   it('closes package details when trends opens, and trends when a package opens', async () => {

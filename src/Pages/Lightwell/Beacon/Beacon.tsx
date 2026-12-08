@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useRemoteHook } from '@scalprum/react-core';
 import { useFlag } from '@unleash/proxy-client-react';
@@ -397,16 +397,10 @@ const Beacon = () => {
   // No history (a new member) means nothing to chart: no link, and no drawer.
   const hasTrends = Boolean(trends?.months.length);
   const showTrends = isTrendsOpen && Boolean(selectedCustomerId) && hasTrends;
-  // PF's drawer focus trap focuses without `preventScroll` (open, popover close, close), and on
-  // close it returns focus to the link, scrolling the page back to it if it is off-screen. PF
-  // gives no way to opt out, so the trap is off and focus is handed over here instead.
-  const trendsLinkRef = useRef<HTMLButtonElement>(null);
-  const closeTrends = useCallback(() => {
-    setIsTrendsOpen(false);
-    trendsLinkRef.current?.focus({ preventScroll: true });
-  }, []);
-  const focusTrendsTitle = () =>
-    document.getElementById(TRENDS_DRAWER_TITLE_ID)?.focus({ preventScroll: true });
+  const closeTrends = useCallback(() => setIsTrendsOpen(false), []);
+  // Same overlay behaviour as the package drawer: mounted only while open, Escape closes it from
+  // anywhere, and the page behind is dimmed by a Backdrop and does not scroll.
+  const trendsDrawer = useDrawerOverlay({ isExpanded: showTrends, onClose: closeTrends });
   const openTrends = () => {
     closePackageDetails();
     setIsTrendsOpen(true);
@@ -600,11 +594,10 @@ const Beacon = () => {
           {selectedCustomerId && hasTrends ? (
             <PageChromeSlot className='lightwell-beacon-trends-cta'>
               <LwButton
-                innerRef={trendsLinkRef}
                 variant='link'
                 icon={<ChartBarIcon />}
                 aria-expanded={showTrends}
-                aria-controls='beacon-trends-drawer'
+                aria-controls={trendsDrawer.isOverlayMounted ? 'beacon-trends-drawer' : undefined}
                 onClick={openTrends}
               >
                 View Beacon submission trends
@@ -974,30 +967,32 @@ const Beacon = () => {
           </Backdrop>,
           document.body,
         )}
-      <LwDrawer
-        isViewport
-        isExpanded={showTrends}
-        onExpand={focusTrendsTitle}
-        onPanelClose={closeTrends}
-        panelCloseAriaLabel='Close submission trends'
-        panelHead={
-          <LwTitle id={TRENDS_DRAWER_TITLE_ID} tabIndex={-1} headingLevel='h2' size='xl'>
-            Beacon Submission Trends
-          </LwTitle>
-        }
-        panelProps={{
-          id: 'beacon-trends-drawer',
-          defaultSize: '42rem',
-          minSize: '32rem',
-          resizeAriaLabel: 'Resize submission trends drawer',
-          role: 'dialog',
-          'aria-labelledby': TRENDS_DRAWER_TITLE_ID,
-          onKeyDown: (event) => {
-            if (event.key === 'Escape') closeTrends();
-          },
-        }}
-        panelContent={
-          <LwLoaded isLoaded={Boolean(trends)}>
+      {trendsDrawer.isOverlayMounted &&
+        createPortal(<Backdrop onClick={closeTrends} />, document.body)}
+      {trendsDrawer.isOverlayMounted && (
+        <LwDrawer
+          isViewport
+          isExpanded={trendsDrawer.isOverlayExpanded}
+          onTransitionEnd={trendsDrawer.onOverlayTransitionEnd}
+          onPanelClose={closeTrends}
+          panelCloseAriaLabel='Close submission trends'
+          panelHead={
+            <LwTitle id={TRENDS_DRAWER_TITLE_ID} tabIndex={-1} headingLevel='h2' size='xl'>
+              Beacon Submission Trends
+            </LwTitle>
+          }
+          panelProps={{
+            id: 'beacon-trends-drawer',
+            defaultSize: '42rem',
+            minSize: '32rem',
+            resizeAriaLabel: 'Resize submission trends drawer',
+            focusTrap: {
+              enabled: true,
+              elementToFocusOnExpand: `#${TRENDS_DRAWER_TITLE_ID}`,
+              'aria-labelledby': TRENDS_DRAWER_TITLE_ID,
+            },
+          }}
+          panelContent={
             <div ref={trendsRef} className='lightwell-beacon-trends'>
               <LwContent component='p' className='lightwell-beacon-trends__intro'>
                 <strong>Cumulative trends since {trends?.since}</strong>
@@ -1035,9 +1030,9 @@ const Beacon = () => {
                 </section>
               ))}
             </div>
-          </LwLoaded>
-        }
-      />
+          }
+        />
+      )}
     </>
   );
 };

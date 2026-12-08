@@ -265,7 +265,30 @@ it('responsive: panel stays reachable (overlay, not forced closed) below every b
 // ─── PF gap fill: viewport drawer ────────────────────────────────────────────
 
 it('forwards isViewport to PF Drawer (pf-m-viewport; CSS fill lives in drawer.css)', () => {
+  render(<LwDrawer isExpanded isViewport panelContent={<div>Panel</div>} />);
+
+  expect(document.querySelector('.pf-v6-c-drawer')).toHaveClass('pf-m-viewport', 'lw-c-drawer');
+});
+
+it('renders a viewport drawer directly in document.body, outside the page it is called from', () => {
+  // The console's main container is a stacking context below the masthead, so a viewport
+  // drawer left inside it is painted under the header whatever its z-index.
   const { container } = render(<LwDrawer isExpanded isViewport panelContent={<div>Panel</div>} />);
 
-  expect(container.querySelector('.pf-v6-c-drawer')).toHaveClass('pf-m-viewport');
+  const drawer = document.querySelector('.pf-v6-c-drawer');
+  expect(drawer?.parentElement).toBe(document.body);
+  expect(container).toBeEmptyDOMElement();
+});
+
+it('merges className onto the PF Drawer root of a portaled viewport drawer', () => {
+  render(<LwDrawer isExpanded isViewport className='extra' panelContent={<div>Panel</div>} />);
+
+  expect(document.querySelector('.pf-v6-c-drawer')).toHaveClass('extra');
+});
+
+it('leaves a drawer without isViewport where it was rendered', () => {
+  const { container } = render(<LwDrawer isExpanded panelContent={<div>Panel</div>} />);
+
+  expect(container.querySelector('.pf-v6-c-drawer')).toBeInTheDocument();
+  expect(document.querySelector('.pf-v6-c-drawer')?.parentElement).not.toBe(document.body);
 });

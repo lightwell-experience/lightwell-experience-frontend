@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Drawer,
   DrawerActions,
@@ -81,6 +82,12 @@ export type LwDrawerProps = LwDrawerOwnedProps & Omit<DrawerProps, 'children'>;
  *   - `panelContent` → panel body (`DrawerPanelBody`)
  *   - `panelHead` / `onPanelClose` → panel header (`DrawerHead` + `DrawerCloseButton`)
  *   - `responsive` → viewport-driven overlay / inline
+ *
+ * `isViewport` (PF 6.7, fixed to the screen) renders the drawer into `document.body`. PF
+ * wants it as a sibling of `<Page>`; inside this app it would sit in the console's main
+ * container, whose stacking context (`z-index` 100) is below the masthead (300), so the
+ * header would paint over the drawer whatever `z-index` it is given. The portal adds no
+ * wrapper element: the PF `Drawer` is still the root.
  */
 export function LwDrawer({
   panelContent,
@@ -93,6 +100,7 @@ export function LwDrawer({
   responsive,
   isExpanded,
   isInline,
+  isViewport,
   ...rest
 }: LwDrawerProps) {
   const bp = useLwBreakpoint();
@@ -109,6 +117,7 @@ export function LwDrawer({
     ...rest,
     isExpanded: effectiveExpanded,
     isInline: effectiveInline,
+    isViewport,
     className: mergeClassNames('lw-c-drawer', className),
   });
 
@@ -146,13 +155,15 @@ export function LwDrawer({
     </DrawerPanelContent>
   );
 
-  return (
+  const drawer = (
     <Drawer {...drawerProps}>
       <DrawerContent panelContent={panel}>
         <DrawerContentBody>{children}</DrawerContentBody>
       </DrawerContent>
     </Drawer>
   );
+
+  return isViewport ? createPortal(drawer, document.body) : drawer;
 }
 
 export default LwDrawer;

@@ -177,4 +177,39 @@ describe('buildBeaconTrends', () => {
       'shared-packages',
     ]);
   });
+
+  it('marks a metric empty when every count in it is zero, whatever the other metrics show', () => {
+    // Only the network has activity: the two shared metrics have nothing to plot.
+    const { metrics } = buildBeaconTrends(response(1, { global: at(3, [9]), cid: at(3, [2]) }));
+    const empty = Object.fromEntries(metrics.map((metric) => [metric.id, metric.isEmpty]));
+
+    expect(empty).toEqual({
+      network: false,
+      'shared-vulnerabilities': true,
+      'shared-packages': true,
+    });
+  });
+
+  it('does not mark a metric empty when it has a count in any month', () => {
+    const { metrics } = buildBeaconTrends(
+      response(1, { global: at(2, [4]), cid: at(2, [1]), sharedVulnerabilities: at(5, [2]) }),
+    );
+    const empty = Object.fromEntries(metrics.map((metric) => [metric.id, metric.isEmpty]));
+
+    expect(empty).toEqual({
+      network: false,
+      'shared-vulnerabilities': false,
+      'shared-packages': true,
+    });
+  });
+
+  it('gives each metric a message to show in place of an empty plot', () => {
+    const { metrics } = buildBeaconTrends(response(1, { global: at(0, [5]), cid: at(0, [1]) }));
+
+    expect(metrics.map((metric) => metric.emptyText)).toEqual([
+      'No fixes shipped in this period.',
+      'No vulnerabilities shared with another member in this period.',
+      'No packages shared with another member in this period.',
+    ]);
+  });
 });

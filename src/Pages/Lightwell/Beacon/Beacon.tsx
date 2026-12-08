@@ -992,13 +992,17 @@ const Beacon = () => {
                       }
                     />
                   </div>
-                  <LwMetricsTrendChart
-                    categories={trendMonths}
-                    series={metric.series}
-                    width={trendsWidth}
-                    height={TRENDS_CHART_HEIGHT}
-                    a11yTable={{ caption: `${metric.title}, running total by month` }}
-                  />
+                  {metric.isEmpty ? (
+                    <LwContent component='p'>{metric.emptyText}</LwContent>
+                  ) : (
+                    <LwMetricsTrendChart
+                      categories={trendMonths}
+                      series={metric.series}
+                      width={trendsWidth}
+                      height={TRENDS_CHART_HEIGHT}
+                      a11yTable={{ caption: `${metric.title}, running total by month` }}
+                    />
+                  )}
                 </section>
               ))}
             </div>

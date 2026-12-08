@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useLayoutEffect } from 'react';
 import { Outlet } from 'react-router-dom';
 
 /**
@@ -15,7 +15,7 @@ import { Outlet } from 'react-router-dom';
  * Active state for nav links is handled natively by the Chrome navigation service.
  */
 const LightwellLayout = () => {
-  useEffect(() => {
+  useLayoutEffect(() => {
     const pageMain = document.querySelector<HTMLElement>('.pf-v6-c-page__main');
     if (!pageMain) return;
 

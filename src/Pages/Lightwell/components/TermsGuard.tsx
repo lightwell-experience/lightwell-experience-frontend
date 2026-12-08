@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect, useRef } from 'react';
+import { Outlet } from 'react-router-dom';
 
 import {
   Button,
@@ -12,6 +13,7 @@ import { ExclamationCircleIcon } from '@patternfly/react-icons';
 import { useQueryClient } from '@tanstack/react-query';
 
 import Loader from 'components/Loader';
+import StartupSkeleton from 'Pages/Lightwell/components/StartupSkeleton';
 import { useChrome } from '@redhat-cloud-services/frontend-components/useChrome';
 import { TERMS_REQUIRED_KEY, useTermsRequired } from 'services/Lightwell/TermsQueries';
 
@@ -27,7 +29,7 @@ export function buildTermsUrl(
 }
 
 interface TermsGuardProps {
-  children: ReactNode;
+  children?: ReactNode;
 }
 
 export default function TermsGuard({ children }: TermsGuardProps) {
@@ -53,8 +55,17 @@ export default function TermsGuard({ children }: TermsGuardProps) {
     }
   }, [isLoading, isError, canRedirect, data, termsHost]);
 
-  if (isLoading || (canRedirect && !isError)) {
-    return <Loader />;
+  if (isLoading) {
+    return <StartupSkeleton label='Checking terms acceptance' />;
+  }
+
+  if (canRedirect && !isError) {
+    return (
+      <Loader
+        label='Redirecting to accept terms'
+        message='Redirecting you to review and accept the Lightwell terms of service…'
+      />
+    );
   }
 
   if (isError) {
@@ -83,5 +94,5 @@ export default function TermsGuard({ children }: TermsGuardProps) {
     );
   }
 
-  return <>{children}</>;
+  return children != null ? <>{children}</> : <Outlet />;
 }

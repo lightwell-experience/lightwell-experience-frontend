@@ -23,7 +23,7 @@ const renderGuard = () =>
     </ReactQueryTestWrapper>,
   );
 
-it('shows loader while loading', () => {
+it('shows a layout-preserving skeleton while loading', () => {
   (useTermsRequired as jest.Mock).mockReturnValue({
     isLoading: true,
     data: undefined,
@@ -32,7 +32,8 @@ it('shows loader while loading', () => {
   renderGuard();
 
   expect(screen.queryByTestId('protected-content')).not.toBeInTheDocument();
-  expect(screen.getByRole('progressbar')).toBeInTheDocument();
+  expect(screen.getByRole('status', { name: 'Checking terms acceptance' })).toBeInTheDocument();
+  expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
 });
 
 it('renders children when terms are not required', () => {
@@ -67,6 +68,7 @@ it('redirects to terms service when terms are required', () => {
   expect(window.location.href).toContain(
     `redirect=${encodeURIComponent('https://console.redhat.com/lightwell')}`,
   );
+  expect(screen.getByText(/Redirecting you to review/)).toBeInTheDocument();
 
   Object.defineProperty(window, 'location', { writable: true, value: originalLocation });
 });

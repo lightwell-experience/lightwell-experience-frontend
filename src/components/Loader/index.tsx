@@ -1,4 +1,4 @@
-import { Bullseye, Grid, Spinner } from '@patternfly/react-core';
+import { Bullseye, Content, Grid, Spinner, Stack, StackItem } from '@patternfly/react-core';
 import { createUseStyles } from 'react-jss';
 
 const useStyles = (minHeight?: string | number) =>
@@ -9,12 +9,27 @@ const useStyles = (minHeight?: string | number) =>
     },
   });
 
-export default function Loader({ minHeight = '40vh' }: { minHeight?: string | number }) {
+type LoaderProps = {
+  minHeight?: string | number;
+  label?: string;
+  message?: string;
+};
+
+export default function Loader({ minHeight = '40vh', label = 'Loading', message }: LoaderProps) {
   const classes = useStyles(minHeight)();
   return (
     <Grid className={classes.loader}>
       <Bullseye>
-        <Spinner size='xl' />
+        <Stack hasGutter>
+          <StackItem>
+            <Spinner size='xl' aria-label={label} />
+          </StackItem>
+          {message ? (
+            <StackItem>
+              <Content component='p'>{message}</Content>
+            </StackItem>
+          ) : null}
+        </Stack>
       </Bullseye>
     </Grid>
   );

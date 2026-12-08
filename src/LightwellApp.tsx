@@ -8,9 +8,8 @@ import '../styles/lightwell-clipboard-copy.scss';
 import '../styles/lightwell-coverage-charts.scss';
 import { Button } from '@patternfly/react-core';
 import { useChrome } from '@redhat-cloud-services/frontend-components/useChrome';
-import { useEffect } from 'react';
+import { type ReactNode, useEffect } from 'react';
 import { Route, Routes } from 'react-router-dom';
-import Loader from 'components/Loader';
 
 import { ErrorPage } from 'components/Error/ErrorPage';
 import usePageSafe from 'Hooks/usePageSafe';
@@ -19,10 +18,12 @@ import PackageDetails from 'Pages/Lightwell/Packages/PackageDetails';
 import RepositoriesTable from 'Pages/Lightwell/Repositories/RepositoriesTable';
 import Beacon from 'Pages/Lightwell/Beacon/Beacon';
 import LightwellNotFound from 'Pages/Lightwell/components/LightwellNotFound';
+import StartupGate from 'Pages/Lightwell/components/StartupGate';
 import { LightwellDemoLayout } from 'Pages/Lightwell/LightwellDemoContext';
 import LightwellLayout from 'Pages/Lightwell/LightwellLayout';
 import { lightwellConfig } from 'kit/lightwell.config';
 import { isFeatureOn } from 'services/Features/FeatureApi';
+import { useTermsRequired } from 'services/Lightwell/TermsQueries';
 import { useAppContext } from './middleware/AppContext';
 import CoverageReport from 'Pages/Lightwell/Lens/CoverageReport';
 import ManifestUpload from 'Pages/Lightwell/Lens/ManifestUpload';
@@ -34,7 +35,7 @@ import { LwPageHeader } from 'kit/components/assemblies';
 export default function LightwellApp() {
   const pageSafe = usePageSafe();
   const { hideGlobalFilter } = useChrome();
-  const { features, isFetchingPermissions, permissionsError, rbac } = useAppContext();
+  const { features, permissionsError, rbac } = useAppContext();
 
   useEffect(() => {
     hideGlobalFilter(true);
@@ -130,38 +131,42 @@ export default function LightwellApp() {
   const termsEnabled =
     !!features?.lightwellterms?.enabled && !!features?.lightwellterms?.accessible;
 
-  const routes = (
-    <Routes>
-      {/* Demo routes keep their own layout — no live subnav */}
-      <Route path='demo' element={<LightwellDemoLayout />}>
-        <Route index element={<RepositoriesTable />} />
-        <Route path=':repoName/:group/:packageName' element={<PackageDetails />} />
-        <Route path=':repoName/:packageName' element={<PackageDetails />} />
-        <Route path=':repoName' element={<PackagesTable />} />
-      </Route>
-      {/* Live routes share LightwellLayout which renders the subnav inside pf-v6-c-page__main */}
-      <Route element={<LightwellLayout />}>
-        <Route index element={<RepositoriesTable />} />
-        {features?.lightwellbeacon?.enabled && features?.lightwellbeacon?.accessible ? (
-          <Route path='beacon' element={<Beacon />} />
-        ) : null}
-        {isFeatureOn(features?.lightwellclearinghouse) ||
-        isFeatureOn(features?.lightwellclearinghouseread) ? (
-          <Route path='submissions' element={<Submissions />} />
-        ) : null}
-        {features?.lightwelllens?.enabled && features?.lightwelllens?.accessible ? (
-          <>
-            <Route path='lens' element={<ManifestUpload />} />
-            <Route path='lens/:reportUUID' element={<CoverageReport />} />
-          </>
-        ) : null}
-        <Route path=':repoName/:group/:packageName' element={<PackageDetails />} />
-        <Route path=':repoName/:packageName' element={<PackageDetails />} />
-        <Route path=':repoName' element={<PackagesTable />} />
-        <Route path='*' element={<LightwellNotFound />} />
-      </Route>
-    </Routes>
+  useTermsRequired({ enabled: termsEnabled });
+
+  const demoRoutes = (
+    <>
+      <Route index element={<RepositoriesTable />} />
+      <Route path=':repoName/:group/:packageName' element={<PackageDetails />} />
+      <Route path=':repoName/:packageName' element={<PackageDetails />} />
+      <Route path=':repoName' element={<PackagesTable />} />
+    </>
   );
+
+  const liveRoutes = (
+    <>
+      <Route index element={<RepositoriesTable />} />
+      {features?.lightwellbeacon?.enabled && features?.lightwellbeacon?.accessible ? (
+        <Route path='beacon' element={<Beacon />} />
+      ) : null}
+      {isFeatureOn(features?.lightwellclearinghouse) ||
+      isFeatureOn(features?.lightwellclearinghouseread) ? (
+        <Route path='submissions' element={<Submissions />} />
+      ) : null}
+      {features?.lightwelllens?.enabled && features?.lightwelllens?.accessible ? (
+        <>
+          <Route path='lens' element={<ManifestUpload />} />
+          <Route path='lens/:reportUUID' element={<CoverageReport />} />
+        </>
+      ) : null}
+      <Route path=':repoName/:group/:packageName' element={<PackageDetails />} />
+      <Route path=':repoName/:packageName' element={<PackageDetails />} />
+      <Route path=':repoName' element={<PackagesTable />} />
+      <Route path='*' element={<LightwellNotFound />} />
+    </>
+  );
+
+  const withTerms = (routes: ReactNode) =>
+    termsEnabled ? <Route element={<TermsGuard />}>{routes}</Route> : routes;
 
   return (
     <ErrorPage>
@@ -177,8 +182,6 @@ export default function LightwellApp() {
             }
           />
         </LwPageHeader>
-      ) : isFetchingPermissions ? (
-        <Loader />
       ) : rbac && !rbac.repoRead ? (
         <LwPageHeader hero>
           <LwErrorState
@@ -186,10 +189,17 @@ export default function LightwellApp() {
             bodyText='Contact your Organization Administrator to request access.'
           />
         </LwPageHeader>
-      ) : termsEnabled ? (
-        <TermsGuard>{routes}</TermsGuard>
       ) : (
-        routes
+        <Routes>
+          {/* Demo routes keep their own layout — no live subnav */}
+          <Route path='demo' element={<LightwellDemoLayout />}>
+            <Route element={<StartupGate />}>{withTerms(demoRoutes)}</Route>
+          </Route>
+          {/* Live routes share LightwellLayout which renders the subnav inside pf-v6-c-page__main */}
+          <Route element={<LightwellLayout />}>
+            <Route element={<StartupGate />}>{withTerms(liveRoutes)}</Route>
+          </Route>
+        </Routes>
       )}
     </ErrorPage>
   );

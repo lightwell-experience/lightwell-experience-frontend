@@ -380,6 +380,53 @@ it('clears every filter when the customer changes', async () => {
   ).toBe(true);
 });
 
+it('sorts by Last Updated through the API and leaves unsupported columns unsortable', async () => {
+  renderBeacon();
+  const user = await selectCustomer('CID-01');
+  const lastSort = () => (useBeaconData as jest.Mock).mock.lastCall?.[3];
+
+  expect(lastSort()).toBeUndefined();
+  expect(screen.queryByRole('button', { name: 'Title' })).not.toBeInTheDocument();
+
+  await user.click(screen.getByRole('button', { name: 'Last Updated' }));
+  expect(lastSort()).toEqual({ sortBy: 'last_updated', direction: 'asc' });
+
+  await user.click(screen.getByRole('button', { name: 'Last Updated' }));
+  expect(lastSort()).toEqual({ sortBy: 'last_updated', direction: 'desc' });
+});
+
+it('keeps the API order of a sorted page instead of re-sorting it client-side', async () => {
+  // The order the API returns for vulnerability_id:asc — it compares the prefix bytewise, so
+  // "GHSA-23hp-…" precedes "GHSA-9wq2-…", while a numeric-aware client compare would swap them.
+  const apiOrder = ['GHSA-23hp-wwx7-mc4q', 'GHSA-9wq2-fj8c-hrvm', 'CVE-2026-0001'];
+  const vulnerabilities = apiOrder.map((vulnerabilityId, index) => ({
+    ...mockVulnerabilities[index],
+    uuid: `uuid-${vulnerabilityId}`,
+    vulnerabilityId,
+  }));
+  (useBeaconData as jest.Mock).mockReturnValue({
+    isLoading: false,
+    isPlaceholderData: false,
+    isError: false,
+    error: null,
+    data: { ...mockBeaconData, vulnerabilities, meta: { ...mockBeaconData.meta, count: 3 } },
+  });
+
+  renderBeacon();
+  const user = await selectCustomer('CID-01');
+  await user.click(screen.getByRole('button', { name: 'Vulnerability ID' }));
+
+  expect((useBeaconData as jest.Mock).mock.lastCall?.[3]).toEqual({
+    sortBy: 'vulnerability_id',
+    direction: 'asc',
+  });
+  const renderedOrder = within(screen.getByRole('grid'))
+    .getAllByRole('row')
+    .slice(1)
+    .map((row) => apiOrder.find((id) => within(row).queryByText(id)));
+  expect(renderedOrder).toEqual(apiOrder);
+});
+
 it('puts the SLA help trigger beside the Beacon heading and opens the SLA popover', async () => {
   (useCustomerIdsQuery as jest.Mock).mockReturnValue({
     isLoading: false,
@@ -684,6 +731,7 @@ it('requests one page of package summaries and returns to vulnerabilities', asyn
     undefined,
     undefined,
     expect.objectContaining({ offset: 0 }),
+    undefined,
   );
 
   await user.click(screen.getByRole('button', { name: 'Vulnerabilities', pressed: false }));
@@ -692,6 +740,7 @@ it('requests one page of package summaries and returns to vulnerabilities', asyn
     'CID-01',
     undefined,
     expect.objectContaining({ offset: 0 }),
+    undefined,
   );
 });
 
@@ -1115,6 +1164,7 @@ it('filters only package rows using complete statuses and leaves the vulnerabili
     'CID-01',
     undefined,
     expect.objectContaining({ offset: 0 }),
+    undefined,
   );
   expect(useBeaconPackagesQuery).toHaveBeenLastCalledWith(
     undefined,

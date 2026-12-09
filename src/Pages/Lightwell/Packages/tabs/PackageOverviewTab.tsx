@@ -7,10 +7,9 @@ import {
   Skeleton,
   Stack,
   StackItem,
-  TabTitleText,
   Title,
 } from '@patternfly/react-core';
-import { LwTabsGroup } from 'kit/components/assemblies';
+import { LwTabs } from 'kit/components/primitives';
 import spacing from '@patternfly/react-styles/css/utilities/Spacing/spacing';
 import React, { useMemo, useState } from 'react';
 
@@ -113,7 +112,7 @@ const PackageOverviewTab = ({
   });
 
   const renderTabPanel = (tab: ConnectSnippetTab) => (
-    <Stack hasGutter>
+    <Stack hasGutter className={spacing.ptSm}>
       {tab.snippets.map((snippet) => (
         <StackItem key={snippet.label}>
           <Content component='p'>{snippet.label}</Content>
@@ -190,19 +189,15 @@ const PackageOverviewTab = ({
             <span>{`First, ${configureBuildToolText} to use this repository.`}</span>
           )}
         </Content>
-        <LwTabsGroup
+        <LwTabs
           activeKey={activeTabKey}
           onSelect={(key) => setActiveTabKey(key as string)}
           aria-label='Package dependency snippets'
           ouiaId='lightwell-package-dependency-tabs'
-          hasPadding={false}
           items={tabs.map((tab) => ({
             eventKey: tab.eventKey,
-            title: <TabTitleText>{tab.title}</TabTitleText>,
+            title: tab.title,
             ouiaId: `lightwell-dependency-tab-${tab.eventKey}`,
-            id: `lightwell-dependency-panel-${tab.eventKey}`,
-            tabProps: { 'aria-label': tab.title },
-            tabContentProps: { 'aria-label': tab.title, className: spacing.ptSm },
             content: renderTabPanel(tab),
           }))}
         />

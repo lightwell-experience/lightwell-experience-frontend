@@ -5,9 +5,8 @@ import {
   Content,
   Flex,
   FlexItem,
-  TabTitleText,
 } from '@patternfly/react-core';
-import { LwTabsGroup } from 'kit/components/assemblies';
+import { LwTabs } from 'kit/components/primitives';
 import { ExternalLinkAltIcon } from '@patternfly/react-icons';
 import spacing from '@patternfly/react-styles/css/utilities/Spacing/spacing';
 import { useEffect, useMemo, useState } from 'react';
@@ -21,7 +20,7 @@ type ConnectRepositoryContentProps = {
 };
 
 const renderTabPanel = (tab: ConnectSnippetTab) => (
-  <Flex direction={{ default: 'column' }} gap={{ default: 'gapMd' }}>
+  <Flex direction={{ default: 'column' }} gap={{ default: 'gapMd' }} className={spacing.ptMd}>
     {tab.snippets.map((snippet) => (
       <FlexItem key={snippet.label}>
         <Content component='p' style={{ textAlign: 'left' }}>
@@ -115,19 +114,15 @@ const ConnectRepositoryContent = ({ repository }: ConnectRepositoryContentProps)
             Learn more about Lightwell Network
           </Button>
         </Content>
-        <LwTabsGroup
+        <LwTabs
           activeKey={activeTabKey}
           onSelect={(key) => setActiveTabKey(key as string)}
           aria-label='Connect repository snippets'
           ouiaId='lightwell-connect-snippets-tabs'
-          hasPadding={false}
           items={tabs.map((tab) => ({
             eventKey: tab.eventKey,
-            title: <TabTitleText>{tab.title}</TabTitleText>,
+            title: tab.title,
             ouiaId: `lightwell-connect-tab-${tab.eventKey}`,
-            id: `lightwell-connect-panel-${tab.eventKey}`,
-            tabProps: { 'aria-label': tab.title },
-            tabContentProps: { 'aria-label': tab.title, className: spacing.ptMd },
             content: renderTabPanel(tab),
           }))}
         />

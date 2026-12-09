@@ -14,9 +14,7 @@ import {
   Spinner,
   Stack,
   StackItem,
-  TabTitleText,
 } from '@patternfly/react-core';
-import { LwTabsGroup } from 'kit/components/assemblies';
 import { WarningModal } from '@patternfly/react-component-groups';
 import { CheckCircleIcon } from '@patternfly/react-icons/dist/esm/icons/check-circle-icon';
 import { DownloadIcon } from '@patternfly/react-icons/dist/esm/icons/download-icon';
@@ -25,7 +23,7 @@ import { TrashIcon } from '@patternfly/react-icons/dist/esm/icons/trash-icon';
 import { createUseStyles } from 'react-jss';
 import { capitalize } from 'lodash';
 
-import { LwButton } from 'kit/components/primitives';
+import { LwButton, LwTabs } from 'kit/components/primitives';
 import type {
   ClearinghouseSubmissionFile,
   SubmissionStatus,
@@ -470,20 +468,16 @@ const SubmissionDetails = ({
 
           {packageSummary ? (
             <StackItem>
-              <LwTabsGroup
-                mountOnEnter
-                unmountOnExit
+              <LwTabs
                 activeKey={currentTab}
                 onSelect={(key) => handleTabSelect(key as SubmissionDrawerTab)}
                 aria-label='Submission details tabs'
                 ouiaId='submission-details-tabs'
-                hasPadding={false}
                 items={[
                   {
                     eventKey: 'reproducers',
-                    title: <TabTitleText>Reproducers ({reproducerFiles.length})</TabTitleText>,
+                    title: `Reproducers (${reproducerFiles.length})`,
                     ouiaId: 'submission-details-tab-reproducers',
-                    id: 'submission-reproducers-panel',
                     content: (
                       <Stack hasGutter className={classes.tabBody}>
                         {reproducersSection}
@@ -492,9 +486,8 @@ const SubmissionDetails = ({
                   },
                   {
                     eventKey: 'packages',
-                    title: <TabTitleText>Packages ({packageSummary.total})</TabTitleText>,
+                    title: `Packages (${packageSummary.total})`,
                     ouiaId: 'submission-details-tab-packages',
-                    id: 'submission-packages-panel',
                     content: (
                       <div className={classes.packagesTabBody}>
                         {packageSummary.ecosystems.length ? (

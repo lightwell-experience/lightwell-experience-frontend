@@ -1,47 +1,88 @@
-import { Tabs, type TabsProps } from '@patternfly/react-core';
-import { createElement } from 'react';
+import { Tab, TabTitleText, Tabs, type TabProps, type TabsProps } from '@patternfly/react-core';
+import type { ReactNode } from 'react';
 
-import { getLwTabsDefaults, mergeClassNames } from 'kit/components/components.config';
+import {
+  getLwTabsDefaults,
+  mergeClassNames,
+  mergeComponentProps,
+} from 'kit/components/components.config';
 import './tabs.css';
 
-/** Owned slots + PF `Tabs` passthrough — `className` / `style` / rest merge onto the Tabs root. */
-export type LwTabsProps = TabsProps;
+/** One tab when using slot-build `items` (not children passthrough). */
+export type LwTabsItem = {
+  /** PF `eventKey` — unique across items. */
+  eventKey: string | number;
+  /** Tab label. Strings are wrapped in `TabTitleText`; nodes pass through. */
+  title: ReactNode;
+  /** Panel content — PF `Tabs` renders it in the tab's `TabContent`. */
+  content: ReactNode;
+  isDisabled?: boolean;
+  /** PF `isHidden` — keep conditional tabs in one list instead of spreading arrays. */
+  isHidden?: boolean;
+  ouiaId?: string;
+  /** Remaining PF `Tab` knobs (e.g. `aria-label`, `className`). */
+  tabProps?: Partial<Omit<TabProps, 'eventKey' | 'title' | 'children' | 'ref'>>;
+};
+
+type LwTabsOwnedProps = {
+  /**
+   * Slot build: descriptors → `Tab`s with their content. PF `Tabs` renders the
+   * panels (ids, `hidden`, aria wiring, mount / unmount). Ignored when `children`
+   * is provided.
+   */
+  items?: LwTabsItem[];
+  /** Fires with the selected `eventKey`. */
+  onSelect?: (eventKey: string | number) => void;
+  /** Passthrough: caller owns the `Tab` interior. Wins over `items`. */
+  children?: TabsProps['children'];
+};
+
+/** Owned slots + PF `Tabs` passthrough. */
+export type LwTabsProps = LwTabsOwnedProps & Omit<TabsProps, 'children' | 'onSelect' | 'ref'>;
 
 /**
  * Kit **primitive** — configured PF `Tabs`.
- * Logic harness, not a DOM wrap: root = `Tabs`; call-site props win via merge.
- * Defaults live in `components.config.ts` → `componentsConfig.tabs`.
  *
- * Portal safety: `mountOnEnter` alone keeps hidden panels in the DOM, so any
- * `Dropdown` portal inside stays open and pins to the viewport. When `mountOnEnter`
- * is true and `unmountOnExit` is unset, kit defaults it to true (opt out with
- * `unmountOnExit={false}`).
+ * One base unit: host = `Tabs`; `Tab` stays inside the harness (Tabs' own child
+ * contract). PF `Tabs` already renders each tab's panel as a sibling `TabContent`,
+ * so the kit does not build panels, refs or `hidden` state itself.
+ *
+ * Lightwell baseline (`componentsConfig.tabs`): `unmountOnExit` — hidden panels
+ * leave the DOM, so Dropdown / Select poppers anchored in them cannot pin to the
+ * viewport top. Opt out with `unmountOnExit={false}` when a tab must keep state.
+ *
+ * Cascade for interior:
+ *   1. `children` → passthrough
+ *   2. `items` → `Tab`s with content
+ *   3. neither → empty tab list
  */
-export function LwTabs({
-  className,
-  style,
-  mountOnEnter,
-  unmountOnExit,
-  children,
-  ...rest
-}: LwTabsProps) {
-  const defaults = getLwTabsDefaults();
-  const resolvedUnmountOnExit = mountOnEnter && unmountOnExit === undefined ? true : unmountOnExit;
-
-  const mergedClassName = mergeClassNames('lw-c-tabs', defaults.className, className);
-  const mergedStyle = { ...(defaults.style as object), ...(style as object) } as typeof style;
-
-  const props = {
-    ...defaults,
+export function LwTabs({ items, onSelect, children, className, ...rest }: LwTabsProps) {
+  const tabsProps = mergeComponentProps(getLwTabsDefaults(), {
     ...rest,
-    mountOnEnter,
-    unmountOnExit: resolvedUnmountOnExit,
-    className: mergedClassName,
-    style: mergedStyle,
-    children,
-  } as unknown as TabsProps;
+    className: mergeClassNames('lw-c-tabs', className),
+  });
 
-  return createElement(Tabs, props);
+  const interior =
+    children ??
+    (items ?? []).map(({ eventKey, title, content, isDisabled, isHidden, ouiaId, tabProps }) => (
+      <Tab
+        key={eventKey}
+        eventKey={eventKey}
+        title={typeof title === 'string' ? <TabTitleText>{title}</TabTitleText> : title}
+        isDisabled={isDisabled}
+        isHidden={isHidden}
+        ouiaId={ouiaId}
+        {...tabProps}
+      >
+        {content}
+      </Tab>
+    ));
+
+  return (
+    <Tabs {...tabsProps} onSelect={onSelect ? (_event, key) => onSelect(key) : undefined}>
+      {interior}
+    </Tabs>
+  );
 }
 
 export default LwTabs;

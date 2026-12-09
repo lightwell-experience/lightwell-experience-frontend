@@ -156,9 +156,9 @@ jobs:
           path: ./playwright-ctrf
           retention-days: 10
 
-      - name: Notify Slack of scheduled test result
+      - name: Notify Slack of holiday access test success
         uses: slackapi/slack-github-action@v4.1.0
-        if: ${{ github.event_name == 'schedule' && !cancelled() && (failure() || env.HOLIDAY_ACCESS_RUN == 'true') }}
+        if: ${{ success() && github.event_name == 'schedule' && !cancelled() && env.HOLIDAY_ACCESS_RUN == 'true' }}
         with:
           webhook: ${{ env.SLACK_WEBHOOK_URL }}
           webhook-type: incoming-webhook
@@ -166,13 +166,38 @@ jobs:
             {
               "attachments": [
                 {
-                  "color": "${{ failure() && '#d72839' || '#3e8635' }}",
+                  "color": "#3e8635",
                   "blocks": [
                     {
                       "type": "section",
                       "text": {
                         "type": "mrkdwn",
-                        "text": "<${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/ | :night_with_stars: ${{ env.HOLIDAY_ACCESS_RUN == 'true' && 'Holiday access' || 'Nightly' }} prod test run>: ${{ failure() && '*FAILED* :big-sad:' || '*PASSED*' }}"
+                        "text": "<${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/ | :night_with_stars: Holiday access prod test run>: *PASSED*"
+                      }
+                    }
+                    ${{ steps.currents.outputs.button }}
+                  ]
+                }
+              ]
+            }
+
+      - name: Notify Slack of scheduled test failure
+        uses: slackapi/slack-github-action@v4.1.0
+        if: ${{ failure() && github.event_name == 'schedule' && !cancelled() }}
+        with:
+          webhook: ${{ env.SLACK_WEBHOOK_URL }}
+          webhook-type: incoming-webhook
+          payload: |
+            {
+              "attachments": [
+                {
+                  "color": "#d72839",
+                  "blocks": [
+                    {
+                      "type": "section",
+                      "text": {
+                        "type": "mrkdwn",
+                        "text": "<${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/ | :night_with_stars: ${{ env.HOLIDAY_ACCESS_RUN == 'true' && 'Holiday access' || 'Nightly' }} prod test run>: *FAILED* :big-sad:"
                       }
                     }
                     ${{ steps.currents.outputs.button }}

@@ -12,7 +12,6 @@ import {
   PageSection,
   Pagination,
   PaginationVariant,
-  Skeleton,
   Stack,
   Switch,
 } from '@patternfly/react-core';
@@ -78,7 +77,7 @@ import {
   PageChromeSlots,
   PageTitleStack,
 } from 'kit/components/assemblies';
-import { LwButton, LwCard, LwLabel } from 'kit/components/primitives';
+import { LwButton, LwCard, LwLabel, LwSkeleton } from 'kit/components/primitives';
 import { useLightwellNotificationPrefs } from './hooks/useLightwellNotificationPrefs';
 import {
   mapSeveritiesToApi,
@@ -426,7 +425,7 @@ const RepositoriesTable = () => {
                             {showNotificationsColumn ? (
                               <Td>
                                 {isRepoNotificationsLoading ? (
-                                  <Skeleton
+                                  <LwSkeleton
                                     width='40px'
                                     height='24px'
                                     screenreaderText='Loading notification settings'
@@ -438,7 +437,6 @@ const RepositoriesTable = () => {
                                     aria-label={`Toggle notifications for ${name}`}
                                     isDisabled={
                                       isDemo ||
-                                      isRepoNotificationsLoading ||
                                       isRepoNotificationsError ||
                                       pendingEventType === eventType
                                     }

@@ -91,7 +91,14 @@ import {
   PageChromeSlots,
   PageTitleStack,
 } from 'kit/components/assemblies';
-import { LwAlert, LwButton, LwCard, LwClipboardCopy, LwLabel } from 'kit/components/primitives';
+import {
+  LwAlert,
+  LwButton,
+  LwCard,
+  LwClipboardCopy,
+  LwLabel,
+  LwSkeleton,
+} from 'kit/components/primitives';
 import { useTechPreviewAlertDismissal } from './hooks/useTechPreviewAlertDismissal';
 
 const useStyles = createUseStyles({
@@ -539,11 +546,18 @@ const PackagesTable = () => {
         </Toolbar>
 
         <Hide hide={!showSkeleton}>
-          <SkeletonTable
-            rows={perPage}
-            columnsCount={columnHeaders.length}
-            variant={TableVariant.compact}
-          />
+          <Stack>
+            <LwCard className={`${spacing.ptLg} ${spacing.pbXl} ${spacing.pxLg}`}>
+              <SkeletonTable
+                rows={perPage}
+                columns={columnHeaders.map(({ width }) => ({
+                  cell: <LwSkeleton />,
+                  ...(width ? { props: { width } } : {}),
+                }))}
+                variant={TableVariant.compact}
+              />
+            </LwCard>
+          </Stack>
         </Hide>
 
         <Hide hide={showSkeleton}>

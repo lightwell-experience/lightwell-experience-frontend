@@ -37,7 +37,10 @@ import text from '@patternfly/react-styles/css/utilities/Text/text';
 import EmptyTableState from './components/EmptyTableState';
 import Hide from 'components/Hide/Hide';
 import { FilterData, getLightwellBrowserRepositories } from 'services/Content/ContentApi';
-import { useContentListQuery } from 'services/Content/ContentQueries';
+import {
+  LIGHTWELL_BROWSER_REPOSITORIES_KEY,
+  useContentListQuery,
+} from 'services/Content/ContentQueries';
 
 import {
   LIGHTWELL_DEMO_FEATURE_NAME,
@@ -136,7 +139,7 @@ const RepositoriesTable = () => {
 
   // Fetch repositories with the lightwell-network feature
   const apiRepositoryListQuery = useContentListQuery(1, 100, filters, '', [], !useMock, false, {
-    queryKey: ['LIGHTWELL_BROWSER_REPOSITORIES', filters.feature_name],
+    queryKey: [LIGHTWELL_BROWSER_REPOSITORIES_KEY, filters.feature_name],
     queryFn: () => getLightwellBrowserRepositories(filters),
   });
 
@@ -304,11 +307,16 @@ const RepositoriesTable = () => {
           </Hide>
           <Hide hide={!isLoading}>
             <Stack>
-              <SkeletonTable
-                rows={perPage}
-                columnsCount={columnHeaders.length}
-                variant={TableVariant.compact}
-              />
+              <LwCard className={`${spacing.ptLg} ${spacing.pb_2xl} ${spacing.pxLg}`}>
+                <SkeletonTable
+                  rows={perPage}
+                  columns={columnHeaders.map(({ width }) => ({
+                    cell: <LwSkeleton />,
+                    ...(width ? { props: { width } } : {}),
+                  }))}
+                  variant={TableVariant.compact}
+                />
+              </LwCard>
             </Stack>
           </Hide>
           <Hide hide={countIsZero || isLoading}>

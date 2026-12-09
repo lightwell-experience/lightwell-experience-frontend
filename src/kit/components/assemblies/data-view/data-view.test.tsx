@@ -1284,6 +1284,33 @@ describe('focus when the toolbar unmounts into true empty', () => {
     expect(document.body).toHaveFocus();
   });
 
+  it('does not focus the empty state when loading finishes with no results', () => {
+    const { rerender } = render(
+      <LwDataView
+        aria-label='Focus table'
+        columns={columns}
+        rows={[]}
+        isLoading
+        emptyState={settled}
+        {...filterChrome}
+      />,
+    );
+
+    rerender(
+      <LwDataView
+        aria-label='Focus table'
+        columns={columns}
+        rows={[]}
+        emptyState={settled}
+        {...filterChrome}
+      />,
+    );
+
+    expect(
+      screen.getByText('No submissions yet').closest('.pf-v6-c-empty-state'),
+    ).not.toHaveFocus();
+  });
+
   it('does not steal focus that is already somewhere else', () => {
     const { rerender } = render(
       <>

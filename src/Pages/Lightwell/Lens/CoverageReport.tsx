@@ -32,6 +32,9 @@ import {
 } from '@patternfly/react-core';
 import { PlusIcon } from '@patternfly/react-icons/dist/esm/icons/plus-icon';
 import text from '@patternfly/react-styles/css/utilities/Text/text';
+import RemoveTrackedFileAction from './components/RemoveTrackedFileAction';
+import { useAppContext } from 'middleware/AppContext';
+import { isFeatureOn } from 'services/Features/FeatureApi';
 import PackageCoverageTable from './components/PackageCoverageTable';
 import CveFixesBlock from './components/CveFixesBlock';
 import ManifestFormatPopover from './components/ManifestFormatPopover';
@@ -82,6 +85,7 @@ import {
 const DROP_LAST_CHROME_SEGMENT_OPTIONS = { dropLastChromeSegment: true };
 
 const CoverageReport = () => {
+  const { features } = useAppContext();
   const { reportUUID } = useParams();
   const { filename, report, isLoading, isError, error, startOver } = useCoverageReport(reportUUID);
   const rootPath = useLightwellRootPath();
@@ -297,6 +301,10 @@ const CoverageReport = () => {
                     },
                   ]}
                 />
+                {isFeatureOn(features?.lightwelllenscoveragetracking) &&
+                  report.session?.tracking_status === 'active' && (
+                    <RemoveTrackedFileAction key={report.uuid} session={report.session} />
+                  )}
               </LwButtonGroup>
             </Flex>
           </PageChromeSlot>

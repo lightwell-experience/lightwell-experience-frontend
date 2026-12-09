@@ -11,6 +11,8 @@ import {
 import type {
   CompletedCoverageReport,
   CoverageReportPackage,
+  CoverageReportSessionResponse,
+  CoverageReportSessionsListResponse,
 } from 'services/Lightwell/CoverageReportsApi';
 import { formatDistributionUrl, formatPythonIndexUrl } from './Pages/Lightwell/helpers';
 
@@ -290,6 +292,86 @@ export const defaultCoverageReportItem: CompletedCoverageReport = {
     { ecosystem: 'Python', exact: 20, minor: 5, no_coverage: 10 },
     { ecosystem: 'JavaScript', no_coverage: 15 },
   ],
+};
+
+export const defaultCoverageReportSessions: CoverageReportSessionResponse[] = [
+  {
+    uuid: 'session-1',
+    display_name: 'Vuln-Report_2026-08-18.csv',
+    created_at: '2026-08-18T00:00:00Z',
+    updated_at: '2026-08-22T00:00:00Z',
+    tracking_status: 'active',
+    last_analyzed_at: '2026-08-22T00:00:00Z',
+    last_report_uuid: 'report-1',
+    last_report: {
+      uuid: 'report-1',
+      filename: 'Vuln-Report_2026-08-18.csv',
+      status: 'completed',
+      created_at: '2026-08-18T00:00:00Z',
+      completed_at: '2026-08-18T00:00:01Z',
+      total: 1830,
+      exact_matches: 1100,
+      partial_matches: 270,
+      unmatched: 460,
+      ecosystem_coverage_summary: [],
+      cve_summary: { critical: 23, important: 76, moderate: 27, low: 15 },
+    },
+  },
+  {
+    uuid: 'session-2',
+    display_name: 'requirements.txt',
+    created_at: '2026-08-19T00:00:00Z',
+    updated_at: '2026-08-19T00:00:01Z',
+    tracking_status: 'active',
+    last_analyzed_at: '2026-08-19T00:00:01Z',
+    last_report_uuid: 'report-2',
+    last_report: {
+      uuid: 'report-2',
+      filename: 'requirements.txt',
+      status: 'completed',
+      created_at: '2026-08-19T00:00:00Z',
+      completed_at: '2026-08-19T00:00:01Z',
+      total: 10,
+      exact_matches: 8,
+      partial_matches: 2,
+      unmatched: 0,
+      ecosystem_coverage_summary: [],
+      cve_summary: { critical: 0, important: 0, moderate: 0, low: 0 },
+    },
+  },
+  {
+    uuid: 'session-3',
+    display_name: 'no-filename',
+    created_at: '2026-08-20T00:00:00Z',
+    updated_at: '2026-08-20T00:00:01Z',
+    tracking_status: 'active',
+    last_analyzed_at: '2026-08-20T00:00:01Z',
+    last_report_uuid: 'report-3',
+    last_report: {
+      uuid: 'report-3',
+      status: 'completed',
+      created_at: '2026-08-20T00:00:00Z',
+      completed_at: '2026-08-20T00:00:01Z',
+      total: 4,
+      exact_matches: 4,
+      partial_matches: 0,
+      unmatched: 0,
+      ecosystem_coverage_summary: [],
+      cve_summary: { critical: 0, important: 0, moderate: 0, low: 0 },
+    },
+  },
+];
+
+export const defaultCoverageReportSessionsListResponse: CoverageReportSessionsListResponse = {
+  data: defaultCoverageReportSessions,
+  links: { first: '?offset=0', last: '?offset=40' },
+  meta: { count: 42, limit: 10, offset: 0 },
+};
+
+export const emptyCoverageReportSessionsListResponse: CoverageReportSessionsListResponse = {
+  data: [],
+  links: { first: '?offset=0', last: '?offset=0' },
+  meta: { count: 0, limit: 10, offset: 0 },
 };
 
 export const defaultCoverageReportPackagesItem: CoverageReportPackage[] = [

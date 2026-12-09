@@ -8,6 +8,11 @@ import { apiError, taskError } from './utils/errors';
 
 jest.mock('./hooks/useManifestUpload');
 
+jest.mock('./components/TrackedFilesTable', () => ({
+  __esModule: true,
+  default: () => <div aria-label='tracked-files-table-stub' />,
+}));
+
 jest.mock('@scalprum/react-core', () => ({
   useRemoteHook: jest.fn(),
 }));
@@ -20,6 +25,13 @@ jest.mock('Hooks/Lightwell/navigation/useLightwellRootPath', () => ({
   useLightwellRootPath: jest.fn(() => '/lightwell'),
 }));
 
+let mockFeatures: Record<string, { enabled: boolean; accessible: boolean }> = {
+  lightwelllenscoveragetracking: { enabled: true, accessible: true },
+};
+jest.mock('middleware/AppContext', () => ({
+  useAppContext: () => ({ features: mockFeatures }),
+}));
+
 const defaultUploadProps: ManifestUploadCardProps = {
   file: undefined,
   fileError: undefined,
@@ -27,6 +39,7 @@ const defaultUploadProps: ManifestUploadCardProps = {
   step: 'select',
   reportUUID: '',
   onDropAccepted: jest.fn(),
+  onAnalyze: jest.fn(),
   onRetry: jest.fn(),
 };
 
@@ -39,6 +52,7 @@ const renderManifestUpload = () =>
 
 describe('ManifestUpload', () => {
   beforeEach(() => {
+    mockFeatures = { lightwelllenscoveragetracking: { enabled: true, accessible: true } };
     (useManifestUpload as jest.Mock).mockReturnValue({
       uploadProps: defaultUploadProps,
     });
@@ -154,5 +168,40 @@ describe('ManifestUpload', () => {
         /File size limit: Up to 10MB for POM files. Up to 15MB for all other supported formats./,
       ),
     ).toBeInTheDocument();
+  });
+
+  it('requests tracking be enabled by default and lets the uploader opt out before selecting a file', async () => {
+    renderManifestUpload();
+    const toggle = screen.getByRole('switch', { name: 'Track improvements for this file' });
+    expect(toggle).toBeChecked();
+    expect(useManifestUpload).toHaveBeenLastCalledWith(true);
+    await userEvent.click(toggle);
+    expect(toggle).not.toBeChecked();
+    expect(useManifestUpload).toHaveBeenLastCalledWith(false);
+  });
+
+  it('renders table of tracked files below the upload hero', () => {
+    renderManifestUpload();
+    expect(screen.getByLabelText('tracked-files-table-stub')).toBeInTheDocument();
+  });
+
+  it('is hidden when the feature flag is off', () => {
+    mockFeatures = { lightwelllenscoveragetracking: { enabled: false, accessible: false } };
+    renderManifestUpload();
+    expect(
+      screen.queryByRole('switch', { name: 'Track improvements for this file' }),
+    ).not.toBeInTheDocument();
+    expect(useManifestUpload).toHaveBeenLastCalledWith(undefined);
+    expect(screen.queryByLabelText('tracked-files-table-stub')).not.toBeInTheDocument();
+  });
+
+  it('is hidden when enabled but not accessible', () => {
+    mockFeatures = { lightwelllenscoveragetracking: { enabled: true, accessible: false } };
+    renderManifestUpload();
+    expect(
+      screen.queryByRole('switch', { name: 'Track improvements for this file' }),
+    ).not.toBeInTheDocument();
+    expect(useManifestUpload).toHaveBeenLastCalledWith(undefined);
+    expect(screen.queryByLabelText('tracked-files-table-stub')).not.toBeInTheDocument();
   });
 });

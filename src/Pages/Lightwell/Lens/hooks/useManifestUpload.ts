@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import {
+  COVERAGE_REPORTS_KEY,
   useCreateCoverageReportMutation,
   useCoverageReportQuery,
 } from 'services/Lightwell/CoverageReportsQueries';
@@ -14,7 +16,7 @@ export type ProcessStep = 'select' | 'uploading' | 'analyzing' | 'complete' | 'e
 
 const POLLING_RETRY_LIMIT = 40;
 
-export const useManifestUpload = () => {
+export const useManifestUpload = (trackingRequested?: boolean) => {
   if (LIGHTWELL_LENS_USE_MOCK) return MOCK_UPLOAD;
 
   const [step, setStep] = useState<ProcessStep>('select');
@@ -27,6 +29,7 @@ export const useManifestUpload = () => {
   const { navigateToLensReport } = useLightwellNavigateTo();
 
   const createReport = useCreateCoverageReportMutation();
+  const queryClient = useQueryClient();
 
   const shouldPoll = step === 'analyzing' && !!reportUUID;
   const isPolling = shouldPoll && pollCount <= POLLING_RETRY_LIMIT;
@@ -38,11 +41,13 @@ export const useManifestUpload = () => {
     setPollCount((count) => count + 1);
 
     if (report.status === 'completed') {
+      queryClient.invalidateQueries({ queryKey: [COVERAGE_REPORTS_KEY] });
       setStep('complete');
       return;
     }
 
     if (report.status === 'failed') {
+      queryClient.invalidateQueries({ queryKey: [COVERAGE_REPORTS_KEY] });
       setProcessError(taskError(report.analysis_task_error));
       setStep('error');
     }
@@ -91,10 +96,19 @@ export const useManifestUpload = () => {
     setFile(selectedFile);
     setProcessError(undefined);
     setFilename(selectedFile.name);
+  };
+
+  const handleAnalyze = () => {
+    if (!file || fileError) return;
+
     setStep('uploading');
 
     createReport.mutate(
-      { file: selectedFile, catalog_source: LIGHTWELL_LENS_CATALOG_SOURCE },
+      {
+        file,
+        catalog_source: LIGHTWELL_LENS_CATALOG_SOURCE,
+        tracking_requested: trackingRequested,
+      },
       {
         onSuccess: (data) => {
           setPollCount(0);
@@ -126,6 +140,7 @@ export const useManifestUpload = () => {
     step: step === 'complete' ? 'analyzing' : step,
     reportUUID,
     onDropAccepted: handleFileAccepted,
+    onAnalyze: handleAnalyze,
     onRetry: handleRetry,
   };
 

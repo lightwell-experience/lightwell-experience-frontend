@@ -111,3 +111,10 @@ export const getReportMatchCounts = (report: CompletedCoverageReport): CoverageS
 
 export const getMatchedPackageCount = (counts: CoverageSegmentCounts): number =>
   counts.exact + counts.patch + counts.minor + counts.major;
+
+// Tracking baselines count every exact or partial match, independently of the chart's buckets.
+export const getCoveredPackageCount = (report: CompletedCoverageReport): number =>
+  report.exact_matches + report.partial_matches;
+
+export const getCoveredPackagePercentage = (report: CompletedCoverageReport): number =>
+  report.total > 0 ? Math.round((getCoveredPackageCount(report) / report.total) * 100) : 0;

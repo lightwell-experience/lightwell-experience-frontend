@@ -25,6 +25,7 @@ export type ManifestUploadCardProps = {
   fileError?: string;
   processError?: ProcessError;
   onDropAccepted: (files: File[]) => void;
+  onAnalyze: () => void;
   onRetry: () => void;
 };
 

@@ -6,14 +6,11 @@ import {
   DescriptionListGroup,
   DescriptionListTerm,
   ExpandableSection,
-  Timestamp,
 } from '@patternfly/react-core';
 import UrlWithExternalIcon from 'components/UrlWithLinkIcon/UrlWithLinkIcon';
-import dayjs from 'dayjs';
+import RelativeTimestamp from '../../components/RelativeTimestamp';
 import type { NpmPackageDetailResponse } from 'services/Content/ContentApi';
-import relativeTime from 'dayjs/plugin/relativeTime';
 import { useState } from 'react';
-dayjs.extend(relativeTime);
 
 type PackageSidebarProps = {
   lastUpdated: string;
@@ -54,15 +51,7 @@ const PackageSidebar = ({
             <DescriptionListGroup>
               <DescriptionListTerm>Last updated</DescriptionListTerm>
               <DescriptionListDescription>
-                <Timestamp
-                  date={new Date(lastUpdated)}
-                  dateFormat='medium'
-                  timeFormat='short'
-                  tooltip={{ variant: 'default' }}
-                  style={{ fontSize: 'inherit', textDecoration: 'none' }}
-                >
-                  {dayjs(lastUpdated).fromNow()}
-                </Timestamp>
+                <RelativeTimestamp date={lastUpdated} />
               </DescriptionListDescription>
             </DescriptionListGroup>
           ) : null}

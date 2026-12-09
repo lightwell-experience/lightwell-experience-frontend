@@ -265,8 +265,9 @@ type LwDataViewOwnedProps = {
    * Optional callback invoked when the user sorts a column. The assembly manages
    * sort UI state (active column indicator) internally — `onSortChange` is only
    * needed when the call site must react to sort changes (e.g., to re-fetch with
-   * API sort params). Column headers are not sortable by default; opt in
-   * per-column via `LwDataViewTh.props.isSortable = true`.
+   * API sort params). When passed, the caller owns the order: `rows` are
+   * rendered as given, not re-sorted. Column headers are not sortable by
+   * default; opt in per-column via `LwDataViewTh.props.isSortable = true`.
    */
   onSortChange?: (columnIndex: number, direction: 'asc' | 'desc') => void;
   /**
@@ -458,7 +459,7 @@ function stripRowSortValues(row: LwDataViewTr): DataViewTr {
  *   data silently produces wrong cross-page ordering). Opt in per-column via
  *   `LwDataViewTh.props.isSortable = true` once the call site owns correct
  *   full-dataset ordering. Pass `onSortChange` to react to sort changes
- *   (e.g., for API-driven sort).
+ *   (e.g., for API-driven sort); rows then render in the order given.
  * - **Empty state** — built-in when `rows` is empty and not loading; configure
  *   copy and clear-filters via `emptyState`. Override in-table via `bodyStates`.
  * - **Loading skeleton** — built-in: `SkeletonTableBody` renders automatically
@@ -588,12 +589,13 @@ export function LwDataView({
   // there is nothing left to invoke here except a plain comparator. Reorders
   // already-resident `rows` directly: no page-side comparator, no callback
   // required for any column whose cell is a string/number or that supplies
-  // `sortValue`. `onSortChange` (above) still fires alongside this, for
-  // callers whose dataset isn't fully resident (server-paginated) and need
-  // to trigger a re-fetch with a sort param.
+  // `sortValue`. Skipped when `onSortChange` is passed: those callers'
+  // dataset isn't fully resident (server-paginated), so they re-fetch with a
+  // sort param and `rows` already arrive in the right order.
+  const isCallerSorted = onSortChange !== undefined;
   const sortedRows: DataViewTr[] = useMemo(() => {
     const ordered = (() => {
-      if (!activeSort) return rows;
+      if (!activeSort || isCallerSorted) return rows;
       const { columnIndex, direction } = activeSort;
       const decorated = rows.map((row, index) => ({
         row,
@@ -610,7 +612,7 @@ export function LwDataView({
     // `sortValue` is Lightwell-owned — strip it before PF's `Td` ever sees the
     // cell, regardless of whether this column is the active sort.
     return ordered.map(stripRowSortValues);
-  }, [rows, activeSort]);
+  }, [rows, activeSort, isCallerSorted]);
 
   // ─── Responsive default ───────────────────────────────────────────────────
   // When `panel` is provided, default to responsive `{}` (overlay below `2xl`,

@@ -66,15 +66,19 @@ import {
   PACKAGE_COLUMNS,
   PackageDetails,
 } from './utils/packageTableRows';
-import type { Severity, Status, Vulnerability } from './types';
+import type { Severity, Status } from './types';
 import { useBeaconExport } from './hooks/useBeaconExport';
 import { getVulnerabilityTableCellProps } from './components/vulnerabilityTableStickyColumns';
 import { renderVulnerabilityCell, SEVERITY_COLORS } from './utils/vulnerabilityTableCells';
 import { useBeaconData } from './hooks/useBeaconData';
 import {
+  BEACON_SORT_FIELDS,
+  type BeaconSort,
+  type BeaconSortBy,
   type BeaconVulnerabilityFilters,
   type BeaconVulnerabilityFlag,
 } from 'services/Lightwell/BeaconApi';
+import type { SortDirection } from 'services/Lightwell/types';
 import {
   useBeaconStatusQuery,
   useBeaconPackagesQuery,
@@ -85,7 +89,6 @@ import { useCustomerIdsQuery } from 'services/Lightwell/CustomerQueries';
 import {
   createDefaultVulnerabilityColumns,
   getVisibleVulnerabilityColumns,
-  getVulnerabilityColumnValue,
   VULNERABILITY_TABLE_COLUMN_CONFIG,
   type VulnerabilityTableColumn,
 } from './utils/vulnerabilityTableColumns';
@@ -127,53 +130,8 @@ function buildBeaconFilters(
   return hasFilters ? filters : undefined;
 }
 
-/**
- * `lastUpdated`/`submittedDate` arrive pre-formatted as display strings
- * (`MM-DD-YYYY` or `MM-DD-YYYY HH:MM`, see `BeaconApi.ts`'s `formatDate`/
- * `formatDateTime`) — not lexically sortable. Parse back to a timestamp;
- * falls back to `Date.parse` for already-sortable (e.g. ISO, mock) strings.
- */
-function parseDisplayDate(value: string): number {
-  const match = value.match(/^(\d{2})-(\d{2})-(\d{4})(?:\s+(\d{2}):(\d{2}))?$/);
-  if (match) {
-    const [, month, day, year, hour = '0', minute = '0'] = match;
-    return new Date(
-      Number(year),
-      Number(month) - 1,
-      Number(day),
-      Number(hour),
-      Number(minute),
-    ).getTime();
-  }
-  const parsed = Date.parse(value);
-  return Number.isNaN(parsed) ? 0 : parsed;
-}
-
-/**
- * Comparable value for `LwDataViewTd.props.sortValue` (content-based sort, D16) —
- * distinct from `getVulnerabilityColumnValue` (export/display string) because sort
- * needs the *orderable* form, not the *displayed* one. Severity's rank — already
- * centralized in `SEVERITIES` — not its label, so "Critical" sorts above
- * "Important" instead of alphabetically; CVSS as a number, not a string, so "10.0"
- * doesn't sort before "9.8"; dates parsed to a timestamp since their display
- * format isn't lexically sortable. Every other column already has a directly-
- * comparable display string (IDs and text sort lexicographically), so delegates
- * straight through to the existing export-value function.
- */
-function getBeaconSortValue(key: string, vulnerability: Vulnerability): string | number {
-  switch (key) {
-    case 'severity':
-      return SEVERITIES.indexOf(vulnerability.severity);
-    case 'cvss':
-      return vulnerability.cvss;
-    case 'lastUpdated':
-      return parseDisplayDate(vulnerability.lastUpdated);
-    case 'age':
-      return parseDisplayDate(vulnerability.submittedDate);
-    default:
-      return getVulnerabilityColumnValue(key, vulnerability);
-  }
-}
+/** Table column key → API `sort_by` field. Only columns listed here are sortable. */
+const SERVER_SORT_FIELDS: Partial<Record<string, BeaconSortBy>> = BEACON_SORT_FIELDS;
 
 const Beacon = () => {
   const rootPath = useLightwellRootPath();
@@ -207,6 +165,7 @@ const Beacon = () => {
   const paginationProps = { page, perPage, onSetPage, onPerPageSelect };
   const [searchQuery, setSearchQuery] = useState('');
   const [columns, setColumns] = useState(createDefaultVulnerabilityColumns);
+  const [sort, setSort] = useState<BeaconSort>();
   const [packageColumns, setPackageColumns] = useState(createDefaultPackageColumns);
 
   const debouncedSearch = useDebounce(searchQuery, searchQuery === '' ? 0 : 500);
@@ -287,13 +246,11 @@ const Beacon = () => {
     onSelect: () => handleCustomerIdChange(customerId),
   }));
 
-  // TODO: pass sort params to the API query when backend supports it.
-  // Wire `onSortChange` on LwDataView when that work begins.
-
   const vulnerabilityQuery = useBeaconData(
     isPackageView ? undefined : selectedCustomerId,
     queryFilters,
     pagination,
+    sort,
   );
   const packageQuery = useBeaconPackagesQuery(
     isPackageView ? selectedCustomerId : undefined,
@@ -314,6 +271,7 @@ const Beacon = () => {
   const { isBusy: isExportBusy, items: exportItems } = useBeaconExport({
     customerId: selectedCustomerId,
     filters: queryFilters,
+    sort,
     visibleColumns: getVisibleVulnerabilityColumns(columns),
     itemCount: isPackageView ? 0 : (displayMeta?.count ?? 0),
     lastUpdated: lastUpdated ?? undefined,
@@ -395,12 +353,21 @@ const Beacon = () => {
       ),
     [columns],
   );
+  const visibleColumnsKey = visibleColumns.map((c) => c.key).join(',');
+
+  // Switching view or visible columns remounts LwDataView and clears its sort indicator; clear the API sort too.
+  useEffect(() => {
+    setSort(undefined);
+  }, [view, visibleColumnsKey]);
 
   const dataViewColumns: LwDataViewTh[] = useMemo(
     () =>
       visibleColumns.map((column) => ({
         cell: column.title,
-        props: getVulnerabilityTableCellProps(column.key),
+        props: {
+          ...getVulnerabilityTableCellProps(column.key),
+          isSortable: column.key in SERVER_SORT_FIELDS,
+        },
       })),
     [visibleColumns],
   );
@@ -415,7 +382,6 @@ const Beacon = () => {
               cell: renderVulnerabilityCell(column.key, v),
               props: {
                 dataLabel: column.title,
-                sortValue: getBeaconSortValue(column.key, v),
                 ...getVulnerabilityTableCellProps(column.key),
                 ...(column.key === 'component' ? { modifier: 'breakWord' as const } : null),
               },
@@ -509,6 +475,11 @@ const Beacon = () => {
         columnKeys: visibleColumns.map((column) => column.key),
         columns: dataViewColumns,
         rows: dataViewRows,
+        onSortChange: (columnIndex: number, direction: SortDirection) => {
+          const sortBy = SERVER_SORT_FIELDS[visibleColumns[columnIndex]?.key];
+          setSort(sortBy ? { sortBy, direction } : undefined);
+          setPage(1);
+        },
         itemCount: displayMeta?.count ?? 0,
         manageColumns: {
           columns: manageColumnsCatalog,
@@ -690,6 +661,7 @@ const Beacon = () => {
             columns={tableView.columns}
             rows={tableView.rows}
             manageColumns={tableView.manageColumns}
+            onSortChange={tableView.onSortChange}
             indexBy='id'
             isResident={false}
             isLoading={isLoading}

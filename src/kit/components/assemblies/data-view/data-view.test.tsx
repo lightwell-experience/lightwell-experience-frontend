@@ -823,6 +823,35 @@ it('sorts numeric cell content numerically, not lexicographically', async () => 
   expect(getBodyRowFirstCellTexts()).toEqual(['Row B', 'Row A']);
 });
 
+it('renders rows in the given order when the caller sorts via onSortChange', async () => {
+  const user = userEvent.setup();
+  const handleSort = jest.fn();
+  // Already ordered by the caller (e.g. the API) — not the order a content sort would pick.
+  const callerSortedRows = [
+    [{ cell: 'Charlie', props: { sortValue: 3 } }, { cell: 9 }],
+    [{ cell: 'Alice', props: { sortValue: 1 } }, { cell: 20 }],
+    [{ cell: 'Bob', props: { sortValue: 2 } }, { cell: 3 }],
+  ];
+  render(
+    <LwDataView
+      aria-label='Caller-sorted table'
+      columns={sortableColumns}
+      rows={callerSortedRows}
+      onSortChange={handleSort}
+    />,
+  );
+
+  const nameButton = screen.getByRole('button', { name: 'Name' });
+  await user.click(nameButton);
+  expect(handleSort).toHaveBeenLastCalledWith(0, 'asc');
+  expect(getBodyRowFirstCellTexts()).toEqual(['Charlie', 'Alice', 'Bob']);
+  expect(nameButton.closest('th')).toHaveAttribute('aria-sort', 'ascending');
+
+  await user.click(screen.getByRole('button', { name: 'Score' }));
+  expect(handleSort).toHaveBeenLastCalledWith(1, 'asc');
+  expect(getBodyRowFirstCellTexts()).toEqual(['Charlie', 'Alice', 'Bob']);
+});
+
 it('sorts by an explicit sortValue when the rendered cell is not directly comparable', async () => {
   const user = userEvent.setup();
   const rankedColumns = [

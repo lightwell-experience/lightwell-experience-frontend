@@ -1,6 +1,7 @@
-import { PageSection, Skeleton, Stack, StackItem } from '@patternfly/react-core';
+import { PageSection, Stack, StackItem } from '@patternfly/react-core';
 
 import { LwPageHeader } from 'kit/components/assemblies';
+import { LwSkeleton } from 'kit/components/primitives';
 
 type PackageDetailsSkeletonProps = {
   label?: string;
@@ -13,23 +14,23 @@ const PackageDetailsSkeleton = ({
     <LwPageHeader>
       <Stack hasGutter>
         <StackItem>
-          <Skeleton width='280px' height='32px' screenreaderText={label} />
+          <LwSkeleton width='280px' height='32px' screenreaderText={label} />
         </StackItem>
         <StackItem>
-          <Skeleton width='65%' height='16px' />
+          <LwSkeleton width='65%' height='16px' />
         </StackItem>
       </Stack>
     </LwPageHeader>
     <PageSection hasBodyWrapper={false}>
       <Stack hasGutter>
         <StackItem>
-          <Skeleton width='100%' height='40px' />
+          <LwSkeleton width='100%' height='40px' />
         </StackItem>
         <StackItem>
-          <Skeleton width='100%' height='160px' />
+          <LwSkeleton width='100%' height='160px' />
         </StackItem>
         <StackItem>
-          <Skeleton width='100%' height='120px' />
+          <LwSkeleton width='100%' height='120px' />
         </StackItem>
       </Stack>
     </PageSection>

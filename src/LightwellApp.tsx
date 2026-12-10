@@ -257,7 +257,7 @@ function LightwellAppInner() {
             className='chr-c-hcc-toolbar__btn'
             type='button'
             aria-label='Lightwell settings'
-            onClick={() => openDrawer('access')}
+            onClick={() => openDrawer('appearance')}
           >
             <CogIcon aria-hidden />
           </button>,
@@ -269,7 +269,7 @@ function LightwellAppInner() {
         <button
           type='button'
           aria-label='Lightwell settings'
-          onClick={() => openDrawer('access')}
+          onClick={() => openDrawer('appearance')}
           style={{
             position: 'fixed',
             top: '12px',

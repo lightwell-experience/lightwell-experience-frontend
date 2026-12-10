@@ -7,11 +7,9 @@ import {
   DrawerContentBody,
   DrawerHead,
   DrawerPanelContent,
-  Tab,
-  Tabs,
-  TabTitleText,
   Title,
 } from '@patternfly/react-core';
+import ExternalLinkAltIcon from '@patternfly/react-icons/dist/esm/icons/external-link-alt-icon';
 import drawerStyles from '@patternfly/react-styles/css/components/Drawer/drawer';
 import type { PropsWithChildren } from 'react';
 import { createPortal } from 'react-dom';
@@ -19,13 +17,14 @@ import { createUseStyles } from 'react-jss';
 
 import { useDrawerOverlay } from '../hooks/useDrawerOverlay';
 import { type SettingsSection, useSettingsDrawer } from './SettingsDrawerContext';
-import AccessManagementSection from './components/AccessManagementSection';
+import AppearanceSection from './components/AppearanceSection';
 import NotificationsSection from './components/NotificationsSection';
+import ServiceAccountsSection from './components/ServiceAccountsSection';
+import UsersGroupsSection from './components/UsersGroupsSection';
 
 const SETTINGS_DRAWER_TITLE_ID = 'lightwell-settings-drawer-title';
 
 const useStyles = createUseStyles({
-  // Overlay wrapper: fills the viewport, panel captures pointer events.
   overlayDrawer: {
     position: 'fixed',
     inset: 0,
@@ -35,22 +34,92 @@ const useStyles = createUseStyles({
       pointerEvents: 'auto',
     },
   },
-  body: {
-    padding: 'var(--pf-t--global--spacer--lg, 1.5rem)',
+  columns: {
+    display: 'flex',
+    flexDirection: 'row' as const,
+    flex: '1 1 0',
+    minHeight: 0,
+    overflow: 'hidden',
+  },
+  nav: {
+    width: '14rem',
+    flexShrink: 0,
+    display: 'flex',
+    flexDirection: 'column' as const,
+    gap: 'var(--pf-t--global--spacer--lg)',
+    paddingBlock: 'var(--pf-t--global--spacer--md)',
+    paddingInline: 'var(--pf-t--global--spacer--md)',
+    borderInlineEnd: '1px solid var(--pf-t--global--border--color--default)',
     overflowY: 'auto' as const,
+  },
+  section: {},
+  sectionTitle: {
+    margin: '0 0 var(--pf-t--global--spacer--sm)',
+    paddingInline: 'var(--pf-t--global--spacer--sm)',
+    fontSize: 'var(--pf-t--global--font--size--body--default)',
+    fontWeight: 'var(--pf-t--global--font--weight--body--bold)',
+    color: 'var(--pf-t--global--text--color--regular)',
+  },
+  sectionList: {
+    display: 'flex',
+    flexDirection: 'column' as const,
+    gap: '2px',
+    listStyle: 'none',
+    margin: 0,
+    padding: 0,
+  },
+  navItem: {
+    position: 'relative',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    width: '100%',
+    paddingBlock: 'var(--pf-t--global--spacer--xs)',
+    paddingInline: 'var(--pf-t--global--spacer--md)',
+    border: 0,
+    borderRadius: 'var(--pf-t--global--border--radius--action--plain--default)',
+    background: 'transparent',
+    color: 'var(--pf-t--global--text--color--regular)',
+    fontSize: 'var(--pf-t--global--font--size--body--default)',
+    lineHeight: 'inherit',
+    textAlign: 'start' as const,
+    cursor: 'pointer',
+    textDecoration: 'none',
+    '&:hover': {
+      background: 'var(--pf-t--global--background--color--action--plain--hover)',
+    },
+    '&:focus-visible': {
+      outline: '2px solid var(--pf-t--global--color--brand--default)',
+      outlineOffset: '2px',
+    },
+    '&[aria-current="page"]': {
+      background: 'var(--pf-t--global--background--color--action--plain--clicked)',
+    },
+    '&[aria-current="page"]::before': {
+      content: '""',
+      position: 'absolute',
+      insetBlock: '0.25rem',
+      insetInlineStart: '-0.625rem',
+      width: '0.1875rem',
+      borderRadius: '999px',
+      background: 'var(--pf-t--global--color--brand--default)',
+    },
+  },
+  externalIcon: {
+    flexShrink: 0,
+    color: 'var(--pf-t--global--text--color--subtle)',
+    fontSize: '0.75rem',
+  },
+  content: {
+    flex: '1 1 0',
+    minWidth: 0,
+    overflowY: 'auto' as const,
+    padding: 'var(--pf-t--global--spacer--md)',
   },
 });
 
 type SettingsDrawerProps = PropsWithChildren;
 
-/**
- * Global settings slide-out panel: Access Management + Notifications.
- *
- * Mirrors the SubmissionDrawer pattern exactly: <Drawer> stays in the React
- * component tree so DrawerPanelContent receives its context. When open, the
- * panel is portaled to document.body as a full-viewport overlay. The page
- * layout is never split — the in-tree Drawer only provides the PF context.
- */
 const SettingsDrawer = ({ children }: SettingsDrawerProps) => {
   const classes = useStyles();
   const { isOpen, activeSection, closeDrawer, setActiveSection } = useSettingsDrawer();
@@ -58,14 +127,49 @@ const SettingsDrawer = ({ children }: SettingsDrawerProps) => {
   const { isOverlayMounted, isOverlayExpanded, onOverlayTransitionEnd, onEscape } =
     useDrawerOverlay({ isExpanded: isOpen, onClose: closeDrawer });
 
+  const select = (section: SettingsSection) => () => setActiveSection(section);
+
+  const NavButton = ({
+    section,
+    children: label,
+  }: {
+    section: SettingsSection;
+    children: string;
+  }) => (
+    <li>
+      <button
+        type='button'
+        className={classes.navItem}
+        aria-current={activeSection === section ? 'page' : undefined}
+        onClick={select(section)}
+      >
+        {label}
+      </button>
+    </li>
+  );
+
+  const NavLink = ({ href, children: label }: { href: string; children: string }) => (
+    <li>
+      <a
+        className={classes.navItem}
+        href={href}
+        target='_blank'
+        rel='noopener noreferrer'
+      >
+        {label}
+        <ExternalLinkAltIcon className={classes.externalIcon} aria-hidden />
+      </a>
+    </li>
+  );
+
   const panelContent = (
     <DrawerPanelContent
       isResizable
       isGlass
       id='lightwell-settings-panel'
-      minSize='340px'
-      maxSize='600px'
-      widths={{ default: 'width_33' }}
+      minSize='560px'
+      maxSize='760px'
+      widths={{ default: 'width_50' }}
       resizeAriaLabel='Resize settings panel'
       focusTrap={{
         enabled: true,
@@ -82,22 +186,61 @@ const SettingsDrawer = ({ children }: SettingsDrawerProps) => {
         </DrawerActions>
       </DrawerHead>
 
-      <Tabs
-        activeKey={activeSection}
-        onSelect={(_e, key) => setActiveSection(key as SettingsSection)}
-        aria-label='Settings sections'
-      >
-        <Tab eventKey='access' title={<TabTitleText>Access</TabTitleText>}>
-          <div className={classes.body}>
-            <AccessManagementSection />
-          </div>
-        </Tab>
-        <Tab eventKey='notifications' title={<TabTitleText>Notifications</TabTitleText>}>
-          <div className={classes.body}>
-            <NotificationsSection isDrawerOpen={isOpen} />
-          </div>
-        </Tab>
-      </Tabs>
+      <div className={classes.columns}>
+        <nav aria-label='Settings sections' className={classes.nav}>
+          <section className={classes.section}>
+            <h3 className={classes.sectionTitle}>User Settings</h3>
+            <ul className={classes.sectionList}>
+              <NavButton section='appearance'>Appearance</NavButton>
+              <NavButton section='alert-manager'>Alert Manager</NavButton>
+              <NavButton section='service-accounts'>Service Accounts &amp; Tokens</NavButton>
+              <NavLink href='https://www.redhat.com/wapps/ugc/protected/personalInfo.html'>
+                Edit profile
+              </NavLink>
+            </ul>
+          </section>
+
+          <section className={classes.section}>
+            <h3 className={classes.sectionTitle}>Console Settings</h3>
+            <ul className={classes.sectionList}>
+              <NavLink href='https://console.redhat.com/settings/integrations?category=overview'>
+                Integrations
+              </NavLink>
+              <NavLink href='https://console.redhat.com/settings/notifications'>
+                Notifications
+              </NavLink>
+            </ul>
+          </section>
+
+          <section className={classes.section}>
+            <h3 className={classes.sectionTitle}>Access Management</h3>
+            <ul className={classes.sectionList}>
+              <NavButton section='users-groups'>Users and Groups</NavButton>
+              <NavLink href='https://console.redhat.com/iam/user-access/roles'>Roles</NavLink>
+              <NavLink href='https://console.redhat.com/iam/user-access/workspaces'>Workspaces</NavLink>
+            </ul>
+          </section>
+
+          <section className={classes.section}>
+            <h3 className={classes.sectionTitle}>Organization Management</h3>
+            <ul className={classes.sectionList}>
+              <NavLink href='https://sso.redhat.com/auth/realms/redhat-external/account/#/security/authenticator'>
+                Authentication
+              </NavLink>
+              <NavLink href='https://console.redhat.com/settings/idp'>
+                Identity Provider Integration
+              </NavLink>
+            </ul>
+          </section>
+        </nav>
+
+        <div className={classes.content}>
+          {activeSection === 'appearance' && <AppearanceSection />}
+          {activeSection === 'alert-manager' && <NotificationsSection isDrawerOpen={isOpen} />}
+          {activeSection === 'service-accounts' && <ServiceAccountsSection />}
+          {activeSection === 'users-groups' && <UsersGroupsSection />}
+        </div>
+      </div>
     </DrawerPanelContent>
   );
 

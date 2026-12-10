@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, type PropsWithChildren } from 'react';
 
-export type SettingsSection = 'access' | 'notifications';
+export type SettingsSection = 'appearance' | 'alert-manager' | 'service-accounts' | 'users-groups';
 
 type SettingsDrawerContextValue = {
   isOpen: boolean;
@@ -12,7 +12,7 @@ type SettingsDrawerContextValue = {
 
 const SettingsDrawerContext = createContext<SettingsDrawerContextValue>({
   isOpen: false,
-  activeSection: 'access',
+  activeSection: 'appearance',
   openDrawer: () => undefined,
   closeDrawer: () => undefined,
   setActiveSection: () => undefined,
@@ -22,9 +22,9 @@ export const useSettingsDrawer = () => useContext(SettingsDrawerContext);
 
 export const SettingsDrawerProvider = ({ children }: PropsWithChildren) => {
   const [isOpen, setIsOpen] = useState(false);
-  const [activeSection, setActiveSection] = useState<SettingsSection>('access');
+  const [activeSection, setActiveSection] = useState<SettingsSection>('appearance');
 
-  const openDrawer = (section: SettingsSection = 'access') => {
+  const openDrawer = (section: SettingsSection = 'appearance') => {
     setActiveSection(section);
     setIsOpen(true);
   };

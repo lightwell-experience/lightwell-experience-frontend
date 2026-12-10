@@ -15,7 +15,8 @@ import {
 } from '@patternfly/react-core';
 import { SkeletonTable, WarningModal } from '@patternfly/react-component-groups';
 import { Table, TableVariant, Tbody, Td, Th, Thead, Tr } from '@patternfly/react-table';
-import { DownloadIcon, TrashIcon } from '@patternfly/react-icons';
+import { DownloadIcon } from '@patternfly/react-icons/dist/esm/icons/download-icon';
+import { TrashIcon } from '@patternfly/react-icons/dist/esm/icons/trash-icon';
 import { capitalize } from 'lodash';
 import { Link } from 'react-router-dom';
 

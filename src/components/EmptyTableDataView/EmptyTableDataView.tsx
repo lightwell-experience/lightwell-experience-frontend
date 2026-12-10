@@ -7,7 +7,8 @@ import {
   Button,
   EmptyStateVariant,
 } from '@patternfly/react-core';
-import { CubesIcon, RepositoryIcon } from '@patternfly/react-icons';
+import { CubesIcon } from '@patternfly/react-icons/dist/esm/icons/cubes-icon';
+import { RepositoryIcon } from '@patternfly/react-icons/dist/esm/icons/repository-icon';
 import { OUIAProps } from '@patternfly/react-core/helpers';
 import React from 'react';
 

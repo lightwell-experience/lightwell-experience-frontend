@@ -1,4 +1,4 @@
-import { ExclamationTriangleIcon } from '@patternfly/react-icons';
+import { ExclamationTriangleIcon } from '@patternfly/react-icons/dist/esm/icons/exclamation-triangle-icon';
 import { createUseStyles } from 'react-jss';
 
 import { LwButton, LwIcon } from 'kit/components/primitives';

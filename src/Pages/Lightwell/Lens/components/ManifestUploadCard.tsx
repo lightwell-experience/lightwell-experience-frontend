@@ -10,7 +10,7 @@ import {
   MultipleFileUploadMain,
   Title,
 } from '@patternfly/react-core';
-import { UploadIcon } from '@patternfly/react-icons';
+import { UploadIcon } from '@patternfly/react-icons/dist/esm/icons/upload-icon';
 import spacing from '@patternfly/react-styles/css/utilities/Spacing/spacing';
 import ManifestFormatPopover from './ManifestFormatPopover';
 

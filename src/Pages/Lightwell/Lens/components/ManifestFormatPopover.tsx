@@ -1,5 +1,5 @@
 import { Button, Content, ContentVariants, List, ListItem, Popover } from '@patternfly/react-core';
-import { OutlinedQuestionCircleIcon } from '@patternfly/react-icons';
+import { OutlinedQuestionCircleIcon } from '@patternfly/react-icons/dist/esm/icons/outlined-question-circle-icon';
 
 const ManifestFormatPopover = ({ label }: { label?: string }) => (
   <Popover

@@ -30,7 +30,7 @@ import {
   Title,
   Truncate,
 } from '@patternfly/react-core';
-import { PlusIcon } from '@patternfly/react-icons';
+import { PlusIcon } from '@patternfly/react-icons/dist/esm/icons/plus-icon';
 import text from '@patternfly/react-styles/css/utilities/Text/text';
 import PackageCoverageTable from './components/PackageCoverageTable';
 import CveFixesBlock from './components/CveFixesBlock';

@@ -10,7 +10,7 @@ import {
   Tabs,
   TabTitleText,
 } from '@patternfly/react-core';
-import { ExternalLinkAltIcon } from '@patternfly/react-icons';
+import { ExternalLinkAltIcon } from '@patternfly/react-icons/dist/esm/icons/external-link-alt-icon';
 import spacing from '@patternfly/react-styles/css/utilities/Spacing/spacing';
 import { createRef, useEffect, useMemo, useState } from 'react';
 

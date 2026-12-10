@@ -1,6 +1,6 @@
 import { Card, CardBody, Content, Flex, FlexItem, Title, Tooltip } from '@patternfly/react-core';
 import text from '@patternfly/react-styles/css/utilities/Text/text';
-import { OutlinedQuestionCircleIcon } from '@patternfly/react-icons';
+import { OutlinedQuestionCircleIcon } from '@patternfly/react-icons/dist/esm/icons/outlined-question-circle-icon';
 import type { CSSProperties } from 'react';
 
 import { MATCH_STATUS_COLORS, type MatchStatusColorKey } from '../charts/chartTheme';

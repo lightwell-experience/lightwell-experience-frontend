@@ -74,6 +74,30 @@ export default [
       'spaced-comment': 'error',
       'prettier/prettier': ['warn', { singleQuote: true }],
       'no-duplicate-imports': 'error',
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '@patternfly/react-icons',
+              message:
+                'Import icons individually from `@patternfly/react-icons/dist/esm/icons/<file>` so the barrel is not bundled.',
+            },
+            {
+              name: '@patternfly/react-icons/dist/js/icons',
+              message:
+                'Import icons individually from `@patternfly/react-icons/dist/esm/icons/<file>`; the CJS barrel cannot be tree-shaken.',
+            },
+          ],
+          patterns: [
+            {
+              group: ['@patternfly/react-icons/dist/js/*'],
+              message:
+                'Use the ESM icons (`@patternfly/react-icons/dist/esm/icons/<file>`), not the CJS build.',
+            },
+          ],
+        },
+      ],
       'unused-imports/no-unused-imports': 'error',
       'unused-imports/no-unused-vars': ['warn'],
       'no-empty-pattern': ['error', { allowObjectPatternsAsParameters: true }],

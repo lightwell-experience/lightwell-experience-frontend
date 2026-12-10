@@ -47,6 +47,10 @@ Chrome's layout, header, and breadcrumb styles are imported eagerly from
   features/RBAC; `TermsGuard` only gates when the toggle is on.
 - Notification queries use `staleTime: 30s` so the prefetched data is not refetched on
   mount. Mutations invalidate, so this does not delay saved changes.
+- Icons are imported per file (`@patternfly/react-icons/dist/esm/icons/<name>`). App code
+  compiles to CommonJS, so barrel imports could not be tree-shaken; the barrel alone shipped
+  ~3,000 icon modules. An ESLint rule keeps the barrel out. This cut the shared vendor chunk
+  from 937 KB to 110 KB gzip and RootApp's initial JS from ~1.25 MB to ~0.43 MB gzip.
 
 ## Styling note
 
@@ -68,8 +72,10 @@ the prefix.
 
 ## Known opportunities (verified, not yet done)
 
-- `@patternfly/react-component-groups` imports the icons barrel: ~2,988 icon modules
-  (~3.1 MB raw chunk) load with the app entry.
+- `@patternfly/react-core` is imported from its barrel while the app compiles to CommonJS,
+  so every component module ships (~105 KB gzip chunk, ~400 modules). The systemic fix is
+  ESM output (`module: ESNext`), which is blocked on
+  `@redhat-cloud-services/tsc-transform-imports` failing under ESNext.
 - PDF exposes (`BeaconPdfEntry`, `CoveragePdfEntry`) share chart chunks with the app, so
   victory (~323 KB) and PDF chunks load on every app start. Isolating them into their own
   build/remote removes that.

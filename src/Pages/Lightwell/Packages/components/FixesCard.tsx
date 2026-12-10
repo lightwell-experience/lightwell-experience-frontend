@@ -1,5 +1,5 @@
 import { Flex, Icon } from '@patternfly/react-core';
-import { RhUiCheckCircleFillIcon } from '@patternfly/react-icons';
+import { RhUiCheckCircleFillIcon } from '@patternfly/react-icons/dist/esm/icons/rh-ui-check-circle-fill-icon';
 import {
   t_global_background_color_100,
   t_global_border_color_status_success_default,

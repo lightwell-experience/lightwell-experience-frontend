@@ -1,5 +1,5 @@
 import { Flex, FlexItem, Icon, Label, SearchInput, Title } from '@patternfly/react-core';
-import { RhUiArrowRightIcon } from '@patternfly/react-icons';
+import { RhUiArrowRightIcon } from '@patternfly/react-icons/dist/esm/icons/rh-ui-arrow-right-icon';
 import { ExpandableRowContent, Table, Tbody, Td, Th, Thead, Tr } from '@patternfly/react-table';
 import { createUseStyles } from 'react-jss';
 

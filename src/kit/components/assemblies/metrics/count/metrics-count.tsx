@@ -1,5 +1,5 @@
 import { Content, Title } from '@patternfly/react-core';
-import { OutlinedQuestionCircleIcon } from '@patternfly/react-icons';
+import { OutlinedQuestionCircleIcon } from '@patternfly/react-icons/dist/esm/icons/outlined-question-circle-icon';
 import type { CSSProperties, HTMLAttributes, ReactNode } from 'react';
 
 import { getLwMetricsCountDefaults, mergeClassNames } from 'kit/components/components.config';

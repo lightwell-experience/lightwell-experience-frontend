@@ -4,11 +4,12 @@ Guidance for AI coding agents in **Lightwell Experience frontend**: a React + Pa
 
 ## Where guidance lives
 
-| Source                                       | Use it                                                                    |
-| -------------------------------------------- | ------------------------------------------------------------------------- |
-| [docs/skills/kit/](docs/skills/kit/SKILL.md) | Before editing `src/kit/`, `src/Pages/Lightwell/` or `styles/lightwell-*` |
-| [src/kit/README.md](src/kit/README.md)       | Kit structure (primitives, assemblies)                                    |
-| [playwright/README.md](playwright/README.md) | E2E setup and layout                                                      |
+| Source                                             | Use it                                                                          |
+| -------------------------------------------------- | ------------------------------------------------------------------------------- |
+| [docs/skills/kit/](docs/skills/kit/SKILL.md)       | Before editing `src/kit/`, `src/Pages/Lightwell/` or `styles/lightwell-*`       |
+| [docs/startup-loading.md](docs/startup-loading.md) | Startup gates, loading skeletons, chrome/app ownership, known loading-time work |
+| [src/kit/README.md](src/kit/README.md)             | Kit structure (primitives, assemblies)                                          |
+| [playwright/README.md](playwright/README.md)       | E2E setup and layout                                                            |
 
 ## Repository Architecture
 

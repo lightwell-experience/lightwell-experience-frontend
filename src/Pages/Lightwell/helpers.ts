@@ -1,7 +1,10 @@
 import type { ContentItem } from 'services/Content/ContentApi';
 import type { LightwellEcosystem } from './Packages/types';
 import { createElement, type ReactElement } from 'react';
-import { CodeIcon, JavaIcon, PythonIcon, JsIcon } from '@patternfly/react-icons';
+import { CodeIcon } from '@patternfly/react-icons/dist/esm/icons/code-icon';
+import { JavaIcon } from '@patternfly/react-icons/dist/esm/icons/java-icon';
+import { PythonIcon } from '@patternfly/react-icons/dist/esm/icons/python-icon';
+import { JsIcon } from '@patternfly/react-icons/dist/esm/icons/js-icon';
 import { capitalize } from 'lodash';
 import {
   CONTENT_TYPE_PARAMETERS,

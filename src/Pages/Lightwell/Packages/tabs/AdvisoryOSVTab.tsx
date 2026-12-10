@@ -6,7 +6,7 @@ import {
   DescriptionListTerm,
   Title,
 } from '@patternfly/react-core';
-import { LinkIcon } from '@patternfly/react-icons';
+import { LinkIcon } from '@patternfly/react-icons/dist/esm/icons/link-icon';
 import spacing from '@patternfly/react-styles/css/utilities/Spacing/spacing';
 import text from '@patternfly/react-styles/css/utilities/Text/text';
 import { useState } from 'react';

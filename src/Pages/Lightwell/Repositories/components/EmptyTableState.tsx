@@ -1,5 +1,6 @@
 import { EmptyStateBody, EmptyState, EmptyStateVariant, Button } from '@patternfly/react-core';
-import { ExternalLinkAltIcon, LockIcon } from '@patternfly/react-icons';
+import { ExternalLinkAltIcon } from '@patternfly/react-icons/dist/esm/icons/external-link-alt-icon';
+import { LockIcon } from '@patternfly/react-icons/dist/esm/icons/lock-icon';
 import { LIGHTWELL_PROJECT_URL, LIGHTWELL_ROUTE } from 'Pages/Lightwell/constants';
 import { createUseStyles } from 'react-jss';
 

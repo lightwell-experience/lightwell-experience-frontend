@@ -1,5 +1,5 @@
 import { Content, Flex, FlexItem, Icon, Title } from '@patternfly/react-core';
-import { RhUiSecuredIcon } from '@patternfly/react-icons';
+import { RhUiSecuredIcon } from '@patternfly/react-icons/dist/esm/icons/rh-ui-secured-icon';
 
 import FixBySeverityStat from './FixBySeverityStat';
 import FixesCard from './FixesCard';

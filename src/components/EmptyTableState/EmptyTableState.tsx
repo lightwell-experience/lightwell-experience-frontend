@@ -5,7 +5,8 @@ import {
   Button,
   EmptyStateFooter,
 } from '@patternfly/react-core';
-import { SearchIcon, PlusCircleIcon } from '@patternfly/react-icons/dist/js/icons';
+import { SearchIcon } from '@patternfly/react-icons/dist/esm/icons/search-icon';
+import { PlusCircleIcon } from '@patternfly/react-icons/dist/esm/icons/plus-circle-icon';
 import { createUseStyles } from 'react-jss';
 
 const useStyles = createUseStyles({

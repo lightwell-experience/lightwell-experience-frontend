@@ -19,7 +19,10 @@ import {
   TabTitleText,
 } from '@patternfly/react-core';
 import { WarningModal } from '@patternfly/react-component-groups';
-import { CheckCircleIcon, DownloadIcon, PlusCircleIcon, TrashIcon } from '@patternfly/react-icons';
+import { CheckCircleIcon } from '@patternfly/react-icons/dist/esm/icons/check-circle-icon';
+import { DownloadIcon } from '@patternfly/react-icons/dist/esm/icons/download-icon';
+import { PlusCircleIcon } from '@patternfly/react-icons/dist/esm/icons/plus-circle-icon';
+import { TrashIcon } from '@patternfly/react-icons/dist/esm/icons/trash-icon';
 import { createUseStyles } from 'react-jss';
 import { capitalize } from 'lodash';
 

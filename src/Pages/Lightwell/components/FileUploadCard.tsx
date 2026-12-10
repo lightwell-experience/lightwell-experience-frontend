@@ -5,7 +5,7 @@ import {
   MultipleFileUpload,
   MultipleFileUploadMain,
 } from '@patternfly/react-core';
-import { UploadIcon } from '@patternfly/react-icons';
+import { UploadIcon } from '@patternfly/react-icons/dist/esm/icons/upload-icon';
 
 import { LwCard } from 'kit/components/primitives';
 

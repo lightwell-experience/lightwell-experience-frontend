@@ -1,5 +1,5 @@
 import { render } from '@testing-library/react';
-import { JavaIcon } from '@patternfly/react-icons';
+import { JavaIcon } from '@patternfly/react-icons/dist/esm/icons/java-icon';
 
 import { LwIcon } from './icon';
 

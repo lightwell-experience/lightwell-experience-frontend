@@ -16,7 +16,7 @@ import {
 } from '@patternfly/react-core';
 import { useRemoteHook } from '@scalprum/react-core';
 import { useFlag } from '@unleash/proxy-client-react';
-import { CodeIcon } from '@patternfly/react-icons';
+import { CodeIcon } from '@patternfly/react-icons/dist/esm/icons/code-icon';
 import { SkeletonTable } from '@patternfly/react-component-groups';
 import spacing from '@patternfly/react-styles/css/utilities/Spacing/spacing';
 import text from '@patternfly/react-styles/css/utilities/Text/text';

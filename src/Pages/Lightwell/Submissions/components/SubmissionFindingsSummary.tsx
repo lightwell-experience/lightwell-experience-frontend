@@ -1,4 +1,4 @@
-import { ShieldAltIcon } from '@patternfly/react-icons';
+import { ShieldAltIcon } from '@patternfly/react-icons/dist/esm/icons/shield-alt-icon';
 import { createUseStyles } from 'react-jss';
 
 import { LwButton, LwIcon, LwPopover } from 'kit/components/primitives';

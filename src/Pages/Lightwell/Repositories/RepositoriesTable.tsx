@@ -15,7 +15,8 @@ import {
   Stack,
   Switch,
 } from '@patternfly/react-core';
-import { CodeIcon, BellIcon } from '@patternfly/react-icons';
+import { CodeIcon } from '@patternfly/react-icons/dist/esm/icons/code-icon';
+import { BellIcon } from '@patternfly/react-icons/dist/esm/icons/bell-icon';
 import { useRemoteHook } from '@scalprum/react-core';
 import { useFlag } from '@unleash/proxy-client-react';
 import { SkeletonTable } from '@patternfly/react-component-groups';

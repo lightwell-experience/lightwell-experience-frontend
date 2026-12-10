@@ -1,4 +1,4 @@
-import { ExternalLinkAltIcon } from '@patternfly/react-icons';
+import { ExternalLinkAltIcon } from '@patternfly/react-icons/dist/esm/icons/external-link-alt-icon';
 import { createUseStyles } from 'react-jss';
 
 const useStyles = createUseStyles({

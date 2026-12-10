@@ -1,5 +1,5 @@
 import { Label, Tooltip } from '@patternfly/react-core';
-import { CopyIcon } from '@patternfly/react-icons';
+import { CopyIcon } from '@patternfly/react-icons/dist/esm/icons/copy-icon';
 import { useState, type ReactNode } from 'react';
 
 type CopyLabelProps = {

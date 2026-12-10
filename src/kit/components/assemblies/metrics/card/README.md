@@ -14,17 +14,17 @@ call sites compose content and layout.
   hasHeader='Status Summary'
   hasAction={<Help />}
   items={[
-    <LwMetricsCount key='total' value={26} label='Total' />,
-    <LwMetricsCount key='critical' value={5} label='Critical' color='red' />,
+    { status: 'total', value: 26 },
+    { status: 'critical', value: 5 },
   ]}
 />
 ```
 
-| Prop                      | Role                                           |
-| ------------------------- | ---------------------------------------------- |
-| `hasHeader` / `hasAction` | → `LwCard`                                     |
-| `children?`               | Body content (wins over `items`)               |
-| `items?`                  | `LwMetricsCount` nodes when `children` omitted |
+| Prop                      | Role                                                    |
+| ------------------------- | ------------------------------------------------------- |
+| `hasHeader` / `hasAction` | → `LwCard`                                              |
+| `children?`               | Body content (wins over `items`)                        |
+| `items?`                  | `LwMetricsCount` props → built in `LwMetricsCountSlots` |
 
 Counts always render inside `CardBody`. Count-row layout is owned by
 `metrics-card.css` — pass `LwMetricsCount` via `items` / children; do not wrap

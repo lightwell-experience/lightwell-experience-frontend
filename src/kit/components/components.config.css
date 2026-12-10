@@ -58,8 +58,8 @@
   --lw-base--page--inline-padding: var(--pf-t--global--spacer--lg);
   --lw-base--page--block-padding: var(--pf-t--global--spacer--lg);
 
-  --lw-base--page-header--inline-padding: var(--pf-t--global--spacer--2xl);
-  --lw-base--page-header--block-padding: var(--pf-t--global--spacer--2xl);
+  --lw-base--page-header--inline-padding: var(--pf-t--global--spacer--xl);
+  --lw-base--page-header--block-padding: var(--pf-t--global--spacer--xl);
 
   /* xl */
   @media (min-width: 48rem) {

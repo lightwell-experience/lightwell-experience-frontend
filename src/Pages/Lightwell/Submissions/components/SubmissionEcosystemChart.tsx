@@ -17,7 +17,7 @@ import {
   getEcosystemMatchColor,
 } from '../../Lens/charts/chartTheme';
 import { formatIntegerTicks } from '../../Lens/charts/ecosystemBarModel';
-import { useContainerWidth } from '../../hooks/useContainerWidth';
+import { useLwContainerWidth } from 'kit/hooks/useLwContainerWidth';
 import { pluralizePackages } from './SubmissionPackageSummary';
 
 /** Ecosystem the backend reports for packageurls that don't parse as a Package URL. */
@@ -50,7 +50,7 @@ export type SubmissionEcosystemChartProps = {
  * screen-reader table since the SVG is hidden from assistive technology.
  */
 const SubmissionEcosystemChart = ({ ecosystems }: SubmissionEcosystemChartProps) => {
-  const { containerRef, width } = useContainerWidth(CHART_DEFAULT_WIDTH);
+  const { containerRef, width } = useLwContainerWidth(CHART_DEFAULT_WIDTH);
 
   // Victory draws the first horizontal category at the bottom; reverse so the
   // largest ecosystem sits on top.

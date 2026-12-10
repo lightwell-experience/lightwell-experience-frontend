@@ -13,7 +13,7 @@ Not product-specific.
 | Capability    | Notes                                                         |
 | ------------- | ------------------------------------------------------------- |
 | Value + label | PF `Title` + `Content`                                        |
-| Status bar    | `color` → `lightwellConfig.colors.stepIcon` (default `blue`)  |
+| Status bar    | `status` → the status registry's `paint` (default `total`)    |
 | Label tooltip | Optional; help icon beside label                              |
 | Direction     | `column` (default) \| `row`                                   |
 | Kit host      | Flex layout root; text from PatternFly                        |
@@ -36,8 +36,8 @@ import { LwMetricsCount } from 'kit/components/assemblies';
 | Prop                       | Role                                                                                             |
 | -------------------------- | ------------------------------------------------------------------------------------------------ |
 | `value`                    | Prominent metric                                                                                 |
-| `label`                    | Caption under (column) / beside (row) the value                                                  |
-| `color?`                   | `LwStepIconColorKey` → bar fill (default `blue` via config)                                      |
+| `label?`                   | Caption under (column) / beside (row) the value. Default: status icon + label                    |
+| `status?`                  | Status (raw data value OK) → bar paint and default label (default `total` via config)            |
 | `tooltip?`                 | Label help tooltip                                                                               |
 | `direction?`               | `column` \| `row`                                                                                |
 | `isLoading?`               | Renders skeletons instead of `value`/`label` (no bar/tooltip); `value`/`label` optional when set |

@@ -13,10 +13,10 @@
 
   /* Floor for textual content width so flex items can wrap before crushing copy. */
   --lw-base-min-width: 38ch;
-  --lw-base-max-width: 52ch;
+  --lw-base-max-width: 62ch;
 
   /*
-   * Match-status chromatic scale — Lens donut / MatchSummaryStats.
+   * Match-status chromatic scale — Beacon summary donut (Lens reads the status registry).
    * Also aliased under stepIcon (exact / partial / none) for metrics stepper.
    */
   --lw-color--match-status--exact: var(--pf-t--global--border--color--nonstatus--green--default);

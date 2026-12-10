@@ -99,14 +99,14 @@ describe('CoverageReport', () => {
     renderCoverageReport();
     expect(
       screen.getByRole('heading', {
-        level: 3,
+        level: 2,
         name: /75% of packages match the Lightwell Network catalog/,
       }),
     ).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 4, name: '60' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 4, name: '15' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 4, name: '25' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 4, name: 'Summary' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 3, name: 'Package match' })).toBeInTheDocument();
     expect(screen.getByText('Exact match')).toBeInTheDocument();
     expect(screen.getByText('Partial match')).toBeInTheDocument();
   });
@@ -147,7 +147,7 @@ describe('CoverageReport', () => {
 
   it('displays the CVEs fixed card with per-severity counts', () => {
     renderCoverageReport();
-    expect(screen.getByRole('heading', { level: 4, name: 'Fixed CVEs' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 3, name: 'Fixed CVEs' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { level: 3, name: 'CVEs fixed' })).not.toBeInTheDocument();
     expect(screen.getByText('Critical')).toBeInTheDocument();
     expect(screen.getByText('Important')).toBeInTheDocument();
@@ -179,9 +179,60 @@ describe('CoverageReport', () => {
   it('displays ecosystem breakdown with package counts', () => {
     renderCoverageReport();
     expect(
-      screen.getByRole('heading', { level: 3, name: 'Packages by ecosystem' }),
+      screen.getByRole('heading', { level: 2, name: 'Packages by ecosystem' }),
     ).toBeInTheDocument();
     const paragraphs = screen.getAllByRole('paragraph');
     expect(paragraphs.some((p) => p.textContent?.includes('75 of 100 packages'))).toBe(true);
+  });
+
+  it('omits the partial-match breakdown legend when the report has no percentages', () => {
+    renderCoverageReport();
+    // No inner-legend row without percentages (these are legend-only labels).
+    expect(screen.queryByText('Same patch')).not.toBeInTheDocument();
+    expect(screen.queryByText('Same minor')).not.toBeInTheDocument();
+    expect(screen.queryByText('Same major')).not.toBeInTheDocument();
+  });
+
+  it('shows the partial-match breakdown legend when percentages are present', () => {
+    (useCoverageReport as jest.Mock).mockReturnValue({
+      filename: 'test-sbom.json',
+      report: {
+        ...defaultCoverageReportItem,
+        ecosystem_coverage_percentages: [
+          { ecosystem: 'Java', exact: 60, major: 5, minor: 5, patch: 5, none: 5, no_coverage: 20 },
+          {
+            ecosystem: 'Python',
+            exact: 57,
+            major: 3,
+            minor: 3,
+            patch: 3,
+            none: 5,
+            no_coverage: 29,
+          },
+          {
+            ecosystem: 'JavaScript',
+            exact: 0,
+            major: 0,
+            minor: 0,
+            patch: 0,
+            none: 0,
+            no_coverage: 100,
+          },
+        ],
+      },
+      isLoading: false,
+      startOver: jest.fn(),
+    });
+
+    renderCoverageReport();
+
+    // Inner-legend card title + labels.
+    expect(
+      screen.getByRole('heading', { level: 3, name: 'Partial match breakdown' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Same patch')).toBeInTheDocument();
+    expect(screen.getByText('Same minor')).toBeInTheDocument();
+    expect(screen.getByText('Same major')).toBeInTheDocument();
+    expect(screen.getByText('None (different major)')).toBeInTheDocument();
   });
 });

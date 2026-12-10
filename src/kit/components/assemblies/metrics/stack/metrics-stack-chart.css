@@ -11,3 +11,8 @@
   width: 100%;
   min-width: 0;
 }
+
+/* Tooltips may extend above / below the plot (see `getBarTooltipOrientation`). */
+.lw-c-metrics-stack-chart__plot svg {
+  overflow: visible;
+}

@@ -8,8 +8,8 @@ it('renders composable body content inside LwCard', () => {
     <LwMetricsCard
       hasHeader='Status Summary'
       items={[
-        <LwMetricsCount key='total' value={26} label='Total' />,
-        <LwMetricsCount key='critical' value={5} label='Critical' color='red' />,
+        { status: 'total', value: 26 },
+        { status: 'critical', value: 5 },
       ]}
     />,
   );
@@ -26,11 +26,8 @@ it('renders composable body content inside LwCard', () => {
 
 it('passthrough children win over items', () => {
   const { container } = render(
-    <LwMetricsCard
-      hasHeader='Matches'
-      items={[<LwMetricsCount key='ignored' value={99} label='Ignored' />]}
-    >
-      <LwMetricsCount value={34} label='Exact match' color='exact' />
+    <LwMetricsCard hasHeader='Matches' items={[{ value: 99, label: 'Ignored' }]}>
+      <LwMetricsCount value={34} label='Exact match' status='exact' />
     </LwMetricsCard>,
   );
 
@@ -41,10 +38,7 @@ it('passthrough children win over items', () => {
 
 it('merges call-site className onto the card host', () => {
   const { container } = render(
-    <LwMetricsCard
-      className='lw-card-test'
-      items={[<LwMetricsCount key='total' value={1} label='Total' />]}
-    />,
+    <LwMetricsCard className='lw-card-test' items={[{ status: 'total', value: 1 }]} />,
   );
 
   expect(container.querySelector('.lw-c-card')).toHaveClass('lw-c-metrics-card');
@@ -52,9 +46,7 @@ it('merges call-site className onto the card host', () => {
 });
 
 it('places items inside CardBody when there is no header', () => {
-  const { container } = render(
-    <LwMetricsCard items={[<LwMetricsCount key='total' value={1} label='Total' />]} />,
-  );
+  const { container } = render(<LwMetricsCard items={[{ status: 'total', value: 1 }]} />);
 
   const body = container.querySelector('.pf-v6-c-card__body');
   expect(body).toBeTruthy();

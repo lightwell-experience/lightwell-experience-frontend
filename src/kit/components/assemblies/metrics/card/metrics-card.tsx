@@ -3,6 +3,8 @@ import type { ReactNode } from 'react';
 
 import { mergeClassNames, mergeComponentProps } from 'kit/components/components.config';
 import { LwCard, type LwCardProps } from 'kit/components/primitives/card/card';
+import { LwMetricsCount, type LwMetricsCountProps } from '../count/metrics-count';
+import { LwMetricsCountSlots } from '../metrics-count-slots';
 import './metrics-card.css';
 
 type LwMetricsCardOwnedProps = {
@@ -10,8 +12,11 @@ type LwMetricsCardOwnedProps = {
   hasHeader?: LwCardProps['hasHeader'];
   /** Card actions slot → `LwCard` `hasAction`. */
   hasAction?: LwCardProps['hasAction'];
-  /** Count nodes for the card body. Ignored when `children` is set. */
-  items?: ReactNode[];
+  /**
+   * Counts to build: each is `LwMetricsCount` props (`status`, `value`, `label?`, `tooltip?`,
+   * `isLoading?`) laid out in `LwMetricsCountSlots`. Ignored when `children` is set.
+   */
+  items?: LwMetricsCountProps[];
   /** Body passthrough. Wins over `items`. */
   children?: ReactNode;
 };
@@ -22,7 +27,7 @@ export type LwMetricsCardProps = LwMetricsCardOwnedProps &
 
 /**
  * Kit **assembly** — `LwCard` shell with counts always in `CardBody`.
- * Cascade: `children` → body; else `items` → body; else empty body.
+ * Cascade: `children` → body; else `items` → counts in `LwMetricsCountSlots`; else empty body.
  * Without `hasHeader` / `hasAction`, LwCard composition mode would skip `CardBody` —
  * this assembly wraps body content so counts never land as bare card children.
  */
@@ -42,7 +47,15 @@ export function LwMetricsCard({
     },
   );
 
-  const content = children ?? (items != null && items.length > 0 ? items : undefined);
+  const content =
+    children ??
+    (items != null && items.length > 0 ? (
+      <LwMetricsCountSlots>
+        {items.map((item, index) => (
+          <LwMetricsCount key={String(item.status ?? index)} {...item} />
+        ))}
+      </LwMetricsCountSlots>
+    ) : undefined);
   const headerEnabled = Boolean(hasHeader || hasAction);
 
   // Slot mode: LwCard builds header + CardBody.

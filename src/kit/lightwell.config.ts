@@ -30,7 +30,8 @@ export const lightwellConfig = {
   /**
    * Shared chromatic scales. Paint in `lightwell.config.css`.
    *
-   * - `matchStatus` — Lens donut / MatchSummaryStats (exact / partial / none)
+   * - `matchStatus` — Beacon summary donut slices (exact / partial / none). Lens reads
+   *   the status registry (`componentsConfig.status`) instead.
    * - `stepIcon` — metrics stepper icon fills (includes matchStatus keys + stubs).
    *   Call sites (e.g. Beacon) map domain → a key; the stepper stays generic.
    * - `matchStatusFallback` — unknown-ecosystem bar segments

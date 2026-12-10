@@ -2,9 +2,13 @@ import { Content, Title } from '@patternfly/react-core';
 import { OutlinedQuestionCircleIcon } from '@patternfly/react-icons';
 import type { CSSProperties, HTMLAttributes, ReactNode } from 'react';
 
-import { getLwMetricsCountDefaults, mergeClassNames } from 'kit/components/components.config';
-import { LwSkeleton, LwTooltip } from 'kit/components/primitives';
-import { lightwellConfig, type LwStepIconColorKey } from 'kit/lightwell.config';
+import {
+  getLwMetricsCountDefaults,
+  getLwStatus,
+  mergeClassNames,
+  type LwStatusValue,
+} from 'kit/components/components.config';
+import { LwIcon, LwSkeleton, LwTooltip } from 'kit/components/primitives';
 import './metrics-count.css';
 
 type LwMetricsCountContentProps =
@@ -20,17 +24,17 @@ type LwMetricsCountContentProps =
       isLoading?: false;
       /** Prominent metric value. */
       value: ReactNode;
-      /** Caption (under value in column; beside in row). */
-      label: ReactNode;
+      /** Caption (under value in column; beside in row). Default: the status icon + label. */
+      label?: ReactNode;
       loadingScreenReaderText?: string;
     };
 
 type LwMetricsCountOwnedProps = LwMetricsCountContentProps & {
   /**
-   * Status bar fill from `lightwellConfig.colors.stepIcon`
-   * (includes match-status keys + stubs).
+   * Status (registry in `components.config.ts`): bar paint, and the default label
+   * (status icon + label). Raw data values work (`'Critical'`, `'Partial'`).
    */
-  color?: LwStepIconColorKey;
+  status?: LwStatusValue;
   /** Tooltip on the label help icon. */
   tooltip?: ReactNode;
   /** Stack orientation. Default `column`. */
@@ -49,7 +53,7 @@ export type LwMetricsCountProps = LwMetricsCountOwnedProps &
 export function LwMetricsCount({
   value,
   label,
-  color,
+  status: statusProp,
   tooltip,
   direction: directionProp,
   isLoading,
@@ -61,8 +65,17 @@ export function LwMetricsCount({
   const defaults = getLwMetricsCountDefaults();
   const direction = directionProp ?? defaults.direction ?? 'column';
   const isColumn = direction === 'column';
-  const colorKey = color ?? defaults.color;
-  const colorToken = colorKey != null ? lightwellConfig.colors.stepIcon[colorKey] : undefined;
+  const status = statusProp ?? defaults.status;
+  const look = status != null ? getLwStatus(status) : {};
+  const colorToken = look.paint?.var;
+  const caption =
+    label ??
+    (look.label != null ? (
+      <>
+        {look.icon && status != null ? <LwIcon status={status} size='sm' /> : null}
+        {look.label}
+      </>
+    ) : null);
 
   return (
     <div
@@ -93,7 +106,7 @@ export function LwMetricsCount({
         <LwSkeleton fontSize='sm' width='5ch' />
       ) : (
         <Content component='small' className='lw-c-metrics-count__label'>
-          {label}
+          {caption}
           {tooltip != null && (
             <LwTooltip content={tooltip} position='bottom'>
               <span className='lw-c-metrics-count__help' tabIndex={0}>

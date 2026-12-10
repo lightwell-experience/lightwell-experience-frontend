@@ -9,7 +9,8 @@
  */
 
 .lw-c-metrics-card {
-  --lw-space--metrics-card-min-inline: 20rem;
+  --lw-space--metrics-card--min-width: var(--lw-base-min-width);
+  --lw-space--metrics-card--max-width: var(--lw-base-max-width);
 
   /* Column so header + body stack. Row flex + overflow:auto clipped the
    * body beside the header (Status Summary looked empty). */
@@ -23,7 +24,8 @@
  * Below this breakpoint the card shrinks with the layout — no forced minimum. */
 @media (min-width: 36rem) {
   .lw-c-metrics-card {
-    min-width: var(--lw-space--metrics-card-min-inline);
+    min-width: var(--lw-space--metrics-card--min-width);
+    max-width: var(--lw-space--metrics-card--max-width);
   }
 }
 

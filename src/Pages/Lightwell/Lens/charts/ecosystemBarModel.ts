@@ -1,20 +1,22 @@
 import { getEcosystemMatchColor, UNMATCHED_FILL } from './chartTheme';
+import type { LwMetricsStackBarDatum } from 'kit/components/assemblies';
 import type {
   CompletedCoverageReport,
   CoverageMatchStatus,
+  EcosystemCoveragePercentages,
   EcosystemCoverageSummary,
 } from 'services/Lightwell/CoverageReportsApi';
 import { formatEcosystemName } from '../utils/ecosystem';
+import {
+  getDifferentMajorPercentage,
+  largestRemainder,
+  PARTIAL_RING_ORDER,
+} from '../utils/matchCounts';
 
 export const getEcosystemBarChartHeight = (ecosystemCount: number): number =>
   75 + ecosystemCount * 55;
 
-export type EcosystemBarDatum = {
-  x: string;
-  y: number;
-  fill: string;
-  supported: boolean;
-};
+export type EcosystemBarDatum = LwMetricsStackBarDatum & { supported: boolean };
 
 export type EcosystemChartLegendItem = {
   id: CoverageMatchStatus;
@@ -57,12 +59,39 @@ const toBarSeries = (
     supported: eco.supported,
   }));
 
+/**
+ * A partial bar's tooltip lines (LWLP-6123): each level's count and share of the
+ * ecosystem, in the donut's order. Counts split `partialCount` by the shares and always
+ * sum to it (largest remainder), like the report-wide breakdown.
+ */
+export const getPartialBreakdown = (pct: EcosystemCoveragePercentages, partialCount: number) => {
+  const shares = PARTIAL_RING_ORDER.map((status) =>
+    status === 'differentMajor' ? getDifferentMajorPercentage(pct) : pct[status],
+  );
+  const counts = largestRemainder(shares, partialCount);
+  return PARTIAL_RING_ORDER.map((status, index) => ({
+    status,
+    value: counts[index],
+    share: shares[index],
+  }));
+};
+
 export const getEcosystemChartModel = (report: CompletedCoverageReport): EcosystemChartModel => {
   const summaries = orderSummaries(report.ecosystem_coverage_summary);
+  const percentagesByEcosystem = new Map(
+    (report.ecosystem_coverage_percentages ?? []).map((pct) => [pct.ecosystem, pct]),
+  );
 
   return {
     exactPackages: toBarSeries(summaries, (eco) => eco.exact_matches, getSeriesFill('exact')),
-    partialPackages: toBarSeries(summaries, (eco) => eco.partial_matches, getSeriesFill('partial')),
+    partialPackages: toBarSeries(
+      summaries,
+      (eco) => eco.partial_matches,
+      getSeriesFill('partial'),
+    ).map((bar) => {
+      const pct = percentagesByEcosystem.get(bar.x);
+      return pct ? { ...bar, breakdown: getPartialBreakdown(pct, bar.y) } : bar;
+    }),
     unmatchedPackages: toBarSeries(
       summaries,
       (eco) => eco.unmatched,

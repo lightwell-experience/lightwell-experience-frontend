@@ -3,24 +3,19 @@ import { Table, Tbody, Td, Th, Thead, Tr } from '@patternfly/react-table';
 import type { AsyncState } from '@redhat-cloud-services/types';
 
 import type { CoverageMatchStatus } from 'services/Lightwell/CoverageReportsApi';
-import { MATCH_STATUS_COLORS } from '../charts/chartTheme';
+import { getLwStatus } from 'kit/components/components.config';
 import { t_global_color_nonstatus_gray_default } from '@patternfly/react-tokens/dist/esm/t_global_color_nonstatus_gray_default';
 import { t_global_color_nonstatus_green_default } from '@patternfly/react-tokens/dist/esm/t_global_color_nonstatus_green_default';
 import { t_global_color_nonstatus_yellow_default } from '@patternfly/react-tokens/dist/esm/t_global_color_nonstatus_yellow_default';
-import { t_global_icon_color_severity_critical_default } from '@patternfly/react-tokens/dist/esm/t_global_icon_color_severity_critical_default';
-import { t_global_icon_color_severity_important_default } from '@patternfly/react-tokens/dist/esm/t_global_icon_color_severity_important_default';
-import { t_global_icon_color_severity_minor_default } from '@patternfly/react-tokens/dist/esm/t_global_icon_color_severity_minor_default';
-import { t_global_icon_color_severity_moderate_default } from '@patternfly/react-tokens/dist/esm/t_global_icon_color_severity_moderate_default';
-import MatchDonutChart from '../charts/MatchDonutChart';
+import { LwMetricsDonutChart } from 'kit/components/assemblies/metrics/donut/metrics-donut-chart';
 import EcosystemBarChart from '../charts/EcosystemBarChart';
-import { getMatchDonutChartHeight, getMatchedPackagePercentage } from '../charts/matchDonutModel';
+import { getMatchCounts, getMatchedPackagePercentage } from '../utils/matchCounts';
 import { getEcosystemBarChartHeight } from '../charts/ecosystemBarModel';
 import {
-  CVE_SEVERITIES,
+  CVE_SEVERITY_KEYS,
   formatCvssRange,
   getTotalCveCount,
   type CveSeverity,
-  type CveSeverityMeta,
 } from '../utils/cveSeverity';
 import type { CoveragePdfAdditionalData, CoveragePdfData } from './coveragePdf';
 
@@ -38,10 +33,12 @@ const PACKAGE_COLUMNS = [
   { label: 'CVSS Scores', slug: 'cvss' },
 ] as const;
 
-// Raw severity SVG icon with inline color so it renders in the server-side PDF HTML.
-const SeverityGlyph = ({ meta }: { meta: CveSeverityMeta }) => {
-  const Glyph = meta.icon;
-  return <Glyph style={{ color: meta.color, fontSize: '11px', verticalAlign: '-2px' }} />;
+// Raw severity SVG icon with an inline, resolved color so it renders in the server-side PDF HTML.
+const SeverityGlyph = ({ severity }: { severity: CveSeverity }) => {
+  const { icon: Glyph, paint } = getLwStatus(severity);
+  return Glyph ? (
+    <Glyph style={{ color: paint?.value, fontSize: '11px', verticalAlign: '-2px' }} />
+  ) : null;
 };
 
 const MATCH_STATUS_LABEL: Record<CoverageMatchStatus, string> = {
@@ -57,21 +54,7 @@ const PILL_COLORS: Record<CoverageMatchStatus, string> = {
 };
 
 const PDF_DONUT_WIDTH = 180;
-const PDF_DONUT_HEIGHT = getMatchDonutChartHeight(PDF_DONUT_WIDTH);
 const PDF_BAR_CHART_WIDTH = 700;
-
-const STAT_COLORS: Record<CoverageMatchStatus, string> = {
-  exact: MATCH_STATUS_COLORS.exact,
-  partial: MATCH_STATUS_COLORS.partial,
-  none: MATCH_STATUS_COLORS.none,
-};
-
-const CVE_BAR_COLORS: Record<CveSeverity, string> = {
-  critical: t_global_icon_color_severity_critical_default.value,
-  important: t_global_icon_color_severity_important_default.value,
-  moderate: t_global_icon_color_severity_moderate_default.value,
-  low: t_global_icon_color_severity_minor_default.value,
-};
 
 const CoveragePdfTemplate = ({ asyncData, additionalData }: CoveragePdfTemplateProps) => {
   const { data } = asyncData;
@@ -227,11 +210,13 @@ const CoveragePdfTemplate = ({ asyncData, additionalData }: CoveragePdfTemplateP
             ) : null}
           </div>
           <div className='coverage-pdf-summary'>
-            <MatchDonutChart
-              surface='pdf'
-              report={report}
+            <LwMetricsDonutChart
+              isStatic
+              data={getMatchCounts(report)}
               width={PDF_DONUT_WIDTH}
-              height={PDF_DONUT_HEIGHT}
+              title={`${getMatchedPackagePercentage(report)}%`}
+              subTitle='packages matched'
+              ariaDesc='Match summary donut chart'
             />
             <div className='coverage-pdf-summary-detail'>
               <div className='coverage-pdf-summary-text'>
@@ -269,7 +254,7 @@ const CoveragePdfTemplate = ({ asyncData, additionalData }: CoveragePdfTemplateP
                       <div className='coverage-pdf-stat-value'>{value}</div>
                       <span
                         className='coverage-pdf-stat-bar'
-                        style={{ backgroundColor: STAT_COLORS[color] }}
+                        style={{ backgroundColor: getLwStatus(color).paint?.value }}
                       />
                       <div className='coverage-pdf-stat-label'>{label}</div>
                     </div>
@@ -282,17 +267,17 @@ const CoveragePdfTemplate = ({ asyncData, additionalData }: CoveragePdfTemplateP
                 <div className='coverage-pdf-metric-title'>Fixed CVEs</div>
                 <div className='coverage-pdf-metric-card'>
                   <div className='coverage-pdf-stats'>
-                    {CVE_SEVERITIES.map((meta) => (
-                      <div key={meta.key} className='coverage-pdf-stat'>
+                    {CVE_SEVERITY_KEYS.map((severity) => (
+                      <div key={severity} className='coverage-pdf-stat'>
                         <div className='coverage-pdf-stat-value'>
-                          {report.cve_summary[meta.key]}
+                          {report.cve_summary[severity]}
                         </div>
                         <span
                           className='coverage-pdf-stat-bar'
-                          style={{ backgroundColor: CVE_BAR_COLORS[meta.key] }}
+                          style={{ backgroundColor: getLwStatus(severity).paint?.value }}
                         />
                         <div className='coverage-pdf-stat-label'>
-                          <SeverityGlyph meta={meta} /> {meta.label}
+                          <SeverityGlyph severity={severity} /> {getLwStatus(severity).label}
                         </div>
                       </div>
                     ))}
@@ -368,10 +353,10 @@ const CoveragePdfTemplate = ({ asyncData, additionalData }: CoveragePdfTemplateP
                       <Td dataLabel='CVE Fixes (net delta)' className='coverage-pdf-col-cve'>
                         {getTotalCveCount(pkg.cve_count) === 0
                           ? '—'
-                          : CVE_SEVERITIES.filter((meta) => pkg.cve_count[meta.key] > 0).map(
-                              (meta) => (
-                                <span key={meta.key} className='coverage-pdf-cve-fix'>
-                                  <SeverityGlyph meta={meta} /> {pkg.cve_count[meta.key]}
+                          : CVE_SEVERITY_KEYS.filter((severity) => pkg.cve_count[severity] > 0).map(
+                              (severity) => (
+                                <span key={severity} className='coverage-pdf-cve-fix'>
+                                  <SeverityGlyph severity={severity} /> {pkg.cve_count[severity]}
                                 </span>
                               ),
                             )}

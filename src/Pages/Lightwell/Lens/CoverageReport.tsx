@@ -5,8 +5,6 @@ import { useFlag } from '@unleash/proxy-client-react';
 import {
   LwButtonGroup,
   LwMetricsCard,
-  LwMetricsCount,
-  LwMetricsCountSlots,
   LwPageHeader,
   PageChromeSlot,
   PageChromeSlots,
@@ -27,13 +25,11 @@ import {
   ModalHeader,
   ModalVariant,
   PageSection,
-  Title,
   Truncate,
 } from '@patternfly/react-core';
 import { PlusIcon } from '@patternfly/react-icons';
 import text from '@patternfly/react-styles/css/utilities/Text/text';
 import PackageCoverageTable from './components/PackageCoverageTable';
-import CveFixesBlock from './components/CveFixesBlock';
 import ManifestFormatPopover from './components/ManifestFormatPopover';
 import { fetchAllCoveragePackages } from './components/ExportMenu';
 import { buildCoveragePdfPayload, COVERAGE_PDF_MAX_PACKAGES } from './pdf/coveragePdf';
@@ -56,15 +52,16 @@ import {
   exportToJson,
   type ExportFormat,
 } from '../utils/exportUtils';
-import { LwButton, LwCard, LwMenu, LwModal, LwTitle } from 'kit/components/primitives';
-import { useContainerWidth } from '../hooks/useContainerWidth';
+import { LwButton, LwCard, LwContent, LwMenu, LwModal, LwTitle } from 'kit/components/primitives';
+import { useLwContainerWidth } from 'kit/hooks/useLwContainerWidth';
 import {
-  COVERAGE_DONUT_WIDTH,
-  getDonutData,
-  getDonutLabel,
+  CVE_UNIT,
+  PACKAGE_UNIT,
+  getCveCounts,
+  getMatchCounts,
   getMatchedPackagePercentage,
-  getMatchDonutChartHeight,
-} from './charts/matchDonutModel';
+  getPartialCounts,
+} from './utils/matchCounts';
 import { ECOSYSTEM_CHART_MIN_WIDTH } from './charts/chartTheme';
 import {
   getEcosystemBarChartHeight,
@@ -90,10 +87,8 @@ const CoverageReport = () => {
     args: appBreadcrumbsEnabled ? [breadcrumbs, DROP_LAST_CHROME_SEGMENT_OPTIONS] : [[]],
   });
 
-  const { containerRef: donutContainerRef, width: donutWidth } =
-    useContainerWidth(COVERAGE_DONUT_WIDTH);
   const { containerRef: stackContainerRef, width: stackWidth } =
-    useContainerWidth(ECOSYSTEM_CHART_MIN_WIDTH);
+    useLwContainerWidth(ECOSYSTEM_CHART_MIN_WIDTH);
 
   const ecosystems: EcosystemInfo[] = useMemo(
     () =>
@@ -117,35 +112,11 @@ const CoverageReport = () => {
   const { requestPdf } = useChrome();
 
   const percentage = report ? getMatchedPackagePercentage(report) : 0;
-  const donutData = useMemo(() => (report ? getDonutData(report) : []), [report]);
   const stackModel = useMemo(() => (report ? getEcosystemChartModel(report) : null), [report]);
 
-  const matchCountItems = useMemo(() => {
-    if (!report) return [];
-    return [
-      <LwMetricsCount
-        key='exact'
-        value={report.exact_matches}
-        label='Exact match'
-        tooltip='Package name and version found in the catalog.'
-        color='exact'
-      />,
-      <LwMetricsCount
-        key='partial'
-        value={report.partial_matches}
-        label='Partial match'
-        tooltip="Package name found in the catalog, but not the specific version you're running."
-        color='partial'
-      />,
-      <LwMetricsCount
-        key='none'
-        value={report.unmatched}
-        label='No match'
-        tooltip='Package not found in the catalog or belongs to an unsupported ecosystem. No match packages are automatically logged for future consideration.'
-        color='none'
-      />,
-    ];
-  }, [report]);
+  const matchCounts = report ? getMatchCounts(report) : [];
+  const partialCounts = report ? getPartialCounts(report) : [];
+  const cveCounts = report ? getCveCounts(report) : [];
 
   const stackSeries: LwMetricsStackSeries[] = useMemo(() => {
     if (!stackModel) return [];
@@ -237,20 +208,12 @@ const CoverageReport = () => {
   };
 
   const matchAnalysisTitle = filename ? (
-    <Title headingLevel='h1' ouiaId='lightwell-coverage-header'>
+    <LwTitle headingLevel='h1' ouiaId='lightwell-coverage-header'>
       Match analysis for{' '}
       <strong>
-        <span
-          style={{
-            display: 'inline-block',
-            maxWidth: '24rem',
-            verticalAlign: 'bottom',
-          }}
-        >
-          <Truncate content={filename} position='middle' />
-        </span>
+        <Truncate content={filename} position='middle' maxCharsDisplayed={40} />
       </strong>
-    </Title>
+    </LwTitle>
   ) : (
     'Match analysis'
   );
@@ -307,57 +270,78 @@ const CoverageReport = () => {
         </PageChromeSlots>
 
         <PageChromeSlots>
-          <PageChromeSlot style={{ flex: 'none' }}>
+          <PageChromeSlot style={{ flex: 'none', alignItems: 'center' }}>
             <LwMetricsDonutChart
-              data={donutData}
-              width={donutWidth}
-              height={getMatchDonutChartHeight(donutWidth)}
+              data={matchCounts}
+              unit={PACKAGE_UNIT}
               title={`${percentage}%`}
               subTitle='packages matched'
               ariaDesc='Match summary donut chart'
-              getLabel={getDonutLabel}
-              containerRef={donutContainerRef}
+              innerRing={{
+                data: partialCounts,
+                under: 'partial',
+                ariaDesc: 'Partial match breakdown',
+              }}
+              outerRing={{
+                data: cveCounts,
+                under: 'exact',
+                ariaDesc: 'Fixed CVE severity breakdown',
+                unit: CVE_UNIT,
+              }}
             />
           </PageChromeSlot>
           <PageChromeSlot style={{ flex: 1, alignItems: 'start' }}>
-            <LwTitle headingLevel='h3' size='2xl'>
+            <LwTitle headingLevel='h2'>
               <strong>{percentage}%</strong> of packages match the Lightwell Network catalog
             </LwTitle>
-            <Content component='p' className={text.textColorSubtle}>
+            <LwContent component='p' className={text.textColorSubtle}>
               Includes packages from every detected ecosystem, even those the catalog does not
               support.
-            </Content>
+            </LwContent>
             <Flex
               gap={{ default: 'gapXl' }}
               alignItems={{ default: 'alignItemsFlexStart' }}
-              flexWrap={{ default: 'wrap' }}
               style={{ width: '100%' }}
             >
-              <Flex direction={{ default: 'column' }} gap={{ default: 'gapMd' }}>
-                <LwTitle headingLevel='h4'>Summary</LwTitle>
-                <LwMetricsCard>
-                  <LwMetricsCountSlots>{matchCountItems}</LwMetricsCountSlots>
-                </LwMetricsCard>
-              </Flex>
-              {hasCveData ? (
+              <Flex
+                direction={{ default: 'column' }}
+                gap={{ default: 'gapMd' }}
+                style={{ flexBasis: 'auto' }}
+              >
                 <Flex direction={{ default: 'column' }} gap={{ default: 'gapMd' }}>
-                  <LwTitle headingLevel='h4'>Fixed CVEs</LwTitle>
-                  <CveFixesBlock report={report} />
+                  <LwTitle headingLevel='h3'>Package match</LwTitle>
+                  <LwMetricsCard items={matchCounts} />
                 </Flex>
-              ) : null}
+                {partialCounts.length > 0 ? (
+                  <Flex direction={{ default: 'column' }} gap={{ default: 'gapMd' }}>
+                    <LwTitle headingLevel='h3'>Partial match breakdown</LwTitle>
+                    <LwMetricsCard items={partialCounts} />
+                  </Flex>
+                ) : null}
+              </Flex>
+              <Flex
+                direction={{ default: 'column' }}
+                gap={{ default: 'gapMd' }}
+                style={{ flexBasis: 'auto' }}
+              >
+                {hasCveData ? (
+                  <Flex direction={{ default: 'column' }} gap={{ default: 'gapMd' }}>
+                    <LwTitle headingLevel='h3'>Fixed CVEs</LwTitle>
+                    <LwMetricsCard items={cveCounts} />
+                  </Flex>
+                ) : null}
+              </Flex>
             </Flex>
           </PageChromeSlot>
         </PageChromeSlots>
 
         <PageChromeSlots>
           <PageChromeSlot>
-            <LwTitle headingLevel='h3' size='xl'>
-              Packages by ecosystem
-            </LwTitle>
-            <Content component='p'>
+            <LwTitle headingLevel='h2'>Packages by ecosystem</LwTitle>
+            <LwContent component='p'>
               <strong>{inCatalog}</strong> of <strong>{report.total}</strong> packages found in the
               Lightwell Network catalog.
-            </Content>
+            </LwContent>
           </PageChromeSlot>
         </PageChromeSlots>
 
@@ -365,6 +349,7 @@ const CoverageReport = () => {
           <PageChromeSlot style={{ width: '100%' }}>
             <LwMetricsStackChart
               series={stackSeries}
+              unit={PACKAGE_UNIT}
               width={stackWidth}
               height={getEcosystemBarChartHeight(report.ecosystem_coverage_summary.length)}
               containerRef={stackContainerRef}

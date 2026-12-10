@@ -40,6 +40,8 @@ export type { LwMetricsCardProps } from './metrics/card/metrics-card';
 //   import { LwMetricsDonutChart } from 'kit/components/assemblies/metrics/donut/metrics-donut-chart';
 //   import { LwMetricsStackChart } from 'kit/components/assemblies/metrics/stack/metrics-stack-chart';
 // Type-only re-exports stay here (erased at compile, zero runtime cost).
+export type { LwMetricsDatum } from './metrics/metrics-datum';
+export type { LwMetricsUnit } from './metrics/metrics-unit';
 export type {
   LwMetricsDonutChartProps,
   LwMetricsDonutDatum,
@@ -49,6 +51,7 @@ export type {
   LwMetricsStackChartProps,
   LwMetricsStackSeries,
   LwMetricsStackBarDatum,
+  LwMetricsStackBreakdown,
   LwMetricsStackA11yTable,
   LwMetricsStackLegendItem,
 } from './metrics/stack/metrics-stack-chart';

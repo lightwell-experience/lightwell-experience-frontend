@@ -38,6 +38,8 @@ export type LightwellAdvisoryFilters = {
   cve_id?: string;
   severity_min?: string;
   latest_release?: boolean;
+  // Demo repositories are only returned when demo is true
+  demo?: boolean;
 };
 
 export type LightwellAdvisoryCollectionResponse = {
@@ -56,6 +58,7 @@ const buildAdvisoryQueryParams = (
   cve_id: encodeURIComponent(filters.cve_id ?? ''),
   severity_min: encodeURIComponent(filters.severity_min ?? ''),
   latest_release: filters.latest_release,
+  demo: filters.demo,
   limit: String(pagination.limit),
   offset: String(pagination.offset),
 });

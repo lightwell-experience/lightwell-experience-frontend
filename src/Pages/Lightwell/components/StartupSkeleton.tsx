@@ -1,20 +1,41 @@
 import { PageSection, Stack, StackItem } from '@patternfly/react-core';
-import { SkeletonTable } from '@patternfly/react-component-groups';
-import { TableVariant } from '@patternfly/react-table';
+import type { CSSProperties } from 'react';
 import spacing from '@patternfly/react-styles/css/utilities/Spacing/spacing';
 
+import { LwCard } from 'kit/components/primitives/card/card';
+import { LwPageHeader } from 'kit/components/assemblies/page/page-header/page-header';
 import {
-  LwCard,
-  LwPageHeader,
   PageChromeSlot,
   PageChromeSlotFooter,
   PageChromeSlots,
   PageTitleStack,
-} from 'kit/components/assemblies';
-import { LwSkeleton } from 'kit/components/primitives';
+} from 'kit/components/assemblies/page/page-chrome-slots';
+import { LwSkeleton } from 'kit/components/primitives/skeleton/skeleton';
 
 type StartupSkeletonProps = {
   label?: string;
+};
+
+// Matches the repositories table: 1fr + 15/15/10/10 columns, 51px header row,
+// 104px repository rows. Inline so it is not affected by chrome scoping.
+const COLUMNS = ['minmax(0, 1fr)', '15%', '15%', '10%', '10%'];
+
+const rowStyle: CSSProperties = {
+  display: 'grid',
+  gridTemplateColumns: COLUMNS.join(' '),
+  alignItems: 'center',
+  minHeight: 104,
+  borderTop: '1px solid var(--pf-t--global--border--color--default)',
+};
+
+const headerRowStyle: CSSProperties = {
+  ...rowStyle,
+  minHeight: 51,
+  borderTop: 'none',
+};
+
+const cellStyle: CSSProperties = {
+  paddingInline: 'var(--pf-t--global--spacer--md)',
 };
 
 export function StartupSkeleton({ label = 'Loading Lightwell' }: StartupSkeletonProps) {
@@ -27,7 +48,7 @@ export function StartupSkeleton({ label = 'Loading Lightwell' }: StartupSkeleton
               title={
                 <LwSkeleton
                   width='240px'
-                  fontSize='2xl'
+                  height='36px'
                   className='pf-v6-u-flex-shrink-0'
                   screenreaderText={label}
                 />
@@ -44,24 +65,31 @@ export function StartupSkeleton({ label = 'Loading Lightwell' }: StartupSkeleton
               }
             />
             <PageChromeSlotFooter>
-              <LwSkeleton width='140px' height='40px' />
+              <LwSkeleton width='150px' height='37px' />
             </PageChromeSlotFooter>
           </PageChromeSlot>
         </PageChromeSlots>
       </LwPageHeader>
-      <PageSection hasBodyWrapper={false}>
+      <PageSection hasBodyWrapper={false} className={spacing.mtLg}>
         <LwCard className={`${spacing.ptLg} ${spacing.pb_2xl} ${spacing.pxLg}`}>
-          <SkeletonTable
-            rowsCount={6}
-            variant={TableVariant.compact}
-            columns={[
-              { cell: <LwSkeleton /> },
-              { cell: <LwSkeleton />, props: { width: 15 } },
-              { cell: <LwSkeleton />, props: { width: 15 } },
-              { cell: <LwSkeleton />, props: { width: 10 } },
-              { cell: <LwSkeleton />, props: { width: 10 } },
-            ]}
-          />
+          <div className='lw-startup-skeleton' role='presentation'>
+            <div style={headerRowStyle}>
+              {COLUMNS.map((_column, index) => (
+                <div key={index} style={cellStyle}>
+                  <LwSkeleton width='100%' height='18px' />
+                </div>
+              ))}
+            </div>
+            {Array.from({ length: 6 }, (_, row) => (
+              <div key={row} style={rowStyle}>
+                {COLUMNS.map((_column, index) => (
+                  <div key={index} style={cellStyle}>
+                    <LwSkeleton width='100%' height='21px' />
+                  </div>
+                ))}
+              </div>
+            ))}
+          </div>
         </LwCard>
       </PageSection>
     </div>

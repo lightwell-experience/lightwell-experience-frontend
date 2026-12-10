@@ -26,6 +26,7 @@ export const useUserPreferencesQuery = (shouldFetch = true) =>
     queryKey: [USER_PREFERENCES_KEY],
     queryFn: getUserPreferences,
     enabled: shouldFetch,
+    staleTime: 30_000,
     meta: {
       title: 'Error loading notification preferences',
       id: 'get-user-preferences-error',

@@ -131,7 +131,8 @@ export default function LightwellApp() {
   const termsEnabled =
     !!features?.lightwellterms?.enabled && !!features?.lightwellterms?.accessible;
 
-  useTermsRequired({ enabled: termsEnabled });
+  // Run in parallel with features/RBAC; the guard only gates when the toggle is on.
+  useTermsRequired();
 
   const demoRoutes = (
     <>

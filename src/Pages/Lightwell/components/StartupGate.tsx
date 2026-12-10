@@ -11,6 +11,8 @@ import {
 import { useLightwellDemo } from 'Pages/Lightwell/LightwellDemoContext';
 import { getLightwellBrowserRepositories } from 'services/Content/ContentApi';
 import { LIGHTWELL_BROWSER_REPOSITORIES_KEY } from 'services/Content/ContentQueries';
+import { useUserPreferencesQuery } from 'services/Lightwell/UserPreferencesQueries';
+import { useNotificationSubscriptionsQuery } from 'services/Notifications/NotificationsQueries';
 import StartupSkeleton from './StartupSkeleton';
 
 const usePrefetchRepositories = () => {
@@ -28,9 +30,27 @@ const usePrefetchRepositories = () => {
   });
 };
 
+// Prefetch notification data during the gate so the Email alerts column is ready with the table.
+const usePrefetchNotifications = () => {
+  const isDemo = useLightwellDemo();
+  const rootPath = useLightwellRootPath();
+  const { pathname } = useLocation();
+  const { features } = useAppContext();
+  const isRepositoriesRoute = pathname.replace(/\/$/, '') === rootPath;
+  const enabled =
+    !LIGHTWELL_USE_MOCK &&
+    !isDemo &&
+    isRepositoriesRoute &&
+    !!features?.lightwellnotifications?.accessible;
+
+  useUserPreferencesQuery(enabled);
+  useNotificationSubscriptionsQuery('lightwell', 'lightwell', enabled);
+};
+
 const StartupGate = () => {
   const { isFetchingPermissions } = useAppContext();
   usePrefetchRepositories();
+  usePrefetchNotifications();
 
   return isFetchingPermissions ? <StartupSkeleton /> : <Outlet />;
 };

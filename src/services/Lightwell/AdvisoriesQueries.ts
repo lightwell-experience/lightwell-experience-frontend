@@ -14,6 +14,7 @@ const advisoryFiltersKey = (filters: LightwellAdvisoryFilters) => ({
   cve_id: filters.cve_id ?? '',
   severity_min: filters.severity_min ?? '',
   latest_release: filters.latest_release === true,
+  demo: filters.demo === true,
 });
 
 const advisoriesMeta = {
@@ -34,10 +35,16 @@ export const usePackageAdvisoriesQuery = (
     meta: advisoriesMeta,
   });
 
-export const useAdvisoryDetailsQuery = (cveId?: string, options?: { enabled?: boolean }) =>
+export const useAdvisoryDetailsQuery = (
+  cveId?: string,
+  options?: { enabled?: boolean; demo?: boolean },
+) =>
   useQuery({
-    queryKey: [LIGHTWELL_ADVISORIES_KEY, advisoryFiltersKey({ cve_id: cveId })],
-    queryFn: () => getLightwellAdvisories({ cve_id: cveId }),
+    queryKey: [
+      LIGHTWELL_ADVISORIES_KEY,
+      advisoryFiltersKey({ cve_id: cveId, demo: options?.demo }),
+    ],
+    queryFn: () => getLightwellAdvisories({ cve_id: cveId, demo: options?.demo }),
     staleTime: ADVISORIES_STALE_TIME_MS,
     enabled: options?.enabled ?? Boolean(cveId),
     meta: advisoriesMeta,

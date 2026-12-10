@@ -29,6 +29,7 @@ export const useNotificationSubscriptionsQuery = (
     queryKey: [NOTIFICATION_SUBSCRIPTIONS_KEY, bundle, application, eventType],
     queryFn: () => getNotificationSubscriptions(bundle, application, eventType),
     enabled: shouldFetch,
+    staleTime: 30_000,
     meta: {
       title: 'Failed to load notification preferences',
       id: 'get-notification-subscriptions-error',

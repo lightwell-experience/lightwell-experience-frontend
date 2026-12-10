@@ -42,7 +42,7 @@ const useStyles = createUseStyles({
     overflow: 'hidden',
   },
   nav: {
-    width: '14rem',
+    width: '20rem',
     flexShrink: 0,
     display: 'flex',
     flexDirection: 'column' as const,
@@ -167,9 +167,8 @@ const SettingsDrawer = ({ children }: SettingsDrawerProps) => {
       isResizable
       isGlass
       id='lightwell-settings-panel'
-      minSize='560px'
-      maxSize='760px'
-      widths={{ default: 'width_50' }}
+      minSize='680px'
+      widths={{ default: 'width_66' }}
       resizeAriaLabel='Resize settings panel'
       focusTrap={{
         enabled: true,

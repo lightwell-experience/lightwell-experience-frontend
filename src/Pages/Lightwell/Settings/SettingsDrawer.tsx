@@ -13,6 +13,7 @@ import ExternalLinkAltIcon from '@patternfly/react-icons/dist/esm/icons/external
 import drawerStyles from '@patternfly/react-styles/css/components/Drawer/drawer';
 import type { PropsWithChildren } from 'react';
 import { createPortal } from 'react-dom';
+import { useEffect, useRef } from 'react';
 import { createUseStyles } from 'react-jss';
 
 import { useDrawerOverlay } from '../hooks/useDrawerOverlay';
@@ -127,6 +128,31 @@ const SettingsDrawer = ({ children }: SettingsDrawerProps) => {
   const { isOverlayMounted, isOverlayExpanded, onOverlayTransitionEnd, onEscape } =
     useDrawerOverlay({ isExpanded: isOpen, onClose: closeDrawer });
 
+  // Prevent the backdrop click from closing the drawer when the user drags the
+  // resize splitter past the backdrop boundary and releases the mouse there.
+  // The browser fires click on the LCA of the mousedown + mouseup targets;
+  // since the splitter is inside the backdrop, that LCA is the backdrop itself.
+  // We flag the drag on mousedown and clear it in a rAF after mouseup — the
+  // click event fires synchronously between mouseup and rAF, so the guard holds.
+  const isResizing = useRef(false);
+  useEffect(() => {
+    if (!isOverlayMounted) return;
+    const onMouseDown = (e: MouseEvent) => {
+      if ((e.target as Element).closest('.pf-v6-c-drawer__splitter')) {
+        isResizing.current = true;
+      }
+    };
+    const onMouseUp = () => {
+      requestAnimationFrame(() => { isResizing.current = false; });
+    };
+    document.addEventListener('mousedown', onMouseDown, true);
+    document.addEventListener('mouseup', onMouseUp, true);
+    return () => {
+      document.removeEventListener('mousedown', onMouseDown, true);
+      document.removeEventListener('mouseup', onMouseUp, true);
+    };
+  }, [isOverlayMounted]);
+
   const select = (section: SettingsSection) => () => setActiveSection(section);
 
   const NavButton = ({
@@ -168,6 +194,7 @@ const SettingsDrawer = ({ children }: SettingsDrawerProps) => {
       isGlass
       id='lightwell-settings-panel'
       minSize='680px'
+      maxSize='min(76rem, 85vw)'
       widths={{ default: 'width_66' }}
       resizeAriaLabel='Resize settings panel'
       focusTrap={{
@@ -249,7 +276,7 @@ const SettingsDrawer = ({ children }: SettingsDrawerProps) => {
         panelContent={
           isOverlayMounted
             ? createPortal(
-                <Backdrop onClick={closeDrawer}>
+                <Backdrop onClick={() => { if (!isResizing.current) closeDrawer(); }}>
                   <div
                     className={`${drawerStyles.drawer} ${isOverlayExpanded ? drawerStyles.modifiers.expanded : ''} ${drawerStyles.modifiers.pill} ${classes.overlayDrawer}`}
                     onClick={(event) => event.stopPropagation()}

@@ -1,12 +1,5 @@
-import {
-  Backdrop,
-  Drawer,
-  DrawerContent,
-  DrawerContentBody,
-  Tab,
-  Tabs,
-  TabTitleText,
-} from '@patternfly/react-core';
+import { Backdrop, Drawer, DrawerContent, DrawerContentBody } from '@patternfly/react-core';
+import { LwTabs } from 'kit/components/primitives';
 import drawerStyles from '@patternfly/react-styles/css/components/Drawer/drawer';
 import { useLayoutEffect, useState, PropsWithChildren } from 'react';
 import { createPortal } from 'react-dom';
@@ -48,7 +41,11 @@ type AdvisoryDetailsDrawerProps = PropsWithChildren<{
   preferredRecord: PreferredAdvisoryRecord;
 }>;
 
-const getTabContent = (details: AdvisoryDetails | undefined, isDetailsUnavailable: boolean) => {
+const getTabContent = (
+  details: AdvisoryDetails | undefined,
+  isDetailsUnavailable: boolean,
+  resetKey?: string,
+) => {
   if (isDetailsUnavailable) {
     return {
       overview: (
@@ -75,6 +72,7 @@ const getTabContent = (details: AdvisoryDetails | undefined, isDetailsUnavailabl
       <AdvisoryRemediationsTab
         advisoryName={details.advisoryName}
         remediations={details.remediations}
+        resetKey={resetKey}
       />
     ),
     osv: <AdvisoryOSVTab advisoryName={details.advisoryName} osv={details.osv} />,
@@ -123,7 +121,7 @@ const AdvisoryDetailsDrawer = ({ children, preferredRecord }: AdvisoryDetailsDra
     preferredRecord.packageVersion,
   ]);
 
-  const tabContent = getTabContent(details, isDetailsUnavailable);
+  const tabContent = getTabContent(details, isDetailsUnavailable, activeTabKey);
 
   const panelContent = (
     <AdvisoryDetailsPanel
@@ -133,44 +131,42 @@ const AdvisoryDetailsDrawer = ({ children, preferredRecord }: AdvisoryDetailsDra
       onClose={closeDrawer}
     >
       {isLoading || tabContent ? (
-        <Tabs
+        <LwTabs
           key={detailKey}
           activeKey={isLoading || isDetailsUnavailable ? AdvisoryDetailTab.OVERVIEW : activeTabKey}
-          onSelect={(_, eventKey) => setActiveTabKey(eventKey as AdvisoryDetailTab)}
+          onSelect={(key) => setActiveTabKey(key as AdvisoryDetailTab)}
           aria-label='Vulnerability details tabs'
           ouiaId='lightwell-vulnerability-details-tabs'
-        >
-          <Tab
-            eventKey={AdvisoryDetailTab.OVERVIEW}
-            title={<TabTitleText>Overview</TabTitleText>}
-            aria-label='Vulnerability overview tab'
-            ouiaId='lightwell-vulnerability-overview-tab'
-          >
-            {isLoading ? (
-              <AdvisoryDetailsSkeleton advisoryName={advisoryName} />
-            ) : (
-              tabContent?.overview
-            )}
-          </Tab>
-          <Tab
-            eventKey={AdvisoryDetailTab.REMEDIATIONS}
-            title={<TabTitleText>Remediations</TabTitleText>}
-            aria-label='Vulnerability remediations tab'
-            ouiaId='lightwell-vulnerability-remediations-tab'
-            isDisabled={isLoading || isDetailsUnavailable}
-          >
-            {tabContent?.remediations}
-          </Tab>
-          <Tab
-            eventKey={AdvisoryDetailTab.OSV}
-            title={<TabTitleText>OSV</TabTitleText>}
-            aria-label='Vulnerability OSV tab'
-            ouiaId='lightwell-vulnerability-osv-tab'
-            isDisabled={isLoading || isDetailsUnavailable}
-          >
-            {tabContent?.osv}
-          </Tab>
-        </Tabs>
+          items={[
+            {
+              eventKey: AdvisoryDetailTab.OVERVIEW,
+              title: 'Overview',
+              ouiaId: 'lightwell-vulnerability-overview-tab',
+              tabProps: { 'aria-label': 'Vulnerability overview tab' },
+              content: isLoading ? (
+                <AdvisoryDetailsSkeleton advisoryName={advisoryName} />
+              ) : (
+                tabContent?.overview
+              ),
+            },
+            {
+              eventKey: AdvisoryDetailTab.REMEDIATIONS,
+              title: 'Remediations',
+              ouiaId: 'lightwell-vulnerability-remediations-tab',
+              isDisabled: isLoading || isDetailsUnavailable,
+              tabProps: { 'aria-label': 'Vulnerability remediations tab' },
+              content: tabContent?.remediations,
+            },
+            {
+              eventKey: AdvisoryDetailTab.OSV,
+              title: 'OSV',
+              ouiaId: 'lightwell-vulnerability-osv-tab',
+              isDisabled: isLoading || isDetailsUnavailable,
+              tabProps: { 'aria-label': 'Vulnerability OSV tab' },
+              content: tabContent?.osv,
+            },
+          ]}
+        />
       ) : null}
     </AdvisoryDetailsPanel>
   );

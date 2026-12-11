@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 
 import { LIGHTWELL_USE_MOCK } from 'Pages/Lightwell/constants';
+import { useLightwellDemo } from 'Pages/Lightwell/LightwellDemoContext';
 import { getMockAdvisoriesForLatestRelease } from 'Pages/Lightwell/mockAdvisories';
 import { usePackageAdvisoriesQuery } from 'services/Lightwell/AdvisoriesQueries';
 import { summarizePackageRemediations, toPackageRemediations } from '../utils/advisories';
@@ -26,9 +27,10 @@ export const usePackageRemediations = (
 ) => {
   const { name, group, ecosystem, version, repository, latestPackageRelease } = params;
   const packageCoordinate = getPackageCoordinate({ name, group, ecosystem });
+  const isDemo = useLightwellDemo();
 
   const query = usePackageAdvisoriesQuery(
-    { repository, package_name: packageCoordinate, package_version: version },
+    { repository, package_name: packageCoordinate, package_version: version, demo: isDemo },
     {
       enabled:
         enabled && !LIGHTWELL_USE_MOCK && Boolean(repository && packageCoordinate && version),

@@ -6,6 +6,7 @@ import {
   getLightwellAdvisories,
   type LightwellAdvisoryResponse,
 } from 'services/Lightwell/AdvisoriesApi';
+import { useLightwellDemo } from 'Pages/Lightwell/LightwellDemoContext';
 import { useAdvisoryDetails } from './useAdvisoryDetails';
 
 jest.mock('services/Lightwell/AdvisoriesApi', () => ({
@@ -13,7 +14,12 @@ jest.mock('services/Lightwell/AdvisoriesApi', () => ({
   getLightwellAdvisories: jest.fn(),
 }));
 
+jest.mock('Pages/Lightwell/LightwellDemoContext', () => ({
+  useLightwellDemo: jest.fn(() => false),
+}));
+
 const mockedGetAdvisories = getLightwellAdvisories as jest.Mock;
+const mockedUseLightwellDemo = useLightwellDemo as jest.Mock;
 
 const advisory = (
   overrides: Partial<LightwellAdvisoryResponse> &
@@ -54,6 +60,7 @@ describe('useAdvisoryDetails', () => {
       defaultOptions: { queries: { retry: false } },
     });
     mockedGetAdvisories.mockReset();
+    mockedUseLightwellDemo.mockReturnValue(false);
   });
 
   it('requests cve_id and keeps rows whose aliases contain that CVE', async () => {
@@ -90,9 +97,28 @@ describe('useAdvisoryDetails', () => {
     );
 
     await waitFor(() => expect(result.current.data?.advisoryName).toBe('CVE-2024-0001'));
-    expect(mockedGetAdvisories).toHaveBeenCalledWith({ cve_id: 'CVE-2024-0001' });
+    expect(mockedGetAdvisories).toHaveBeenCalledWith({ cve_id: 'CVE-2024-0001', demo: false });
     expect(result.current.data?.overview.summary).toBe('page summary');
     expect(result.current.data?.counts.packages).toBe(1);
     expect(result.current.data?.osv.recordId).toBe('RHLW-2026-page');
+  });
+
+  it('requests demo advisories in demo mode', async () => {
+    mockedUseLightwellDemo.mockReturnValue(true);
+    mockedGetAdvisories.mockResolvedValue({
+      data: [
+        advisory({
+          advisory_id: 'RHLW-2026-demo',
+          aliases: ['CVE-2024-0001'],
+          repository: 'lightwell/java/remediated-demo',
+        }),
+      ],
+      meta: { count: 1, limit: 200, offset: 0 },
+    });
+
+    const { result } = renderHook(() => useAdvisoryDetails('CVE-2024-0001'), { wrapper });
+
+    await waitFor(() => expect(result.current.data?.advisoryName).toBe('CVE-2024-0001'));
+    expect(mockedGetAdvisories).toHaveBeenCalledWith({ cve_id: 'CVE-2024-0001', demo: true });
   });
 });

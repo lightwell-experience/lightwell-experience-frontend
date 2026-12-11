@@ -17,14 +17,8 @@ it('renders items as tabs with their panel content', () => {
   expect(screen.getByText('Panel one')).toBeVisible();
 });
 
-it('unmounts inactive panels by default so poppers inside them cannot pin to the viewport', () => {
+it('keeps inactive panels mounted (hidden) by default so filters survive tab switches', () => {
   render(<LwTabs aria-label='Choice' items={ITEMS} activeKey='one' />);
-
-  expect(screen.queryByText('Panel two')).not.toBeInTheDocument();
-});
-
-it('keeps inactive panels mounted when the call site opts out', () => {
-  render(<LwTabs aria-label='Choice' items={ITEMS} activeKey='one' unmountOnExit={false} />);
 
   expect(screen.getByText('Panel two')).not.toBeVisible();
 });

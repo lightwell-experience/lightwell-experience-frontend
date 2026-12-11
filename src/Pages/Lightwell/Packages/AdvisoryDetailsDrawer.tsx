@@ -41,7 +41,11 @@ type AdvisoryDetailsDrawerProps = PropsWithChildren<{
   preferredRecord: PreferredAdvisoryRecord;
 }>;
 
-const getTabContent = (details: AdvisoryDetails | undefined, isDetailsUnavailable: boolean) => {
+const getTabContent = (
+  details: AdvisoryDetails | undefined,
+  isDetailsUnavailable: boolean,
+  resetKey?: string,
+) => {
   if (isDetailsUnavailable) {
     return {
       overview: (
@@ -68,6 +72,7 @@ const getTabContent = (details: AdvisoryDetails | undefined, isDetailsUnavailabl
       <AdvisoryRemediationsTab
         advisoryName={details.advisoryName}
         remediations={details.remediations}
+        resetKey={resetKey}
       />
     ),
     osv: <AdvisoryOSVTab advisoryName={details.advisoryName} osv={details.osv} />,
@@ -116,7 +121,7 @@ const AdvisoryDetailsDrawer = ({ children, preferredRecord }: AdvisoryDetailsDra
     preferredRecord.packageVersion,
   ]);
 
-  const tabContent = getTabContent(details, isDetailsUnavailable);
+  const tabContent = getTabContent(details, isDetailsUnavailable, activeTabKey);
 
   const panelContent = (
     <AdvisoryDetailsPanel

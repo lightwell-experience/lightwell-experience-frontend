@@ -471,6 +471,7 @@ const SubmissionDetails = ({
               <LwTabs
                 activeKey={currentTab}
                 onSelect={(key) => handleTabSelect(key as SubmissionDrawerTab)}
+                mountOnEnter
                 aria-label='Submission details tabs'
                 ouiaId='submission-details-tabs'
                 items={[
@@ -495,6 +496,7 @@ const SubmissionDetails = ({
                         ) : null}
                         <SubmissionPackagesTable
                           key={invalidFilterKey}
+                          resetKey={currentTab}
                           initialValidity={invalidFilterKey ? ['invalid'] : undefined}
                           uuid={uuid}
                           ecosystems={packageSummary.ecosystems.map(({ ecosystem }) => ecosystem)}

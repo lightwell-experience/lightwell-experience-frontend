@@ -7,7 +7,7 @@ import {
   FlexItem,
 } from '@patternfly/react-core';
 import { LwTabs } from 'kit/components/primitives';
-import { ExternalLinkAltIcon } from '@patternfly/react-icons';
+import { ExternalLinkAltIcon } from '@patternfly/react-icons/dist/esm/icons/external-link-alt-icon';
 import spacing from '@patternfly/react-styles/css/utilities/Spacing/spacing';
 import { useEffect, useMemo, useState } from 'react';
 

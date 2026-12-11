@@ -47,9 +47,7 @@ export type LwTabsProps = LwTabsOwnedProps & Omit<TabsProps, 'children' | 'onSel
  * contract). PF `Tabs` already renders each tab's panel as a sibling `TabContent`,
  * so the kit does not build panels, refs or `hidden` state itself.
  *
- * Lightwell baseline (`componentsConfig.tabs`): `unmountOnExit` — hidden panels
- * leave the DOM, so Dropdown / Select poppers anchored in them cannot pin to the
- * viewport top. Opt out with `unmountOnExit={false}` when a tab must keep state.
+ * Panels stay mounted (`hidden`) so filters/tab state survive tab switches.
  *
  * Cascade for interior:
  *   1. `children` → passthrough

@@ -17,6 +17,7 @@ import spacing from '@patternfly/react-styles/css/utilities/Spacing/spacing';
 type AdvisoryRemediationsTabProps = {
   advisoryName: string;
   remediations: AdvisoryRemediationEcosystem[];
+  resetKey?: string | number;
 };
 
 const useStyles = createUseStyles({
@@ -52,7 +53,11 @@ const useStyles = createUseStyles({
   },
 });
 
-const AdvisoryRemediationsTab = ({ advisoryName, remediations }: AdvisoryRemediationsTabProps) => {
+const AdvisoryRemediationsTab = ({
+  advisoryName,
+  remediations,
+  resetKey,
+}: AdvisoryRemediationsTabProps) => {
   const classes = useStyles();
 
   const {
@@ -81,6 +86,7 @@ const AdvisoryRemediationsTab = ({ advisoryName, remediations }: AdvisoryRemedia
           isDisabled={remediations.length === 0}
         />
         <AdvisoryFilterDropdown
+          key={resetKey}
           label='Ecosystem'
           value={ecosystemFilter}
           options={[

@@ -456,9 +456,8 @@ export const componentsConfig: LwComponentsConfig = {
     // No Lightwell-specific Form defaults yet.
   },
   tabs: {
-    // Hidden panels leave the DOM so Dropdown / Select poppers anchored in them don't
-    // pin to the viewport top (LWLP-6689). Call sites that must keep tab state opt out.
-    unmountOnExit: true,
+    // No Lightwell-specific Tabs baseline — PF `hidden` keeps panels mounted so
+    // filters/activeTabKey survive tab switches.
   },
   modal: {
     // Root-only harness — no Lightwell-specific Modal defaults yet.

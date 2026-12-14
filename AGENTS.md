@@ -44,3 +44,19 @@ yarn test-ui       # Playwright
 
 - Title must start with a Jira ticket id (`LWLP-1234: summary`), or `Build`/`Test` when there is no ticket. 5-70 characters. Enforced by `.github/workflows/title.yml`.
 - Open PRs against `main`. Fill in the sections of `.github/pull_request_template.md`.
+
+## Git workflow — fork required
+
+The `lightwell-experience` org does not grant direct push access to contributors. Always push to a personal fork, then open a PR from there to `origin/main`.
+
+```bash
+# One-time setup (already done for arburka)
+gh repo fork lightwell-experience/lightwell-experience-frontend --clone=false
+git remote add fork git@github.com:arburka/lightwell-experience-frontend.git
+
+# Push a branch
+git push -u fork <branch-name>
+```
+
+`origin` = `git@github.com:lightwell-experience/lightwell-experience-frontend.git` (fetch/review only)
+`fork`   = `git@github.com:arburka/lightwell-experience-frontend.git` (push target)

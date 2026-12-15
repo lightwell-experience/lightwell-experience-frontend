@@ -361,3 +361,84 @@ describe('calculatePageAfterDelete', () => {
     expect(calculatePageAfterDelete(1, 20, 1, 1)).toBe(1);
   });
 });
+
+describe('SubmissionsTable retention', () => {
+  const withRows = (...rows: Record<string, unknown>[]) =>
+    mockedList.mockReturnValue(buildQuery({ data: { data: rows, meta: { count: rows.length } } }));
+  const retention = (warning?: Record<string, unknown>) => ({
+    files_deleted_at: '2026-12-11T10:00:00Z',
+    expires_at: '2027-01-18T10:00:00Z',
+    warning,
+  });
+
+  it('shows a warning icon next to the created date, colored by level', () => {
+    withRows(
+      {
+        ...submission,
+        retention: retention({
+          level: 'warning',
+          reason: 'submit_deadline',
+          at: '2026-12-04T10:00:00Z',
+          days_remaining: 12,
+        }),
+      },
+      {
+        ...submission,
+        uuid: 'sub-2',
+        retention: retention({
+          level: 'critical',
+          reason: 'submit_deadline',
+          at: '2026-12-04T10:00:00Z',
+          days_remaining: 1,
+        }),
+      },
+    );
+    renderWithRouter();
+
+    const warning = screen.getByRole('button', { name: 'Becomes stale in 12 days' });
+    const critical = screen.getByRole('button', { name: 'Becomes stale in 1 day' });
+    expect(warning.querySelector('.pf-v6-c-icon__content')).toHaveClass('pf-m-warning');
+    expect(critical.querySelector('.pf-v6-c-icon__content')).toHaveClass('pf-m-danger');
+    expect(warning.closest('td')).toHaveAttribute('data-label', 'Created');
+    expect(warning.closest('td')).toHaveTextContent('20 Oct 2026');
+  });
+
+  it('explains the warning in a tooltip', async () => {
+    const user = userEvent.setup();
+    withRows({
+      ...submission,
+      status: 'submitted',
+      retention: retention({
+        level: 'warning',
+        reason: 'files_deletion',
+        at: '2027-01-18T10:00:00Z',
+        days_remaining: 0,
+      }),
+    });
+    renderWithRouter();
+
+    await user.hover(screen.getByRole('button', { name: 'Files deleted today' }));
+
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(
+      'Files will be deleted today. Uploaded files are kept for 90 days. Download or process this submission before 18 Jan 2027.',
+    );
+  });
+
+  it('shows no warning icon without a warning, or without retention at all', () => {
+    withRows({ ...submission, retention: retention() }, { ...submission, uuid: 'sub-2' });
+    renderWithRouter();
+
+    expect(screen.queryByTestId('submission-retention-warning')).not.toBeInTheDocument();
+  });
+
+  it('labels stale and deleted submissions', () => {
+    withRows(
+      { ...submission, status: 'stale' },
+      { ...submission, uuid: 'sub-2', status: 'deleted', files: [] },
+    );
+    renderWithRouter();
+
+    expect(screen.getByText('Stale')).toBeInTheDocument();
+    expect(screen.getByText('Deleted')).toBeInTheDocument();
+  });
+});

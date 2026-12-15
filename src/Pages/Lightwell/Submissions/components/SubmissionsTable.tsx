@@ -16,11 +16,14 @@ import {
 import { SkeletonTable, WarningModal } from '@patternfly/react-component-groups';
 import { Table, TableVariant, Tbody, Td, Th, Thead, Tr } from '@patternfly/react-table';
 import { DownloadIcon } from '@patternfly/react-icons/dist/esm/icons/download-icon';
+import { ExclamationCircleIcon } from '@patternfly/react-icons/dist/esm/icons/exclamation-circle-icon';
+import { ExclamationTriangleIcon } from '@patternfly/react-icons/dist/esm/icons/exclamation-triangle-icon';
 import { TrashIcon } from '@patternfly/react-icons/dist/esm/icons/trash-icon';
 import { capitalize } from 'lodash';
 import { Link } from 'react-router-dom';
 
 import Hide from 'components/Hide/Hide';
+import { LwIcon, LwTooltip } from 'kit/components/primitives';
 import useNotification from 'Hooks/useNotification';
 import { formatDateDDMMMYYYY } from '../../../../helpers';
 import { useAppContext } from 'middleware/AppContext';
@@ -28,7 +31,6 @@ import { isFeatureOn } from 'services/Features/FeatureApi';
 import {
   downloadSubmissionArchive,
   type ClearinghouseSubmission,
-  type SubmissionStatus,
 } from 'services/Lightwell/ClearinghouseApi';
 import {
   useDeleteSubmissionMutation,
@@ -38,6 +40,11 @@ import {
 import SubmissionDrawer from './SubmissionDrawer';
 import { useSubmissionDrawerParams } from '../hooks/useSubmissionDrawerParams';
 import { useCurrentUsername } from '../hooks/useCurrentUsername';
+import {
+  retentionAlertCopy,
+  retentionCountdownText,
+  submissionStatusColor,
+} from '../utils/submissionRetention';
 
 const SUBMISSION_MAIN_FILENAME = 'submission.json';
 
@@ -60,12 +67,6 @@ const SUBMISSION_COLUMN_CATALOG: SubmissionColumn[] = [
   { key: 'submitted', title: 'Submitted' },
   { key: 'processed', title: 'Processed' },
 ];
-
-const statusColor: Record<SubmissionStatus, 'blue' | 'green' | 'grey'> = {
-  pending: 'blue',
-  submitted: 'green',
-  processed: 'grey',
-};
 
 /**
  * After deleting rows, clamp the current page to the last page that still holds
@@ -97,7 +98,34 @@ const getFilename = (submission: ClearinghouseSubmission) => {
 };
 
 /**
- * A two-row date cell: the formatted date on top, "by <author>" beneath it.
+ * Retention warning icon for a row, or null. Every retention deadline counts from
+ * the submission's creation, so the icon sits next to the Created date; the tooltip
+ * spells out what happens and when.
+ */
+const RetentionWarningIcon = ({ submission }: { submission: ClearinghouseSubmission }) => {
+  const warning = submission.retention?.warning;
+  if (!warning) return null;
+  const isCritical = warning.level === 'critical';
+  const { title, body } = retentionAlertCopy(warning, submission.status);
+  return (
+    <LwTooltip
+      content={`${title}. ${body}`}
+      triggerProps={{
+        'aria-label': retentionCountdownText(warning),
+        ouiaId: 'submission-retention-warning',
+        children: (
+          <LwIcon status={isCritical ? 'danger' : 'warning'}>
+            {isCritical ? <ExclamationCircleIcon /> : <ExclamationTriangleIcon />}
+          </LwIcon>
+        ),
+      }}
+    />
+  );
+};
+
+/**
+ * A two-row date cell: the formatted date on top (with an optional trailing
+ * adornment, such as the retention warning icon), "by <author>" beneath it.
  * The "by <author>" line is omitted when the author is the current user, to avoid
  * the odd "by me" phrasing.
  */
@@ -105,16 +133,31 @@ const DateAuthorCell = ({
   date,
   author,
   currentUsername,
+  adornment,
 }: {
   date?: string;
   author?: string;
   currentUsername?: string;
+  adornment?: ReactNode;
 }) => {
   if (!date) return <>—</>;
   const showAuthor = !!author && author !== currentUsername;
   return (
     <Stack>
-      <StackItem>{formatDateDDMMMYYYY(date)}</StackItem>
+      <StackItem>
+        {adornment ? (
+          <Flex
+            alignItems={{ default: 'alignItemsCenter' }}
+            gap={{ default: 'gapXs' }}
+            flexWrap={{ default: 'nowrap' }}
+          >
+            {formatDateDDMMMYYYY(date)}
+            {adornment}
+          </Flex>
+        ) : (
+          formatDateDDMMMYYYY(date)
+        )}
+      </StackItem>
       {showAuthor ? (
         <StackItem>
           <Content component='small'>by {author}</Content>
@@ -211,7 +254,7 @@ const SubmissionsTable = () => {
         return submission.cid || '—';
       case 'status':
         return (
-          <Label isCompact color={statusColor[submission.status]}>
+          <Label isCompact color={submissionStatusColor[submission.status]}>
             {capitalize(submission.status)}
           </Label>
         );
@@ -221,6 +264,11 @@ const SubmissionsTable = () => {
             date={submission.created_at}
             author={submission.username}
             currentUsername={currentUsername}
+            adornment={
+              submission.retention?.warning ? (
+                <RetentionWarningIcon submission={submission} />
+              ) : undefined
+            }
           />
         );
       case 'submitted':

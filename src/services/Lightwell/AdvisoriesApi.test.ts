@@ -50,4 +50,16 @@ describe('getLightwellAdvisories', () => {
     expect(url.searchParams.has('cve_id')).toBe(false);
     expect(url.searchParams.has('name')).toBe(false);
   });
+
+  it('sends demo=true for demo repositories', async () => {
+    await getLightwellAdvisories({ package_name: 'org.json:json', demo: true });
+
+    expect(requestedUrl().searchParams.get('demo')).toBe('true');
+  });
+
+  it('omits demo when the caller does not request demo repositories', async () => {
+    await getLightwellAdvisories({ package_name: 'org.json:json', demo: false });
+
+    expect(requestedUrl().searchParams.has('demo')).toBe(false);
+  });
 });

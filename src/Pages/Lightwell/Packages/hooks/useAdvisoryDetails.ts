@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 
 import { LIGHTWELL_USE_MOCK } from 'Pages/Lightwell/constants';
+import { useLightwellDemo } from 'Pages/Lightwell/LightwellDemoContext';
 import { getMockAdvisoriesForLatestRelease } from 'Pages/Lightwell/mockAdvisories';
 import { useAdvisoryDetailsQuery } from 'services/Lightwell/AdvisoriesQueries';
 import { toAdvisoryDetails } from '../utils/advisories';
@@ -12,8 +13,10 @@ type AdvisoryDetailsOptions = {
 };
 
 export const useAdvisoryDetails = (cveId?: string, options?: AdvisoryDetailsOptions) => {
+  const isDemo = useLightwellDemo();
   const query = useAdvisoryDetailsQuery(cveId, {
     enabled: (options?.enabled ?? Boolean(cveId)) && !LIGHTWELL_USE_MOCK,
+    demo: isDemo,
   });
 
   const repository = options?.preferredRecord?.repository;

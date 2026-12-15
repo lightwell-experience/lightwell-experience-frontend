@@ -23,11 +23,8 @@ import { TrashIcon } from '@patternfly/react-icons/dist/esm/icons/trash-icon';
 import { createUseStyles } from 'react-jss';
 import { capitalize } from 'lodash';
 
-import { LwButton, LwTabs } from 'kit/components/primitives';
-import type {
-  ClearinghouseSubmissionFile,
-  SubmissionStatus,
-} from 'services/Lightwell/ClearinghouseApi';
+import { LwAlert, LwButton, LwTabs } from 'kit/components/primitives';
+import type { ClearinghouseSubmissionFile } from 'services/Lightwell/ClearinghouseApi';
 
 import { formatDateDDMMMYYYY } from '../../../../helpers';
 import { useSubmissionDetail } from '../hooks/useSubmissionDetail';
@@ -39,6 +36,11 @@ import SubmissionPackageSummary, { pluralizePackages } from './SubmissionPackage
 import SubmissionPackagesTable from './SubmissionPackagesTable';
 import SubmissionFindingsSummary from './SubmissionFindingsSummary';
 import ReproducerScanStatus from './ReproducerScanStatus';
+import {
+  retentionAlertCopy,
+  retentionInfoText,
+  submissionStatusColor,
+} from '../utils/submissionRetention';
 
 export type SubmissionDetailsProps = {
   /** The submission to render; the component fetches it itself. */
@@ -60,12 +62,6 @@ type ConfirmState = {
   confirmLabel: string;
   confirmVariant?: ButtonVariant;
   action: () => void;
-};
-
-const statusColor: Record<SubmissionStatus, 'blue' | 'green' | 'grey'> = {
-  pending: 'blue',
-  submitted: 'green',
-  processed: 'grey',
 };
 
 const useStyles = createUseStyles({
@@ -117,6 +113,12 @@ const useStyles = createUseStyles({
  * When the report has invalid packageurls and no reproducers yet, a warning
  * alert above the tabs explains the problem and offers to resend a corrected
  * report (which replaces this submission) or jump to the invalid packages.
+ *
+ * Retention: the backend's per-caller `retention.warning` shows as an inline
+ * warning / danger alert under the status row. Without a warning, processed and
+ * stale submissions show when their files will be deleted. Deleted submissions
+ * have no files or package rows left, so they show only the header and when
+ * the files were deleted — no tabs.
  *
  * On mount it also consumes any reproducer files handed over from the Submissions hero
  * (via PendingReproducersContext) and uploads them, showing skeleton rows.
@@ -191,7 +193,9 @@ const SubmissionDetails = ({
     );
   }
 
-  if (isError || !mainFile || !submission) {
+  const isDeleted = submission?.status === 'deleted';
+
+  if (isError || !submission || (!mainFile && !isDeleted)) {
     return <Alert variant='danger' isInline isPlain title='Could not load the submission' />;
   }
 
@@ -322,6 +326,11 @@ const SubmissionDetails = ({
 
   const showFooter = canDelete || canSubmit || canProcess || canDownload;
   const packageSummary = submission.package_summary;
+  const retentionWarning = submission.retention?.warning;
+  const retentionAlert = retentionWarning
+    ? retentionAlertCopy(retentionWarning, submission.status)
+    : undefined;
+  const retentionInfo = retentionInfoText(submission);
 
   const reproducersSection = (
     <>
@@ -385,9 +394,9 @@ const SubmissionDetails = ({
               justifyContent={{ default: 'justifyContentSpaceBetween' }}
             >
               <FlexItem>
-                <code>{mainFile.can_download ? mainFile.filename : submission.name}</code>
+                <code>{mainFile?.can_download ? mainFile.filename : submission.name}</code>
               </FlexItem>
-              {mainFile.can_download ? (
+              {mainFile?.can_download ? (
                 <FlexItem>
                   <LwButton
                     variant='plain'
@@ -407,7 +416,7 @@ const SubmissionDetails = ({
                 <Content component='small'>Status:</Content>
               </FlexItem>
               <FlexItem>
-                <Label isCompact color={statusColor[submission.status]}>
+                <Label isCompact color={submissionStatusColor[submission.status]}>
                   {capitalize(submission.status)}
                 </Label>
               </FlexItem>
@@ -418,6 +427,25 @@ const SubmissionDetails = ({
               ) : null}
             </Flex>
           </StackItem>
+
+          {retentionWarning ? (
+            <StackItem>
+              <LwAlert
+                variant={retentionWarning.level === 'critical' ? 'danger' : 'warning'}
+                isInline
+                title={retentionAlert?.title}
+                ouiaId='submission-retention-alert'
+              >
+                {retentionAlert?.body}
+              </LwAlert>
+            </StackItem>
+          ) : retentionInfo ? (
+            <StackItem>
+              <Content component='small' data-ouia-component-id='submission-retention-info'>
+                {retentionInfo}
+              </Content>
+            </StackItem>
+          ) : null}
 
           {submission.findings_summary?.total ? (
             <StackItem>
@@ -462,11 +490,13 @@ const SubmissionDetails = ({
             </StackItem>
           ) : null}
 
-          <StackItem>
-            <Divider />
-          </StackItem>
+          {isDeleted ? null : (
+            <StackItem>
+              <Divider />
+            </StackItem>
+          )}
 
-          {packageSummary ? (
+          {isDeleted ? null : packageSummary ? (
             <StackItem>
               <LwTabs
                 activeKey={currentTab}

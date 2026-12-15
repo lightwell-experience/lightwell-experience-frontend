@@ -625,3 +625,145 @@ describe('SubmissionDetails resend', () => {
     expect(screen.getByTestId('packages-table')).toHaveAttribute('data-validity', 'invalid');
   });
 });
+
+describe('SubmissionDetails retention', () => {
+  const retention = {
+    files_deleted_at: '2026-12-11T10:00:00Z',
+    expires_at: '2027-01-18T10:00:00Z',
+  };
+  const withSubmission = (submission: Record<string, unknown>, overrides = {}) =>
+    mockedHook.mockReturnValue(
+      buildHook({ submission: { ...buildHook().submission, ...submission }, ...overrides }),
+    );
+
+  it('warns a customer about the submit deadline', () => {
+    withSubmission({
+      retention: {
+        ...retention,
+        stale_at: '2026-12-04T10:00:00Z',
+        warning: {
+          level: 'warning',
+          reason: 'submit_deadline',
+          at: '2026-12-04T10:00:00Z',
+          days_remaining: 12,
+        },
+      },
+    });
+    render(<SubmissionDetails uuid='sub-1' />);
+
+    const alert = screen.getByTestId('submission-retention-alert');
+    expect(alert).toHaveClass('pf-m-warning');
+    expect(alert).toHaveTextContent('Submit within 12 days');
+    expect(alert).toHaveTextContent(
+      'If this submission is not submitted by 04 Dec 2026, it becomes stale',
+    );
+    expect(screen.queryByTestId('submission-retention-info')).not.toBeInTheDocument();
+  });
+
+  it('turns the alert red when the warning is critical', () => {
+    withSubmission({
+      retention: {
+        ...retention,
+        warning: {
+          level: 'critical',
+          reason: 'submit_deadline',
+          at: '2026-12-04T10:00:00Z',
+          days_remaining: 1,
+        },
+      },
+    });
+    render(<SubmissionDetails uuid='sub-1' />);
+
+    const alert = screen.getByTestId('submission-retention-alert');
+    expect(alert).toHaveClass('pf-m-danger');
+    expect(alert).toHaveTextContent('Submit within 1 day');
+  });
+
+  it('warns a customer when the files of a stale submission are about to be deleted', () => {
+    withSubmission({
+      status: 'stale',
+      retention: {
+        ...retention,
+        warning: {
+          level: 'critical',
+          reason: 'files_deletion',
+          at: '2026-12-11T10:00:00Z',
+          days_remaining: 3,
+        },
+      },
+    });
+    render(<SubmissionDetails uuid='sub-1' />);
+
+    const alert = screen.getByTestId('submission-retention-alert');
+    expect(alert).toHaveTextContent('Files will be deleted in 3 days');
+    expect(alert).toHaveTextContent('was not submitted within 45 days');
+    // The alert already carries the date, so the info line is not repeated.
+    expect(screen.queryByTestId('submission-retention-info')).not.toBeInTheDocument();
+  });
+
+  it('warns a TAM about the storage retention of a submitted submission', () => {
+    withSubmission({
+      status: 'submitted',
+      retention: {
+        ...retention,
+        warning: {
+          level: 'warning',
+          reason: 'files_deletion',
+          at: '2027-01-18T10:00:00Z',
+          days_remaining: 10,
+        },
+      },
+    });
+    render(<SubmissionDetails uuid='sub-1' />);
+
+    expect(screen.getByTestId('submission-retention-alert')).toHaveTextContent(
+      'Download or process this submission before 18 Jan 2027',
+    );
+  });
+
+  it('shows when a processed submission will be deleted', () => {
+    withSubmission({ status: 'processed', retention });
+    render(<SubmissionDetails uuid='sub-1' />);
+
+    expect(screen.getByTestId('submission-retention-info')).toHaveTextContent(
+      'Files and package details will be deleted on 11 Dec 2026.',
+    );
+    expect(screen.queryByTestId('submission-retention-alert')).not.toBeInTheDocument();
+  });
+
+  it('shows no retention line for a pending submission without a warning', () => {
+    withSubmission({ retention: { ...retention, stale_at: '2026-12-04T10:00:00Z' } });
+    render(<SubmissionDetails uuid='sub-1' />);
+
+    expect(screen.queryByTestId('submission-retention-info')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('submission-retention-alert')).not.toBeInTheDocument();
+  });
+
+  it('shows a deleted submission without files, tabs or a load error', () => {
+    withSubmission(
+      {
+        status: 'deleted',
+        package_summary: { total: 3, invalid_purls: 0, ecosystems: [] },
+        retention: { ...retention, deleted_at: '2026-12-12T03:00:00Z' },
+      },
+      {
+        mainFile: undefined,
+        reproducerFiles: [],
+        canAddReproducers: false,
+        canDelete: false,
+        canSubmit: false,
+        canDownload: false,
+      },
+    );
+    render(<SubmissionDetails uuid='sub-1' />);
+
+    expect(screen.queryByText(/Could not load the submission/i)).not.toBeInTheDocument();
+    expect(screen.getByText('RHOSE-4.9.json')).toBeInTheDocument();
+    expect(screen.getByText('Deleted')).toBeInTheDocument();
+    expect(screen.getByTestId('submission-retention-info')).toHaveTextContent(
+      'Files and package details were deleted on 12 Dec 2026.',
+    );
+    expect(screen.queryByRole('tab')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Reproducers/)).not.toBeInTheDocument();
+  });
+});

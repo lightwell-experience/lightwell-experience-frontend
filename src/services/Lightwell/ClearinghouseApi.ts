@@ -4,7 +4,42 @@ import { Links, Meta } from './types';
 
 export const CLEARINGHOUSE_SUBMISSIONS_PATH = '/api/lightwell/v0.1/clearinghouse/submissions';
 
-export type SubmissionStatus = 'pending' | 'submitted' | 'processed';
+// `stale`: a pending submission that was not submitted within the submit window.
+// `deleted`: its files and parsed packages were removed after retention ended; the
+// submission itself is kept, and submitted_at / processed_at show how far it got.
+export type SubmissionStatus = 'pending' | 'submitted' | 'processed' | 'stale' | 'deleted';
+
+export type ClearinghouseRetentionWarningLevel = 'warning' | 'critical';
+
+// `submit_deadline` counts down to retention.stale_at; `files_deletion` counts down
+// to retention.files_deleted_at or retention.expires_at.
+export type ClearinghouseRetentionWarningReason = 'submit_deadline' | 'files_deletion';
+
+// Retention warning for the caller, computed by the backend. Customers are warned
+// about the submit deadline of a pending submission and the files deletion of a
+// stale one; clearinghouse read users about the storage retention of a submitted one.
+export type ClearinghouseRetentionWarning = {
+  level: ClearinghouseRetentionWarningLevel;
+  reason: ClearinghouseRetentionWarningReason;
+  // The time the warning counts down to.
+  at: string;
+  // Days until `at`, rounded up. Zero once `at` has passed.
+  days_remaining: number;
+};
+
+export type ClearinghouseRetention = {
+  // When a pending submission becomes stale if not submitted. Only while pending.
+  stale_at?: string;
+  // When files and parsed packages will be (or were) deleted if the status does not
+  // change. Deletion runs periodically, so it can happen a few hours later.
+  files_deleted_at: string;
+  // When storage retention deletes the files whatever the status.
+  expires_at: string;
+  // When files and parsed packages were deleted. Only when status is `deleted`.
+  deleted_at?: string;
+  // Absent when there is nothing to warn this caller about.
+  warning?: ClearinghouseRetentionWarning;
+};
 
 export type ClearinghouseSubmissionFile = {
   uuid: string;
@@ -68,6 +103,9 @@ export type ClearinghouseSubmission = {
   // positives and zero does not prove the report holds no sensitive data.
   // Absent for submissions created before the backend started scanning.
   findings_summary?: ClearinghouseFindingsSummary;
+  // When the submission's files are deleted, and the warning to show the caller.
+  // Optional so the UI tolerates a backend that does not send it yet.
+  retention?: ClearinghouseRetention;
 };
 
 export type ClearinghouseFindingsSummary = {

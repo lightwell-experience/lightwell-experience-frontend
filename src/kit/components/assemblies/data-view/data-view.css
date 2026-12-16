@@ -56,6 +56,34 @@
 }
 
 /*
+ * The table scrolls here and never widens the page. `overflow` alone does not stop a
+ * wide table's min-content from reaching the console's page grid, which then grows
+ * past the viewport. Size containment takes the wrapper out of that sum; it fills
+ * its parent and scrolls what does not fit.
+ */
+.lw-c-data-view .pf-v6-c-scroll-outer-wrapper {
+  contain: inline-size;
+}
+
+/*
+ * PF draws a bottom border under every row. The last row's border would sit on the
+ * edge below the table (the pagination divider, or nothing when pagination is hidden),
+ * doubling or dangling, so the table ends at its last row's content.
+ */
+.lw-c-data-view .pf-v6-c-table__tr:last-child {
+  border-bottom: none;
+}
+
+/*
+ * Labels keep their own width. Below the grid breakpoint PF stacks each row and makes every
+ * cell a grid, which stretches a label across the full width (Security level). In the table
+ * layout cells are table cells, where `justify-self` has no effect, so no breakpoint is needed.
+ */
+.lw-c-data-view .pf-v6-c-table .pf-v6-c-label {
+  justify-self: start;
+}
+
+/*
  * The table never narrows below its scroll wrapper. Scoped to the wrapper's
  * direct child so a table nested in an expanded row (which has its own wrapper)
  * is sized by that wrapper, not the outer one.
@@ -86,4 +114,52 @@
  */
 .lw-c-data-view-card {
   overflow: initial;
+}
+
+/* Record cells (D31) ------------------------------------------------------- */
+
+/* Value + secondary line (`detail`). */
+.lw-c-data-view__cell-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--pf-t--global--spacer--md);
+}
+
+/* `detail`: a ceiling so a long value can't widen its column (the table is
+ * max-content when sticky). Two lines, then ellipsis; the tooltip carries the
+ * full text. */
+.lw-c-data-view__detail {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  max-width: 22.5rem;
+  min-width: 0;
+  font-size: var(--pf-t--global--font--size--body--sm);
+  color: var(--pf-t--global--text--color--subtle);
+}
+
+/* A text value with its status label beside it (`status` column field). */
+.lw-c-data-view__cell-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pf-t--global--spacer--sm);
+  white-space: nowrap;
+}
+
+/* `link` cells: the link text is the row's primary value, so it reads bold. */
+.lw-c-data-view__link {
+  font-weight: var(--pf-t--global--font--weight--body--bold);
+}
+
+/* `icon`: the registry glyph keeps its size when the cell wraps. */
+.lw-c-data-view__cell-icon {
+  flex-shrink: 0;
+}
+
+/* `switch` control while busy: a switch-sized placeholder, so the row height holds. */
+.lw-c-data-view__switch-skeleton {
+  --pf-v6-c-skeleton--Width: 2.5rem;
+  --pf-v6-c-skeleton--Height: 1.5rem;
 }

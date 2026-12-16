@@ -265,6 +265,7 @@ const PackagesTable = () => {
   const [perPage, setPerPage] = useState(storedPerPage);
 
   const [expandedPackages, setExpandedPackages] = useState<Set<string>>(new Set());
+  const [isConnectOpen, setIsConnectOpen] = useState(false);
   const useMock = LIGHTWELL_USE_MOCK;
 
   const {
@@ -470,7 +471,16 @@ const PackagesTable = () => {
             />
             <PageChromeSlotFooter>
               <LwButtonGroup>
+                <LwButton
+                  onClick={() => setIsConnectOpen(true)}
+                  variant='secondary'
+                  icon={<CodeIcon />}
+                >
+                  Connect
+                </LwButton>
                 <ConnectRepositoryModal
+                  isOpen={isConnectOpen}
+                  onClose={() => setIsConnectOpen(false)}
                   repository={{
                     uuid: repository.uuid,
                     name: repository.name,
@@ -480,11 +490,7 @@ const PackagesTable = () => {
                     content_type: repository.content_type,
                     security_level: repository.security_level,
                   }}
-                >
-                  <LwButton variant='secondary' icon={<CodeIcon />}>
-                    Connect
-                  </LwButton>
-                </ConnectRepositoryModal>
+                />
                 <LwClipboardCopy isCode>
                   {repository.content_type === 'python'
                     ? formatPythonDisplayUrl(repository.published_distribution_url || '')

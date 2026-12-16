@@ -8,7 +8,7 @@ import * as useLatestReleaseFixesModule from '../hooks/useLatestReleaseFixes';
 // Mock the dependencies
 jest.mock('../../Repositories/components/ConnectRepositoryModal', () => ({
   __esModule: true,
-  default: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+  default: () => null,
 }));
 
 jest.mock('../components/LatestReleaseFixes', () => ({

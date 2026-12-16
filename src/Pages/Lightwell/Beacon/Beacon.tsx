@@ -390,7 +390,7 @@ const Beacon = () => {
   const dataViewColumns: LwDataViewTh[] = useMemo(
     () =>
       visibleColumns.map((column) => ({
-        cell: column.title,
+        header: column.title,
         props: {
           ...getVulnerabilityTableCellProps(column.key),
           isSortable: column.key in SERVER_SORT_FIELDS,
@@ -421,7 +421,7 @@ const Beacon = () => {
     () =>
       columns.map((column) => ({
         key: column.key,
-        cell: column.title,
+        header: column.title,
         isShown: column.isShown,
         isShownByDefault: column.isShownByDefault,
         props: getVulnerabilityTableCellProps(column.key),
@@ -465,7 +465,7 @@ const Beacon = () => {
         rows: packageRows.map(({ id, summary }) => ({
           id,
           row: visiblePackageColumns.map((column) => ({
-            props: { dataLabel: String(column.cell) },
+            props: { dataLabel: String(column.header) },
             cell:
               column.key === 'package' ? (
                 <LwButton
@@ -893,9 +893,9 @@ const Beacon = () => {
                               // A package with no fixed release has nothing to put
                               // here — drop the row rather than print a bare term.
                               (key === 'publishedVersions' && selectedPackage.hasPublishedVersion),
-                          ).map(({ key, cell }) => (
+                          ).map(({ key, header }) => (
                             <DescriptionListGroup key={key}>
-                              <DescriptionListTerm>{cell}</DescriptionListTerm>
+                              <DescriptionListTerm>{header}</DescriptionListTerm>
                               <DescriptionListDescription>
                                 {selectedPackage.summary[key]}
                               </DescriptionListDescription>

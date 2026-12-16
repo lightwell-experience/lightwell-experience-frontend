@@ -12,6 +12,7 @@ import {
 } from 'testingHelpers';
 import { ContentItem } from 'services/Content/ContentApi';
 import { getSlugFromRepositoryName } from '../helpers';
+import { lightwellReposPerPageKey } from '../constants';
 import { useLightwellNotificationPrefs } from './hooks/useLightwellNotificationPrefs';
 import { useLightwellNavigateTo } from '../../../Hooks/Lightwell/navigation/useLightwellNavigateTo';
 import { useLightwellRepoNotifications } from './hooks/useLightwellRepoNotifications';
@@ -136,9 +137,10 @@ it('renders with a single repository', async () => {
       'Maven artifacts rebuilt from source by Red Hat. Verified end-to-end with no modifications.',
     ),
   ).toBeInTheDocument();
-  expect(await screen.findByText('Java')).toBeInTheDocument();
-  expect(await screen.findByText('1')).toBeInTheDocument();
-  expect(await screen.findByText('3')).toBeInTheDocument();
+  const row = screen.getByText('Java Validated').closest('tr') as HTMLElement;
+  expect(within(row).getByText('Java')).toBeInTheDocument();
+  expect(within(row).getByText('1')).toBeInTheDocument();
+  expect(within(row).getByText('3')).toBeInTheDocument();
 });
 
 it('shows a loading skeleton while repositories are loading', () => {
@@ -279,7 +281,57 @@ it('renders connect action for each repository', async () => {
 
   renderRepositoriesTable();
 
-  expect(await screen.findByText('Connect to Java Validated')).toBeInTheDocument();
+  const connect = await screen.findByRole('button', { name: 'Connect to Java Validated' });
+  expect(connect).toHaveTextContent('Connect');
+  expect(connect).toHaveAttribute('aria-haspopup', 'dialog');
+});
+
+it('opens the connect dialog for the repository whose Connect link is clicked', async () => {
+  const user = userEvent.setup();
+  (useContentListQuery as jest.Mock).mockImplementation(() => ({
+    isLoading: false,
+    data: {
+      data: [defaultLightwellContentItem],
+      meta: { count: 1, limit: 20, offset: 0 },
+    },
+  }));
+
+  renderRepositoriesTable();
+
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  await user.click(await screen.findByRole('button', { name: 'Connect to Java Validated' }));
+
+  const dialog = await screen.findByRole('dialog', { name: 'Connect to Java Validated' });
+  await user.click(within(dialog).getByRole('button', { name: /close/i }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+});
+
+it('remembers the chosen rows per page', async () => {
+  const user = userEvent.setup();
+  localStorage.setItem(lightwellReposPerPageKey, '10');
+  // More than one page, so the kit shows pagination.
+  const repositories = Array.from({ length: 11 }, (_, index) => ({
+    ...defaultLightwellContentItem,
+    uuid: `${defaultLightwellContentItem.uuid}-${index}`,
+  }));
+  (useContentListQuery as jest.Mock).mockImplementation(() => ({
+    isLoading: false,
+    data: {
+      data: repositories,
+      meta: { count: repositories.length, limit: 20, offset: 0 },
+    },
+  }));
+
+  renderRepositoriesTable();
+
+  await screen.findAllByText('Java Validated');
+  // PF names the per-page toggle by its range ("1 - 10 of 11").
+  const [perPageToggle] = screen.getAllByRole('button', { name: /1 - 10 of 11/ });
+  await user.click(perPageToggle);
+  await user.click(await screen.findByText('20 per page'));
+
+  expect(localStorage.getItem(lightwellReposPerPageKey)).toBe('20');
+  localStorage.removeItem(lightwellReposPerPageKey);
 });
 
 it('renders validated and remediated security level labels', async () => {
@@ -378,7 +430,10 @@ it('shows notification column and modal when user has stored notification prefer
   renderRepositoriesTable();
 
   expect(await screen.findByRole('columnheader', { name: 'Email alerts' })).toBeInTheDocument();
-  expect(screen.getByText('N/A')).toBeInTheDocument();
+  // Validated repositories send no alerts: the kit's empty value, no switch.
+  const row = screen.getByText('Java Validated').closest('tr') as HTMLElement;
+  expect(within(row).queryByRole('switch')).not.toBeInTheDocument();
+  expect(within(row).getByText('—')).toBeInTheDocument();
 
   const notificationsButton = screen.getByRole('button', { name: 'Notification preferences' });
   expect(notificationsButton).toBeEnabled();

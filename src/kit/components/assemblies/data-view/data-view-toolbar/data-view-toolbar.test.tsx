@@ -159,10 +159,10 @@ describe('panel toggle', () => {
 
 describe('manageColumns', () => {
   const tableProps = {
-    columns: [{ cell: 'Name' }],
+    columns: [{ header: 'Name' }],
     rows: [{ id: '1', row: [{ cell: 'Row' }] }],
     manageColumns: {
-      columns: [{ cell: 'Name', key: 'name', isShown: true, isShownByDefault: true }],
+      columns: [{ header: 'Name', key: 'name', isShown: true, isShownByDefault: true }],
       onApply: jest.fn(),
       onReset: jest.fn(),
     },

@@ -22,19 +22,24 @@ export const submissionStatusColor: Record<SubmissionStatus, 'blue' | 'green' | 
   deleted: 'grey',
 };
 
-const inDays = (days: number) => {
-  if (days <= 0) return 'today';
-  return `in ${days} ${days === 1 ? 'day' : 'days'}`;
-};
+const inDays = (days: number) => `in ${days} ${days === 1 ? 'day' : 'days'}`;
+
+/**
+ * The backend rounds `days_remaining` up, so it is 0 only once `at` has passed:
+ * the deadline is over, but the periodic cleanup has not changed the status yet.
+ */
+const isPastDue = ({ days_remaining }: ClearinghouseRetentionWarning) => days_remaining <= 0;
 
 /** Short countdown for the table status cell, e.g. "Becomes stale in 5 days". */
-export const retentionCountdownText = ({
-  reason,
-  days_remaining,
-}: ClearinghouseRetentionWarning) =>
-  reason === 'submit_deadline'
-    ? `Becomes stale ${inDays(days_remaining)}`
-    : `Files deleted ${inDays(days_remaining)}`;
+export const retentionCountdownText = (warning: ClearinghouseRetentionWarning) => {
+  const pastDue = isPastDue(warning);
+  if (warning.reason === 'submit_deadline') {
+    return pastDue
+      ? 'Submission deadline passed'
+      : `Becomes stale ${inDays(warning.days_remaining)}`;
+  }
+  return pastDue ? 'Files due for deletion' : `Files deleted ${inDays(warning.days_remaining)}`;
+};
 
 /** Title and body for the drawer's retention alert. */
 export const retentionAlertCopy = (
@@ -43,15 +48,22 @@ export const retentionAlertCopy = (
 ): { title: string; body: string } => {
   const date = formatDateDDMMMYYYY(warning.at);
   const days = warning.days_remaining;
+  const pastDue = isPastDue(warning);
 
   if (warning.reason === 'submit_deadline') {
+    if (pastDue) {
+      return {
+        title: 'Submission deadline passed',
+        body: `This submission was not submitted by ${date} and can no longer be submitted. Its files are deleted ${PURGE_GRACE_DAYS} days later.`,
+      };
+    }
     return {
-      title: days <= 0 ? 'Submit today' : `Submit within ${days} ${days === 1 ? 'day' : 'days'}`,
+      title: `Submit within ${days} ${days === 1 ? 'day' : 'days'}`,
       body: `If this submission is not submitted by ${date}, it becomes stale and can no longer be submitted. Its files are deleted ${PURGE_GRACE_DAYS} days later.`,
     };
   }
 
-  const title = `Files will be deleted ${inDays(days)}`;
+  const title = pastDue ? 'Files are due for deletion' : `Files will be deleted ${inDays(days)}`;
   if (status === 'stale') {
     return {
       title,

@@ -1,7 +1,8 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import axios from 'axios';
 
-import { ReactQueryTestWrapper } from 'testingHelpers';
+import { queryClient, ReactQueryTestWrapper } from 'testingHelpers';
+import { CLEARINGHOUSE_SUBMISSIONS_KEY } from 'services/Lightwell/ClearinghouseQueries';
 import { useSubmissions } from './useSubmissions';
 
 const mockNotify = jest.fn();
@@ -59,6 +60,22 @@ describe('useSubmissions', () => {
     expect(post).toHaveBeenCalledTimes(1);
     expect(result.current.createdUuid).toBe('sub-1');
     expect(mockNotify).toHaveBeenCalledWith(expect.objectContaining({ variant: 'success' }));
+  });
+
+  it('refetches the submissions list as soon as the submission is created', async () => {
+    const post = jest.spyOn(axios, 'post').mockResolvedValue({ data: createdSubmission });
+    const invalidate = jest.spyOn(queryClient, 'invalidateQueries');
+    const { result } = renderSubmissions();
+
+    act(() => {
+      result.current.onDropAccepted([jsonFile()]);
+    });
+
+    await waitFor(() => expect(result.current.step).toBe('detail'));
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: [CLEARINGHOUSE_SUBMISSIONS_KEY] });
+
+    invalidate.mockRestore();
+    post.mockRestore();
   });
 
   it('never renders "undefined" in the success toast when the author is missing', async () => {

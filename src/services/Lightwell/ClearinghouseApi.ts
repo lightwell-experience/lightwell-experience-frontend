@@ -12,7 +12,7 @@ export type SubmissionStatus = 'pending' | 'submitted' | 'processed' | 'stale' |
 export type ClearinghouseRetentionWarningLevel = 'warning' | 'critical';
 
 // `submit_deadline` counts down to retention.stale_at; `files_deletion` counts down
-// to retention.files_deleted_at or retention.expires_at.
+// to retention.files_deletion_at or retention.expires_at.
 export type ClearinghouseRetentionWarningReason = 'submit_deadline' | 'files_deletion';
 
 // Retention warning for the caller, computed by the backend. Customers are warned
@@ -32,7 +32,7 @@ export type ClearinghouseRetention = {
   stale_at?: string;
   // When files and parsed packages will be (or were) deleted if the status does not
   // change. Deletion runs periodically, so it can happen a few hours later.
-  files_deleted_at: string;
+  files_deletion_at: string;
   // When storage retention deletes the files whatever the status.
   expires_at: string;
   // When files and parsed packages were deleted. Only when status is `deleted`.

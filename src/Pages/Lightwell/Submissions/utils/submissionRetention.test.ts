@@ -76,7 +76,7 @@ describe('retentionAlertCopy', () => {
 
 describe('retentionInfoText', () => {
   const retention = {
-    files_deleted_at: '2026-12-11T10:00:00Z',
+    files_deletion_at: '2026-12-11T10:00:00Z',
     expires_at: '2027-01-18T10:00:00Z',
   };
 

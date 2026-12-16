@@ -84,11 +84,11 @@ export const retentionAlertCopy = (
 export const retentionInfoText = ({ status, retention }: ClearinghouseSubmission) => {
   if (!retention) return undefined;
   if (status === 'deleted') {
-    const deletedAt = retention.deleted_at ?? retention.files_deleted_at;
+    const deletedAt = retention.deleted_at ?? retention.files_deletion_at;
     return `Files and package details were deleted on ${formatDateDDMMMYYYY(deletedAt)}.`;
   }
   if (status === 'processed' || status === 'stale') {
-    return `Files and package details will be deleted on ${formatDateDDMMMYYYY(retention.files_deleted_at)}.`;
+    return `Files and package details will be deleted on ${formatDateDDMMMYYYY(retention.files_deletion_at)}.`;
   }
   return undefined;
 };

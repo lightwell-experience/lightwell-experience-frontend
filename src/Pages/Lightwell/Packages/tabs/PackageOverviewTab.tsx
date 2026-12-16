@@ -79,6 +79,7 @@ const PackageOverviewTab = ({
   );
 
   const [activeTabKey, setActiveTabKey] = useState(tabs[0]?.eventKey ?? '');
+  const [isConnectOpen, setIsConnectOpen] = useState(false);
 
   const showLatestReleaseFixes =
     hasRelease && Boolean(latestRelease) && repository?.security_level === 'remediated';
@@ -170,7 +171,12 @@ const PackageOverviewTab = ({
           {repository ? (
             <span>
               First,{' '}
+              <Button onClick={() => setIsConnectOpen(true)} variant='link' isInline>
+                {configureBuildToolText}
+              </Button>
               <ConnectRepositoryModal
+                isOpen={isConnectOpen}
+                onClose={() => setIsConnectOpen(false)}
                 repository={{
                   uuid: repository.uuid,
                   name: repository.name,
@@ -178,11 +184,7 @@ const PackageOverviewTab = ({
                   content_type: repository.content_type,
                   security_level: repository.security_level,
                 }}
-              >
-                <Button variant='link' isInline>
-                  {configureBuildToolText}
-                </Button>
-              </ConnectRepositoryModal>{' '}
+              />{' '}
               to use this repository.
             </span>
           ) : (

@@ -1,0 +1,530 @@
+/**
+ * `LwDataView` record items (D31): builds each cell from `item[column.key]` by the
+ * column's `cell` spec (value `type`, or a `control`). Internal to the data-view unit — pages pass `items` + `columns`.
+ */
+import {
+  DescriptionList,
+  DescriptionListDescription,
+  DescriptionListGroup,
+  DescriptionListTerm,
+} from '@patternfly/react-core';
+import RhUiQuestionMarkCircleIcon from '@patternfly/react-icons/dist/esm/icons/rh-ui-question-mark-circle-icon';
+import type { TdProps, ThProps } from '@patternfly/react-table';
+import type { ComponentType, ReactNode } from 'react';
+
+import {
+  componentsConfig,
+  getLwDataViewDefaults,
+  getLwEcosystemIcon,
+  toLwStatus,
+} from 'kit/components/components.config';
+import { LwButton } from 'kit/components/primitives/button/button';
+import { LwIcon } from 'kit/components/primitives/icon/icon';
+import { LwLabel } from 'kit/components/primitives/label/label';
+import type { LwPopoverProps } from 'kit/components/primitives/popover/popover';
+import { LwSkeleton } from 'kit/components/primitives/skeleton/skeleton';
+import { LwSwitch } from 'kit/components/primitives/switch/switch';
+import { LwTooltip } from 'kit/components/primitives/tooltip/tooltip';
+
+export type LwDataViewCellType = 'text' | 'number' | 'statusLabel' | 'link';
+
+/** Popover content a record supplies for a column's status label (`popover` field). */
+export type LwDataViewStatusPopover = Omit<LwPopoverProps, 'hasTrigger'>;
+
+/** A record: display values keyed by column `key`, plus a stable `id`. */
+export type LwDataViewItem = { id: string } & Record<string, unknown>;
+
+/**
+ * What activating a `link` opens — it decides the link's ARIA, not its look.
+ * Unset: navigation (no extra ARIA). `'drawer'`: `aria-expanded` from `selectedItemId`.
+ * `'dialog'`: `aria-haspopup="dialog"`. Opening something requires `label` (the
+ * record field with the accessible name), so "Connect" never ships unqualified.
+ */
+export type LwDataViewLinkOpens =
+  { opens?: undefined; label?: string } | { opens: 'drawer' | 'dialog'; label: string };
+
+/**
+ * Header help for a column: a sentence, or term / description pairs (e.g. what each
+ * security level means). Plain data, so a column catalog stays a `.ts` file.
+ */
+export type LwDataViewColumnHelp = string | { term: string; description: string }[];
+
+/**
+ * A **value cell**: the record's value for the column (`item[key]`), rendered by `type`
+ * (default text). The other string fields name more record fields: `detail` (secondary
+ * line), `status` (label after the value), `icon` (raw
+ * ecosystem value; its registry icon shows before the value), `popover` (content for the
+ * status label), `label` (accessible name for a `link`).
+ */
+export type LwDataViewValueCell = {
+  type?: LwDataViewCellType;
+  detail?: string;
+  status?: string;
+  icon?: string;
+  popover?: string;
+  /** A control under the value and its detail, in the same cell. */
+  action?: LwDataViewAction;
+  control?: undefined;
+} & LwDataViewLinkOpens;
+
+/**
+ * A **control**: an affordance the column defines (same text and rules on every row),
+ * not a value the record holds. The record supplies only per-row facts — the accessible
+ * name, a switch's on / off, whether this row's control is busy or disabled. String
+ * fields name record fields (as everywhere in D31); `text` and `is*` are literal.
+ *
+ * - `link` — activates `onItemSelect(item, key)`; `opens` sets its ARIA, and opening
+ *   something requires `label` (the record field with the accessible name).
+ * - `button` — a small secondary `LwButton`; its text is the record's `label` field;
+ *   activates `onItemSelect(item, key)`; `opens` sets its ARIA.
+ * - `switch` — record value `true` / `false` (empty → `—`, no switch); `onItemToggle`.
+ */
+export type LwDataViewControl =
+  | {
+      kind: 'link';
+      text: string;
+      opens: 'drawer' | 'dialog';
+      label: string;
+    }
+  | { kind: 'link'; text: string; opens?: undefined; label?: string }
+  | {
+      kind: 'button';
+      /** Record field: the button's text, which is also its accessible name ("Connect to Java Remediated"). */
+      label: string;
+      opens?: 'drawer' | 'dialog';
+      /** Glyph before the text — an icon component (e.g. PF `CodeIcon`). */
+      icon?: ComponentType;
+    }
+  | {
+      kind: 'switch';
+      label: string;
+      /** Literal: every row's switch is loading (skeleton). */
+      isBusy?: boolean;
+      /** Literal: every row's switch is disabled. */
+      isDisabled?: boolean;
+      /** Record field: `true` while this row's value loads (skeleton). */
+      busy?: string;
+      /** Record field: `true` disables this row's switch. */
+      disabled?: string;
+    };
+
+/**
+ * A control inside a value cell, on its own line under the value and its detail (e.g.
+ * Connect under a repository name). `key` is what `onItemSelect` / `onItemToggle` report,
+ * so it stays distinct from the cell's own link.
+ */
+export type LwDataViewAction = LwDataViewControl & { key: string };
+
+/** A **control cell** — the column's `control`, shown on every row. */
+export type LwDataViewControlCell = { control: LwDataViewControl };
+
+/** What each row shows for a column: a value cell (default: text of `item[key]`) or a control cell. */
+export type LwDataViewCell = LwDataViewValueCell | LwDataViewControlCell;
+
+/**
+ * `LwDataView` column. `header` is the column header; `cell` is what each row shows.
+ * `props` are PF `Th` props plus a Lightwell-owned `isSortable` opt-in. Columns are
+ * **not** sortable by default — a half-working sort (client-side only, against a
+ * server-paginated dataset) silently produces wrong cross-page ordering. Set
+ * `props.isSortable: true` only once the call site can guarantee correct ordering —
+ * a fully resident dataset, or an `onSortChange` wired to re-fetch sorted data.
+ */
+export type LwDataViewTh = {
+  /** Header content (PF `Th` children); a string also names the column for help and stacked layouts. */
+  header: ReactNode;
+  /**
+   * Stable identifier: the record field for `items` (D31), and the
+   * `manageColumns.columns` correlation key.
+   */
+  key?: string;
+  /** What each row shows (with `items`). Default: the record's value as text. */
+  cell?: LwDataViewCell;
+  /** Header help (sentence or term / description pairs), shown from a help button in the header. */
+  help?: LwDataViewColumnHelp;
+  /** Pin from the start edge; the kit computes offsets and the trailing border. */
+  isSticky?: boolean;
+  /** `false` → skipped (with `items`), so one catalog can feed `columns` and `manageColumns`. */
+  isShown?: boolean;
+  props?: ThProps & {
+    /**
+     * `true` opts this column in to automatic sort injection. Omit (or `false`) to
+     * leave the header unsortable. Stripped before PF sees the column definition.
+     */
+    isSortable?: boolean;
+  };
+};
+
+/** The column's value cell, or `undefined` for a control cell. */
+const valueCellOf = (column: LwDataViewTh): LwDataViewValueCell | undefined =>
+  column.cell?.control ? undefined : ((column.cell ?? {}) as LwDataViewValueCell);
+
+export type LwDataViewItemSelect<T extends LwDataViewItem> = {
+  /** `link` cells and controls: the record and the column `key` of the activated link. */
+  onItemSelect?: (item: T, key: string) => void;
+  isItemSelectable?: (item: T) => boolean;
+  selectedItemId?: string;
+  /** `switch` controls: the record, the new state and the column `key`. */
+  onItemToggle?: (item: T, checked: boolean, key: string) => void;
+};
+
+const EMPTY = '—';
+const STATUS_ORDER = Object.keys(componentsConfig.status);
+
+const isEmpty = (value: unknown): boolean =>
+  value == null || value === '' || (Array.isArray(value) && value.length === 0);
+
+const text = (value: unknown): string => (isEmpty(value) ? EMPTY : String(value));
+
+const statusRank = (value: unknown): number => {
+  const status = typeof value === 'string' ? toLwStatus(value) : undefined;
+  return status ? STATUS_ORDER.indexOf(status) : STATUS_ORDER.length;
+};
+
+/** Values a column's decoration fields (`icon`, `status`, `popover`, `detail`) read off a record. */
+type CellDecoration = {
+  /** Rendered control for the cell's `action`, last in the stack. */
+  action?: ReactNode;
+  detail?: unknown;
+  status?: unknown;
+  icon?: unknown;
+  popover?: unknown;
+};
+
+/** The value, its secondary line (clamped, full text in a tooltip) and its action, stacked. */
+const withDetail = (main: ReactNode, detail: unknown, action?: ReactNode): ReactNode =>
+  isEmpty(detail) && action == null ? (
+    main
+  ) : (
+    <span className='lw-c-data-view__cell-stack'>
+      {main}
+      {isEmpty(detail) ? null : (
+        <LwTooltip content={String(detail)}>
+          <span className='lw-c-data-view__detail' tabIndex={0}>
+            {String(detail)}
+          </span>
+        </LwTooltip>
+      )}
+      {action}
+    </span>
+  );
+
+/** Types whose renderer stacks `detail` (and `action`) itself. */
+const STACKING_TYPES = new Set<LwDataViewCellType | undefined>([
+  undefined,
+  'text',
+  'number',
+  'statusLabel',
+]);
+
+/** One value rendered by its cell type (everything but `link`, which needs a record). */
+function renderValue(
+  type: LwDataViewCellType | undefined,
+  value: unknown,
+  decoration: CellDecoration = {},
+): ReactNode {
+  const body = renderValueBody(type, value, decoration);
+  return decoration.action == null || STACKING_TYPES.has(type)
+    ? body
+    : withDetail(body, undefined, decoration.action);
+}
+
+function renderValueBody(
+  type: LwDataViewCellType | undefined,
+  value: unknown,
+  { action, detail, status, icon, popover }: CellDecoration,
+): ReactNode {
+  switch (type) {
+    case 'number':
+      return withDetail(
+        typeof value === 'number' ? value.toLocaleString() : text(value),
+        detail,
+        action,
+      );
+    case 'statusLabel':
+      return isEmpty(value)
+        ? EMPTY
+        : withDetail(
+            <LwLabel
+              status={String(value)}
+              popover={popover as LwDataViewStatusPopover | undefined}
+            />,
+            detail,
+            action,
+          );
+    default:
+      return decorate(text(value), { action, detail, status, icon, popover });
+  }
+}
+
+/**
+ * The value with its decorations: registry icon before it, status label (with the
+ * record's popover) after it, `detail` as a secondary line under the row.
+ */
+function decorate(
+  main: ReactNode,
+  { action, detail, status, icon, popover }: CellDecoration,
+): ReactNode {
+  const Glyph = isEmpty(icon) ? undefined : getLwEcosystemIcon(String(icon));
+  const inline =
+    Glyph || !isEmpty(status) ? (
+      <span className='lw-c-data-view__cell-inline'>
+        {Glyph ? (
+          <LwIcon size='xl' className='lw-c-data-view__cell-icon'>
+            <Glyph />
+          </LwIcon>
+        ) : null}
+        {main}
+        {isEmpty(status) ? null : (
+          <LwLabel
+            status={String(status)}
+            isCompact
+            popover={popover as LwDataViewStatusPopover | undefined}
+          />
+        )}
+      </span>
+    ) : (
+      main
+    );
+  return withDetail(inline, detail, action);
+}
+
+function renderCell<T extends LwDataViewItem>(
+  column: LwDataViewTh,
+  item: T,
+  select: LwDataViewItemSelect<T>,
+): ReactNode {
+  const key = column.key ?? '';
+  if (column.cell?.control) return renderControl(column.cell.control, item, key, select);
+
+  const cell = valueCellOf(column) ?? {};
+  const field = (name?: string) => (name != null ? item[name] : undefined);
+  const value = field(column.key);
+  const action = cell.action ? renderControl(cell.action, item, cell.action.key, select) : null;
+  const decoration: CellDecoration = {
+    action: action === EMPTY ? null : action,
+    detail: field(cell.detail),
+    status: field(cell.status),
+    icon: field(cell.icon),
+    popover: field(cell.popover),
+  };
+
+  if (cell.type !== 'link') return renderValue(cell.type, value, decoration);
+
+  const label = field(cell.label);
+  const link =
+    select.onItemSelect && (select.isItemSelectable?.(item) ?? true) ? (
+      <LwButton
+        variant='link'
+        isInline
+        className='lw-c-data-view__link'
+        aria-label={isEmpty(label) ? undefined : String(label)}
+        {...linkAriaOf(cell.opens, select.selectedItemId === item.id)}
+        onClick={() => select.onItemSelect?.(item, key)}
+      >
+        {text(value)}
+      </LwButton>
+    ) : (
+      text(value)
+    );
+  return decorate(link, decoration);
+}
+
+function linkAriaOf(opens: 'drawer' | 'dialog' | undefined, isExpanded: boolean) {
+  if (opens === 'drawer') return { 'aria-expanded': isExpanded };
+  if (opens === 'dialog') return { 'aria-haspopup': 'dialog' as const };
+  return {};
+}
+
+function renderControl<T extends LwDataViewItem>(
+  control: LwDataViewControl,
+  item: T,
+  key: string,
+  select: LwDataViewItemSelect<T>,
+): ReactNode {
+  const label = control.label != null ? item[control.label] : undefined;
+  const ariaLabel = isEmpty(label) ? undefined : String(label);
+
+  if (control.kind === 'switch') {
+    if (control.isBusy || (control.busy != null && item[control.busy] === true)) {
+      return <LwSkeleton className='lw-c-data-view__switch-skeleton' screenreaderText='Loading' />;
+    }
+    const value = item[key];
+    if (isEmpty(value)) return EMPTY;
+    const isRowDisabled = control.disabled != null && item[control.disabled] === true;
+    return (
+      <LwSwitch
+        id={`lw-data-view-control-${key}-${item.id}`}
+        aria-label={ariaLabel}
+        isChecked={value === true}
+        isDisabled={control.isDisabled === true || isRowDisabled || !select.onItemToggle}
+        onChange={(_event, checked) => select.onItemToggle?.(item, checked, key)}
+      />
+    );
+  }
+
+  if (!select.onItemSelect || !(select.isItemSelectable?.(item) ?? true)) return EMPTY;
+  const aria = linkAriaOf(control.opens, select.selectedItemId === item.id);
+
+  if (control.kind === 'button') {
+    if (isEmpty(label)) return EMPTY;
+    const Glyph = control.icon;
+    return (
+      <LwButton
+        variant='secondary'
+        size='sm'
+        icon={Glyph ? <Glyph /> : undefined}
+        {...aria}
+        onClick={() => select.onItemSelect?.(item, key)}
+      >
+        {String(label)}
+      </LwButton>
+    );
+  }
+
+  return (
+    <LwButton
+      variant='link'
+      isInline
+      className='lw-c-data-view__link'
+      aria-label={ariaLabel}
+      {...aria}
+      onClick={() => select.onItemSelect?.(item, key)}
+    >
+      {control.text}
+    </LwButton>
+  );
+}
+
+/** A record's orderable value for a column: status rank, number, or text. */
+export function sortValueOf(column: LwDataViewTh, item: LwDataViewItem): string | number {
+  const value = column.key != null ? item[column.key] : undefined;
+  const type = valueCellOf(column)?.type;
+  if (type === 'statusLabel') return statusRank(value);
+  if (typeof value === 'number') return value;
+  if (typeof value === 'boolean') return Number(value);
+  return isEmpty(value) ? '' : String(value);
+}
+
+/** PF wrap modifier: cells with a secondary line or an action wrap, the rest stay one line. */
+const modifierOf = (column: LwDataViewTh): TdProps['modifier'] => {
+  const cell = valueCellOf(column);
+  return cell?.detail != null || cell?.action != null ? 'wrap' : 'nowrap';
+};
+
+type StickyProps = Pick<
+  ThProps,
+  'isStickyColumn' | 'stickyMinWidth' | 'stickyLeftOffset' | 'hasRightBorder'
+>;
+
+/**
+ * Visible columns (`isShown !== false`) with sticky props resolved: each sticky column
+ * is offset by the widths of the sticky columns before it; the last one gets the border.
+ * Returns the per-column sticky props too, for the matching cells.
+ */
+export function resolveColumns<C extends LwDataViewTh>(
+  columns: C[],
+): { columns: C[]; sticky: (StickyProps | undefined)[] } {
+  const visible = columns.filter((column) => column.isShown !== false);
+  const defaultWidth = getLwDataViewDefaults().stickyMinWidth ?? '13.75rem';
+  const lastSticky = visible.map((column) => column.isSticky === true).lastIndexOf(true);
+  const offsets: string[] = [];
+  const sticky = visible.map((column, index) => {
+    if (column.isSticky !== true) return undefined;
+    const width = (column.props?.stickyMinWidth as string | undefined) ?? defaultWidth;
+    const props: StickyProps = {
+      isStickyColumn: true,
+      stickyMinWidth: width,
+      stickyLeftOffset: offsets.length > 0 ? `calc(${offsets.join(' + ')})` : undefined,
+      hasRightBorder: index === lastSticky,
+    };
+    offsets.push(width);
+    return props;
+  });
+  return {
+    columns: visible.map((column, index) =>
+      sticky[index] ? { ...column, props: { ...column.props, ...sticky[index] } } : column,
+    ),
+    sticky,
+  };
+}
+
+/**
+ * Rows (`LwDataViewTr` shape) from records × resolved columns. `LwDataView` sorts and
+ * pages the records first (by `sortValueOf`), so this only runs for the rows on screen.
+ */
+export function buildItemRows<T extends LwDataViewItem>(
+  items: T[],
+  columns: LwDataViewTh[],
+  sticky: (StickyProps | undefined)[],
+  select: LwDataViewItemSelect<T>,
+) {
+  return items.map((item) => ({
+    id: item.id,
+    row: columns.map((column, index) => ({
+      cell: renderCell(column, item, select),
+      props: {
+        dataLabel: typeof column.header === 'string' ? column.header : undefined,
+        modifier: modifierOf(column),
+        ...sticky[index],
+      },
+    })),
+  }));
+}
+
+const helpContent = (help: LwDataViewColumnHelp): ReactNode =>
+  typeof help === 'string' ? (
+    help
+  ) : (
+    <DescriptionList>
+      {help.map(({ term, description }) => (
+        <DescriptionListGroup key={term}>
+          <DescriptionListTerm>{term}</DescriptionListTerm>
+          <DescriptionListDescription>{description}</DescriptionListDescription>
+        </DescriptionListGroup>
+      ))}
+    </DescriptionList>
+  );
+
+/**
+ * Header cell + props for a column with `help`. Same markup and classes as PF `Th info`
+ * (`pf-m-help`, column-help, plain help button), with the tooltip from `LwTooltip`, so
+ * header help gets whatever the kit tooltip does (including any mount deferral). A sortable
+ * header uses PF `info` instead — PF places the help beside the sort button, and the
+ * kit must not nest a help button inside it.
+ */
+export function withColumnHelp(
+  column: Pick<LwDataViewTh, 'header' | 'help'>,
+  isSortable: boolean,
+): { cell: ReactNode; props: Partial<ThProps> } {
+  if (column.help == null) return { cell: column.header, props: {} };
+  const name = typeof column.header === 'string' ? column.header : undefined;
+  const ariaLabel = name ? `More information about ${name}` : 'More information';
+  const tooltipProps = typeof column.help === 'string' ? {} : { isContentLeftAligned: true };
+  if (isSortable) {
+    return {
+      cell: column.header,
+      props: {
+        info: { tooltip: helpContent(column.help), tooltipProps, ariaLabel },
+      },
+    };
+  }
+  return {
+    cell: (
+      <div className='pf-v6-c-table__column-help'>
+        <span className='pf-v6-c-table__text'>{column.header}</span>
+        <span className='pf-v6-c-table__column-help-action'>
+          <LwTooltip
+            content={helpContent(column.help)}
+            {...tooltipProps}
+            triggerProps={{
+              'aria-label': ariaLabel,
+              hasNoPadding: true,
+              children: <RhUiQuestionMarkCircleIcon />,
+            }}
+          />
+        </span>
+      </div>
+    ),
+    props: { className: 'pf-m-help' },
+  };
+}

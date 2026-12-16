@@ -1,31 +1,34 @@
 import { Label, type LabelProps } from '@patternfly/react-core';
-import InfoCircleIcon from '@patternfly/react-icons/dist/esm/icons/info-circle-icon';
 
 import {
   getLwLabelDefaults,
+  getLwStatus,
   mergeClassNames,
   mergeComponentProps,
+  type LwStatusValue,
 } from 'kit/components/components.config';
 import { LwPopover, type LwPopoverProps } from '../popover/popover';
 import './label.css';
 
-/** Lightwell statuses a label can present. Pages pass the status; the kit owns its look. */
-export type LwLabelStatus = 'techPreview' | 'validated' | 'remediated' | 'predisclosure';
-
-/** Semantic map — status → PF Label presentation. Change a status's look here, once. */
-const LW_LABEL_STATUS_PROPS: Record<
-  LwLabelStatus,
-  Pick<LabelProps, 'color' | 'variant' | 'icon'>
-> = {
-  techPreview: { color: 'purple', icon: <InfoCircleIcon /> },
-  validated: { color: 'purple', variant: 'outline' },
-  remediated: { color: 'orange', variant: 'outline' },
-  predisclosure: { color: 'orange' },
-};
+/** Shared status (`status` in `components.config.ts`) → PF Label `color` / `variant` / `icon` / text. */
+function getStatusProps(
+  status: LwStatusValue,
+): Pick<LabelProps, 'color' | 'variant' | 'icon' | 'children'> {
+  const { icon: Icon, label, color, variant } = getLwStatus(status);
+  return {
+    ...(color ? { color } : {}),
+    ...(variant ? { variant } : {}),
+    ...(label ? { children: label } : {}),
+    ...(Icon ? { icon: <Icon /> } : {}),
+  };
+}
 
 type LwLabelOwnedProps = {
-  /** Lightwell status — maps to PF `color` / `variant` / `icon`. Call-site PF props still win. */
-  status?: LwLabelStatus;
+  /**
+   * Lightwell status, as the data names it (`'Critical'`, `'partial'`) — maps to PF
+   * `color` / `variant` / `icon` and the default text. Call-site props / children still win.
+   */
+  status?: LwStatusValue;
   /**
    * Popover content (header / body / footer, plus PF Popover options). When set, the label
    * becomes a keyboard-focusable button that toggles an `LwPopover`.
@@ -35,7 +38,7 @@ type LwLabelOwnedProps = {
 
 /**
  * Lightwell-owned props + PF `Label` passthrough. PF's own `status` (success / warning / …) is
- * replaced by the Lightwell status map; add PF-style statuses to `LW_LABEL_STATUS_PROPS` if needed.
+ * replaced by the shared Lightwell status map (`status` in `components.config.ts`).
  */
 export type LwLabelProps = LwLabelOwnedProps & Omit<LabelProps, 'status'>;
 
@@ -52,7 +55,7 @@ const noop = () => undefined;
  */
 export function LwLabel({ status, popover, className, ...rest }: LwLabelProps) {
   const labelProps = mergeComponentProps(
-    { ...getLwLabelDefaults(), ...(status ? LW_LABEL_STATUS_PROPS[status] : {}) },
+    { ...getLwLabelDefaults(), ...(status ? getStatusProps(status) : {}) },
     {
       ...rest,
       className: mergeClassNames('lw-c-label', className),

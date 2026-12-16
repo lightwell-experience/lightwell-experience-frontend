@@ -22,15 +22,15 @@ import { packageIdentity } from './addressedPackages';
 // (LWLP-4495) — the vulnerabilities endpoint takes no sort parameter. No column
 // sets `isSortable`, so LwDataView renders the headers unsortable.
 const packageColumnDefinitions = [
-  { key: 'package', cell: 'Package', props: { width: 15 as const } },
-  { key: 'version', cell: 'Version' },
-  { key: 'ecosystem', cell: 'Ecosystem' },
-  { key: 'vulnerabilities', cell: 'Vulnerabilities' },
-  { key: 'severity', cell: 'Highest severity' },
-  { key: 'severityCounts', cell: 'CVEs by severity' },
-  { key: 'statuses', cell: 'Statuses' },
-  { key: 'publishedVersions', cell: 'Published version' },
-] as const satisfies readonly Pick<LwDataViewManageColumn, 'key' | 'cell' | 'props'>[];
+  { key: 'package', header: 'Package', props: { width: 15 as const } },
+  { key: 'version', header: 'Version' },
+  { key: 'ecosystem', header: 'Ecosystem' },
+  { key: 'vulnerabilities', header: 'Vulnerabilities' },
+  { key: 'severity', header: 'Highest severity' },
+  { key: 'severityCounts', header: 'CVEs by severity' },
+  { key: 'statuses', header: 'Statuses' },
+  { key: 'publishedVersions', header: 'Published version' },
+] as const satisfies readonly Pick<LwDataViewManageColumn, 'key' | 'header' | 'props'>[];
 
 type PackageColumnKey = (typeof packageColumnDefinitions)[number]['key'];
 
@@ -134,13 +134,13 @@ function renderDetailCell(columnKey: DetailColumnKey, v: BeaconPackageVulnerabil
 // column and the reason-under-title used to do, and `publishedVersions` is a
 // plain column instead of a Lightwell Network extra.
 const DETAIL_COLUMNS = [
-  { key: 'vulnerabilityId', cell: 'Vulnerability ID' },
-  { key: 'title', cell: 'Title', props: { width: 40 as const } },
-  { key: 'status', cell: 'Status' },
-  { key: 'severity', cell: 'Severity' },
-  { key: 'cvss', cell: 'CVSS' },
-  { key: 'publishedVersions', cell: 'Published versions' },
-  { key: 'lastUpdated', cell: 'Last updated' },
+  { key: 'vulnerabilityId', header: 'Vulnerability ID' },
+  { key: 'title', header: 'Title', props: { width: 40 as const } },
+  { key: 'status', header: 'Status' },
+  { key: 'severity', header: 'Severity' },
+  { key: 'cvss', header: 'CVSS' },
+  { key: 'publishedVersions', header: 'Published versions' },
+  { key: 'lastUpdated', header: 'Last updated' },
 ] as const;
 
 type DetailColumnKey = (typeof DETAIL_COLUMNS)[number]['key'];
@@ -179,7 +179,7 @@ export function PackageDetails({
         isResident={false}
         isLoading={isLoading}
         isPlaceholderData={isPlaceholderData}
-        pagination={count > PACKAGE_VULNERABILITIES_PER_PAGE ? pagination : undefined}
+        pagination={pagination}
         showBottomPagination={false}
         aria-label={`Vulnerabilities for ${pkg.componentName} ${pkg.componentVersion}`}
         columns={[...columns]}
@@ -187,7 +187,7 @@ export function PackageDetails({
           id: v.uuid,
           row: columns.map((column) => ({
             cell: renderDetailCell(column.key, v),
-            props: { dataLabel: column.cell, modifier: 'breakWord' as const },
+            props: { dataLabel: column.header, modifier: 'breakWord' as const },
           })),
         }))}
       />

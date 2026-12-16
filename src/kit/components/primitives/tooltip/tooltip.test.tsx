@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { LwTooltip } from './tooltip';
@@ -26,4 +26,78 @@ it('lets call-site children own the trigger', async () => {
   expect(screen.queryByRole('button', { name: 'More information' })).not.toBeInTheDocument();
   await user.hover(screen.getByRole('button', { name: 'Custom' }));
   expect(await screen.findByText('Custom trigger tip')).toBeInTheDocument();
+});
+
+describe('deferred mount', () => {
+  it('adds no node around the trigger until it is hovered or focused', () => {
+    const { container } = render(
+      <LwTooltip content='Deferred tip'>
+        <span tabIndex={0}>Detail</span>
+      </LwTooltip>,
+    );
+
+    // PF's Popper wraps an eager trigger in a `display: contents` div.
+    expect(container.firstElementChild).toBe(screen.getByText('Detail'));
+    expect(screen.queryByText('Deferred tip')).not.toBeInTheDocument();
+  });
+
+  it('shows on first hover and describes the trigger while visible', async () => {
+    const user = userEvent.setup();
+    render(
+      <LwTooltip content='Deferred tip'>
+        <span tabIndex={0}>Detail</span>
+      </LwTooltip>,
+    );
+    const trigger = screen.getByText('Detail');
+
+    await user.hover(trigger);
+    const tooltip = await screen.findByRole('tooltip');
+    expect(tooltip).toHaveTextContent('Deferred tip');
+    expect(trigger).toHaveAttribute('aria-describedby', tooltip.id);
+
+    await user.unhover(trigger);
+    await waitFor(() => expect(screen.queryByRole('tooltip')).not.toBeInTheDocument());
+    expect(trigger).not.toHaveAttribute('aria-describedby');
+  });
+
+  it('keeps focus on the trigger when focus mounts it, and closes on Escape', async () => {
+    const user = userEvent.setup();
+    render(
+      <LwTooltip content='Deferred tip'>
+        <span tabIndex={0}>Detail</span>
+      </LwTooltip>,
+    );
+
+    await user.tab();
+    const trigger = screen.getByText('Detail');
+    expect(trigger).toHaveFocus();
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Deferred tip');
+    expect(trigger).toHaveFocus();
+
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('tooltip')).not.toBeInTheDocument());
+  });
+
+  it('keeps the trigger’s own handlers', async () => {
+    const user = userEvent.setup();
+    const onMouseEnter = jest.fn();
+    render(
+      <LwTooltip content='Deferred tip'>
+        <span onMouseEnter={onMouseEnter}>Detail</span>
+      </LwTooltip>,
+    );
+
+    await user.hover(screen.getByText('Detail'));
+    expect(onMouseEnter).toHaveBeenCalledTimes(1);
+  });
+
+  it('mounts PF immediately when the caller controls visibility', () => {
+    render(
+      <LwTooltip content='Controlled tip' isVisible>
+        <span>Detail</span>
+      </LwTooltip>,
+    );
+
+    expect(screen.getByText('Controlled tip')).toBeInTheDocument();
+  });
 });

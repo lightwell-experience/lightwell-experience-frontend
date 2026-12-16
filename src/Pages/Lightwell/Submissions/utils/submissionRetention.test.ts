@@ -22,9 +22,9 @@ describe('retentionCountdownText', () => {
   it.each([
     ['submit_deadline', 5, 'Becomes stale in 5 days'],
     ['submit_deadline', 1, 'Becomes stale in 1 day'],
-    ['submit_deadline', 0, 'Becomes stale today'],
+    ['submit_deadline', 0, 'Submission deadline passed'],
     ['files_deletion', 3, 'Files deleted in 3 days'],
-    ['files_deletion', 0, 'Files deleted today'],
+    ['files_deletion', 0, 'Files due for deletion'],
   ] as const)('%s with %d days → "%s"', (reason, days, text) => {
     expect(retentionCountdownText(warning({ reason, days_remaining: days }))).toBe(text);
   });
@@ -36,9 +36,25 @@ describe('retentionAlertCopy', () => {
       title: 'Submit within 5 days',
       body: 'If this submission is not submitted by 04 Dec 2026, it becomes stale and can no longer be submitted. Its files are deleted 7 days later.',
     });
-    expect(retentionAlertCopy(warning({ days_remaining: 0 }), 'pending').title).toBe(
-      'Submit today',
+    expect(retentionAlertCopy(warning({ days_remaining: 1 }), 'pending').title).toBe(
+      'Submit within 1 day',
     );
+  });
+
+  it('reports a passed deadline while the submission is still pending', () => {
+    // days_remaining is rounded up by the backend, so 0 means the deadline already passed.
+    expect(retentionAlertCopy(warning({ days_remaining: 0 }), 'pending')).toEqual({
+      title: 'Submission deadline passed',
+      body: 'This submission was not submitted by 04 Dec 2026 and can no longer be submitted. Its files are deleted 7 days later.',
+    });
+  });
+
+  it('reports overdue files deletion', () => {
+    const copy = retentionAlertCopy(
+      warning({ reason: 'files_deletion', days_remaining: 0 }),
+      'stale',
+    );
+    expect(copy.title).toBe('Files are due for deletion');
   });
 
   it('explains files deletion for a stale submission', () => {

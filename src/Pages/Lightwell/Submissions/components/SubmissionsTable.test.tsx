@@ -417,10 +417,10 @@ describe('SubmissionsTable retention', () => {
     });
     renderWithRouter();
 
-    await user.hover(screen.getByRole('button', { name: 'Files deleted today' }));
+    await user.hover(screen.getByRole('button', { name: 'Files due for deletion' }));
 
     expect(await screen.findByRole('tooltip')).toHaveTextContent(
-      'Files will be deleted today. Uploaded files are kept for 90 days. Download or process this submission before 18 Jan 2027.',
+      'Files are due for deletion. Uploaded files are kept for 90 days. Download or process this submission before 18 Jan 2027.',
     );
   });
 

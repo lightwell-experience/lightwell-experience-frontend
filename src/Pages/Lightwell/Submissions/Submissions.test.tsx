@@ -144,13 +144,6 @@ describe('Submissions', () => {
     expect(screen.queryByText('Select vulnerability report to upload')).not.toBeInTheDocument();
   });
 
-  it('does not refetch the submissions list just because the success step is shown', () => {
-    mockedSubmissions.mockReturnValue(buildState({ step: 'detail', createdUuid: 'sub-1' }));
-    const { invalidate } = renderSubmissions();
-
-    expect(invalidate).not.toHaveBeenCalledWith({ queryKey: [CLEARINGHOUSE_SUBMISSIONS_KEY] });
-  });
-
   it('refetches the submissions list and resets when the submission is submitted', async () => {
     const reset = jest.fn();
     mockedSubmissions.mockReturnValue(buildState({ step: 'detail', createdUuid: 'sub-1', reset }));

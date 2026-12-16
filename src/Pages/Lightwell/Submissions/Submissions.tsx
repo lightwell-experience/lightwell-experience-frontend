@@ -88,8 +88,9 @@ const Submissions = () => {
   const showDetail = canUpload && step === 'detail' && !!createdUuid;
 
   // The success step is done once the author submits for validation or moves on
-  // to manage reproducers in the drawer: refetch the list so the submission shows
-  // up in the table now, and reset back to the (always-visible) upload form.
+  // to manage reproducers in the drawer: refetch the list so the row reflects the
+  // latest status, and reset back to the (always-visible) upload form. (The new
+  // row itself already appeared when the create mutation succeeded.)
   const handleCloseDetail = () => {
     queryClient.invalidateQueries({ queryKey: [CLEARINGHOUSE_SUBMISSIONS_KEY] });
     reset();

@@ -57,15 +57,17 @@ describe('useProcessSubmissionMutation', () => {
 });
 
 describe('useCreateSubmissionMutation', () => {
-  it('creates the submission without invalidating the list (table updates on save-for-later)', async () => {
+  it('creates the submission and invalidates the list so the new row shows up at once', async () => {
     mockedApi.createSubmission.mockResolvedValue(submission);
     const { wrapper, invalidate } = makeWrapper();
     const { result } = renderHook(() => useCreateSubmissionMutation(), { wrapper });
 
     result.current.mutate(new File(['{}'], 'r.json'));
 
-    await waitFor(() => expect(mockedApi.createSubmission).toHaveBeenCalled());
-    expect(invalidate).not.toHaveBeenCalledWith({ queryKey: [CLEARINGHOUSE_SUBMISSIONS_KEY] });
+    await waitFor(() =>
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: [CLEARINGHOUSE_SUBMISSIONS_KEY] }),
+    );
+    expect(mockedApi.createSubmission).toHaveBeenCalled();
   });
 });
 

@@ -53,11 +53,18 @@ export const useSubmissionPackagesQuery = (
   });
 
 // Errors are handled inline by the calling hook (useSubmissions) so it can
-// surface a toast and keep the intake form open for a retry. The list is NOT
-// invalidated here on purpose: the new submission should only appear in the
-// table once the author saves it for later (Submissions handles that).
-export const useCreateSubmissionMutation = () =>
-  useMutation({ mutationFn: (file: File) => createSubmission(file) });
+// surface a toast and keep the intake form open for a retry. The list is
+// invalidated on success so the new draft submission shows up in the table
+// right away, while the success step is still open in the hero.
+export const useCreateSubmissionMutation = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (file: File) => createSubmission(file),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [CLEARINGHOUSE_SUBMISSIONS_KEY] });
+    },
+  });
+};
 
 export const useAddSubmissionFilesMutation = (uuid: string) => {
   const queryClient = useQueryClient();

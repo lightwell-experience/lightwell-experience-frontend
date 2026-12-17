@@ -142,28 +142,13 @@ jobs:
 
           exit 124
 
-      - name: Build Currents Slack button
+      - name: Build Currents Slack link
         id: currents
         if: ${{ always() && !cancelled() && github.event_name == 'schedule' }}
         shell: bash
         run: |
           if [[ -f currents-summary.json ]]; then
-            if button=$(jq -c '
-              .url | strings | select(startswith("https://")) |
-              {
-                type: "actions",
-                elements: [{
-                  type: "button",
-                  action_id: "currents_run",
-                  text: {type: "plain_text", text: "View results in Currents"},
-                  url: .
-                }]
-              }
-            ' currents-summary.json 2>/dev/null); then
-              if [[ -n "$button" ]]; then
-                echo "button=,$button" >> "$GITHUB_OUTPUT"
-              fi
-            fi
+            jq -r '.url | strings | select(startswith("https://")) | "prefix=<" + . + "|"' currents-summary.json >> "$GITHUB_OUTPUT" 2>/dev/null || true
           fi
 
       - name: Publish test report
@@ -188,21 +173,9 @@ jobs:
           webhook-type: incoming-webhook
           payload: |
             {
-              "attachments": [
-                {
-                  "color": "#3e8635",
-                  "blocks": [
-                    {
-                      "type": "section",
-                      "text": {
-                        "type": "mrkdwn",
-                        "text": "<${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/ | :night_with_stars: ${{ env.HOLIDAY_ACCESS_RUN == 'true' && 'Holiday access prod test run' || 'Nightly prod test rerun' }}>: *PASSED*"
-                      }
-                    }
-                    ${{ steps.currents.outputs.button }}
-                  ]
-                }
-              ]
+              "text": "${{ steps.currents.outputs.prefix }}:currents-green:${{ steps.currents.outputs.prefix && '>' || '' }} *prod:* <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|${{ env.HOLIDAY_ACCESS_RUN == 'true' && 'Holiday access test run' || 'Nightly test rerun' }}>",
+              "unfurl_links": false,
+              "unfurl_media": false
             }
 
       - name: Notify Slack of scheduled test failure
@@ -213,19 +186,7 @@ jobs:
           webhook-type: incoming-webhook
           payload: |
             {
-              "attachments": [
-                {
-                  "color": "#d72839",
-                  "blocks": [
-                    {
-                      "type": "section",
-                      "text": {
-                        "type": "mrkdwn",
-                        "text": "<${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/ | :night_with_stars: ${{ env.HOLIDAY_ACCESS_RUN == 'true' && 'Holiday access' || 'Nightly' }} prod test run>: *FAILED* :big-sad:"
-                      }
-                    }
-                    ${{ steps.currents.outputs.button }}
-                  ]
-                }
-              ]
+              "text": "${{ steps.currents.outputs.prefix }}:currents-red:${{ steps.currents.outputs.prefix && '>' || '' }} *prod:* <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|${{ env.HOLIDAY_ACCESS_RUN == 'true' && 'Holiday access test run' || 'Nightly test run' }}>",
+              "unfurl_links": false,
+              "unfurl_media": false
             }

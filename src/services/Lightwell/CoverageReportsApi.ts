@@ -66,6 +66,10 @@ export type CoverageReportPackage = {
   covered: boolean;
   match_status: CoverageMatchStatus;
   match_segment?: CoverageMatchSegment;
+  // Catalog versions of this package. Empty when the name is not in the catalog.
+  lightwell_versions?: string[];
+  // Smallest catalog version above this package. Empty when none exists.
+  nearest_higher_version?: string;
   cve_count: CveCount;
   // Omitted by the backend when the package has no CVEs.
   cve_range?: CveRange;

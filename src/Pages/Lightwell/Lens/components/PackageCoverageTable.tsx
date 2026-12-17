@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Flex,
   FlexItem,
@@ -22,6 +22,7 @@ import { DataViewTextFilter } from '@patternfly/react-data-view/dist/dynamic/Dat
 import { DataViewCheckboxFilter } from '@patternfly/react-data-view/dist/dynamic/DataViewCheckboxFilter';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import EmptyTableDataView from 'components/EmptyTableDataView/EmptyTableDataView';
+import { LwButton } from 'kit/components/primitives';
 import useTableActiveState from 'Hooks/tables/useTableActiveState';
 import { LIGHTWELL_LENS_USE_MOCK } from 'Pages/Lightwell/constants';
 import {
@@ -38,6 +39,7 @@ import type { CoverageReportPackage } from 'services/Lightwell/CoverageReportsAp
 import { matchLabelStyle } from '../charts/chartTheme';
 import { COVERAGE_DISPLAY_MATCH_LABEL, getCoverageDisplayMatch } from '../utils/matchSegments';
 import type { EcosystemInfo } from '../utils/ecosystem';
+import PartialMatchDrawer from './PartialMatchDrawer';
 import {
   CVE_SEVERITIES,
   formatCvssRange,
@@ -112,6 +114,8 @@ const PackageCoverageTable = ({
   onPackageCountChange,
 }: PackageCoverageTableProps) => {
   const useMock = LIGHTWELL_LENS_USE_MOCK;
+  // Partial-match details drawer: the package whose row name was clicked.
+  const [selectedPartial, setSelectedPartial] = useState<CoverageReportPackage | null>(null);
   const ecosystemNames = ecosystems.map(({ name }) => name);
   const ecosystemSupportByName = new Map(
     ecosystems.map(({ name, supported }) => [name, supported]),
@@ -194,7 +198,21 @@ const PackageCoverageTable = ({
     return {
       id: `${pkg.ecosystem}-${pkg.name}-${pkg.version}`,
       row: [
-        { cell: pkg.name },
+        {
+          cell:
+            pkg.match_status === 'partial' ? (
+              <LwButton
+                variant='link'
+                isInline
+                onClick={() => setSelectedPartial(pkg)}
+                ouiaId={`lightwell-partial-match-trigger-${pkg.ecosystem}-${pkg.name}`}
+              >
+                {pkg.name}
+              </LwButton>
+            ) : (
+              pkg.name
+            ),
+        },
         { cell: pkg.version || '—' },
         {
           cell: (
@@ -248,79 +266,81 @@ const PackageCoverageTable = ({
   );
 
   return (
-    <DataView data-ouia-component-id={ouiaId} activeState={activeState}>
-      <DataViewToolbar
-        ouiaId='lightwell-package-coverage-toolbar'
-        clearAllFilters={clearAllFiltersAndResetPage}
-        filters={
-          <DataViewFilters onChange={handleFilterChange} values={filters}>
-            <DataViewTextFilter
-              key={`search-${filtersActiveAttributeResetKey}`}
-              filterId='search'
-              ouiaId='lightwell-package-coverage-filter-search'
-              title='Package'
-              placeholder='Search packages...'
-            />
-            <DataViewCheckboxFilter
-              filterId='match_view'
-              ouiaId='lightwell-package-coverage-filter-match'
-              title='Match'
-              placeholder='Filter by match'
-              options={matchFilterOptions}
-            />
-            <DataViewCheckboxFilter
-              filterId='ecosystem'
-              ouiaId='lightwell-package-coverage-filter-ecosystem'
-              title='Ecosystem'
-              placeholder='Filter by ecosystem'
-              options={ecosystemFilterOptions}
-            />
-            {showCveColumns ? (
-              <DataViewCheckboxFilter
-                filterId='cve_severities'
-                ouiaId='lightwell-package-coverage-filter-cve-severity'
-                title='CVE severity'
-                placeholder='Filter by CVE severity'
-                options={cveSeverityFilterOptions}
+    <PartialMatchDrawer selected={selectedPartial} onClose={() => setSelectedPartial(null)}>
+      <DataView data-ouia-component-id={ouiaId} activeState={activeState}>
+        <DataViewToolbar
+          ouiaId='lightwell-package-coverage-toolbar'
+          clearAllFilters={clearAllFiltersAndResetPage}
+          filters={
+            <DataViewFilters onChange={handleFilterChange} values={filters}>
+              <DataViewTextFilter
+                key={`search-${filtersActiveAttributeResetKey}`}
+                filterId='search'
+                ouiaId='lightwell-package-coverage-filter-search'
+                title='Package'
+                placeholder='Search packages...'
               />
-            ) : null}
-          </DataViewFilters>
-        }
-      >
-        <ToolbarItem variant={ToolbarItemVariant.pagination} align={{ default: 'alignEnd' }}>
-          {topPagination}
-        </ToolbarItem>
-      </DataViewToolbar>
-      <DataViewTable
-        aria-label='Package coverage table'
-        ouiaId={ouiaId}
-        variant='compact'
-        columns={dataViewColumns}
-        rows={dataViewRows}
-        bodyStates={{
-          empty: (
-            <EmptyTableDataView
-              ouiaId={ouiaId}
-              variant={isFiltered ? 'filtered' : 'zero'}
-              itemName='packages'
-              zeroBody='No packages were found in this manifest.'
-              colSpan={columns.length}
-              onClearFilters={clearAllFiltersAndResetPage}
-            />
-          ),
-          loading: <SkeletonTableBody rowsCount={perPage} columnsCount={columns.length} />,
-          error: (
-            <ErrorState
-              titleText='Unable to load packages'
-              bodyText='There was an error retrieving data. Check your connection and reload the page.'
-              // Pass fragment to avoid rendering the default footer with a CTA button
-              customFooter={<></>}
-            />
-          ),
-        }}
-      />
-      <DataViewToolbar pagination={bottomPagination} />
-    </DataView>
+              <DataViewCheckboxFilter
+                filterId='match_view'
+                ouiaId='lightwell-package-coverage-filter-match'
+                title='Match'
+                placeholder='Filter by match'
+                options={matchFilterOptions}
+              />
+              <DataViewCheckboxFilter
+                filterId='ecosystem'
+                ouiaId='lightwell-package-coverage-filter-ecosystem'
+                title='Ecosystem'
+                placeholder='Filter by ecosystem'
+                options={ecosystemFilterOptions}
+              />
+              {showCveColumns ? (
+                <DataViewCheckboxFilter
+                  filterId='cve_severities'
+                  ouiaId='lightwell-package-coverage-filter-cve-severity'
+                  title='CVE severity'
+                  placeholder='Filter by CVE severity'
+                  options={cveSeverityFilterOptions}
+                />
+              ) : null}
+            </DataViewFilters>
+          }
+        >
+          <ToolbarItem variant={ToolbarItemVariant.pagination} align={{ default: 'alignEnd' }}>
+            {topPagination}
+          </ToolbarItem>
+        </DataViewToolbar>
+        <DataViewTable
+          aria-label='Package coverage table'
+          ouiaId={ouiaId}
+          variant='compact'
+          columns={dataViewColumns}
+          rows={dataViewRows}
+          bodyStates={{
+            empty: (
+              <EmptyTableDataView
+                ouiaId={ouiaId}
+                variant={isFiltered ? 'filtered' : 'zero'}
+                itemName='packages'
+                zeroBody='No packages were found in this manifest.'
+                colSpan={columns.length}
+                onClearFilters={clearAllFiltersAndResetPage}
+              />
+            ),
+            loading: <SkeletonTableBody rowsCount={perPage} columnsCount={columns.length} />,
+            error: (
+              <ErrorState
+                titleText='Unable to load packages'
+                bodyText='There was an error retrieving data. Check your connection and reload the page.'
+                // Pass fragment to avoid rendering the default footer with a CTA button
+                customFooter={<></>}
+              />
+            ),
+          }}
+        />
+        <DataViewToolbar pagination={bottomPagination} />
+      </DataView>
+    </PartialMatchDrawer>
   );
 };
 

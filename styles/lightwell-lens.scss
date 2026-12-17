@@ -1,0 +1,9 @@
+/* Partial-match drawer head. One grid cell in the PF drawer head, so the
+   title and chips stay together beside the close button. */
+.lightwell-partial-match-drawer-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--pf-t--global--spacer--sm);
+  min-width: 0;
+}

@@ -4,6 +4,7 @@ import spacing from '@patternfly/react-styles/css/utilities/Spacing/spacing';
 import { ECOSYSTEM_CHART_MIN_WIDTH } from '../charts/chartTheme';
 import { getEcosystemBarChartHeight } from '../charts/ecosystemBarModel';
 import type { CompletedCoverageReport } from 'services/Lightwell/CoverageReportsApi';
+import { getMatchedPackageCount, getReportMatchCounts } from '../utils/matchSegments';
 import { useContainerWidth } from '../../hooks/useContainerWidth';
 import EcosystemBarChart from '../charts/EcosystemBarChart';
 
@@ -14,7 +15,7 @@ type EcosystemBreakdownBlockProps = {
 const EcosystemBreakdownBlock = ({ report }: EcosystemBreakdownBlockProps) => {
   const { containerRef, width: chartWidth } = useContainerWidth(ECOSYSTEM_CHART_MIN_WIDTH);
 
-  const inCatalog = report.exact_matches + report.partial_matches;
+  const inCatalog = getMatchedPackageCount(getReportMatchCounts(report));
 
   return (
     <>
@@ -24,7 +25,7 @@ const EcosystemBreakdownBlock = ({ report }: EcosystemBreakdownBlockProps) => {
       <Flex direction={{ default: 'column' }} gap={{ default: 'gapMd' }}>
         <FlexItem>
           <Content component='p'>
-            <strong>{inCatalog}</strong> of <strong>{report.total}</strong> packages found in the
+            <strong>{inCatalog}</strong> of <strong>{report.total}</strong> packages match the
             Lightwell Network catalog.
           </Content>
         </FlexItem>

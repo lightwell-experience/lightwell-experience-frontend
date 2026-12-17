@@ -7,20 +7,20 @@ import { lightwellCoveragePkgsPerPageKey } from 'Pages/Lightwell/constants';
 import type { CoverageReportPackageFilters } from 'services/Lightwell/CoverageReportsApi';
 import { CVE_SEVERITIES } from '../utils/cveSeverity';
 import { EcosystemInfo } from '../utils/ecosystem';
+import { COVERAGE_DISPLAY_MATCH_LABEL, COVERAGE_DISPLAY_MATCHES } from '../utils/matchSegments';
 
 export const cveSeverityFilterOptions: DataViewFilterOption[] = CVE_SEVERITIES.map(
   ({ key, label }) => ({ label, value: key }),
 );
 
-export const matchFilterOptions: DataViewFilterOption[] = [
-  { label: 'Exact', value: 'exact' },
-  { label: 'Partial', value: 'partial' },
-  { label: 'None', value: 'none' },
-];
+export const matchFilterOptions: DataViewFilterOption[] = COVERAGE_DISPLAY_MATCHES.map((id) => ({
+  label: COVERAGE_DISPLAY_MATCH_LABEL[id],
+  value: id,
+}));
 
 const initialFilters: CoverageReportPackageFilters = {
   search: '',
-  match_status: [],
+  match_view: [],
   ecosystem: [],
   cve_severities: [],
 };
@@ -44,6 +44,7 @@ export const usePackageCoverageTable = (ecosystems: EcosystemInfo[]) => {
 
   const hasActiveFilters =
     !!filters.search ||
+    !!filters.match_view?.length ||
     !!filters.match_status?.length ||
     !!filters.ecosystem?.length ||
     !!filters.cve_severities?.length;

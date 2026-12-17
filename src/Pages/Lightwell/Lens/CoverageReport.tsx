@@ -65,7 +65,14 @@ import {
   getMatchedPackagePercentage,
   getMatchDonutChartHeight,
 } from './charts/matchDonutModel';
-import { ECOSYSTEM_CHART_MIN_WIDTH } from './charts/chartTheme';
+import { DONUT_COLOR_SCALE, ECOSYSTEM_CHART_MIN_WIDTH } from './charts/chartTheme';
+import {
+  COVERAGE_DISPLAY_MATCH_LABEL,
+  COVERAGE_DISPLAY_MATCH_TOOLTIP,
+  COVERAGE_DISPLAY_MATCHES,
+  getMatchedPackageCount,
+  getReportMatchCounts,
+} from './utils/matchSegments';
 import {
   getEcosystemBarChartHeight,
   getEcosystemChartA11yTable,
@@ -117,42 +124,32 @@ const CoverageReport = () => {
   const { requestPdf } = useChrome();
 
   const percentage = report ? getMatchedPackagePercentage(report) : 0;
+  const matchCounts = useMemo(() => (report ? getReportMatchCounts(report) : null), [report]);
+  const matched = matchCounts ? getMatchedPackageCount(matchCounts) : 0;
   const donutData = useMemo(() => (report ? getDonutData(report) : []), [report]);
   const stackModel = useMemo(() => (report ? getEcosystemChartModel(report) : null), [report]);
 
   const matchCountItems = useMemo(() => {
-    if (!report) return [];
-    return [
+    if (!matchCounts) return [];
+    return COVERAGE_DISPLAY_MATCHES.map((id) => (
       <LwMetricsCount
-        key='exact'
-        value={report.exact_matches}
-        label='Exact match'
-        tooltip='Package name and version found in the catalog.'
-        color='exact'
-      />,
-      <LwMetricsCount
-        key='partial'
-        value={report.partial_matches}
-        label='Partial match'
-        tooltip="Package name found in the catalog, but not the specific version you're running."
-        color='partial'
-      />,
-      <LwMetricsCount
-        key='none'
-        value={report.unmatched}
-        label='No match'
-        tooltip='Package not found in the catalog or belongs to an unsupported ecosystem. No match packages are automatically logged for future consideration.'
-        color='none'
-      />,
-    ];
-  }, [report]);
+        key={id}
+        value={matchCounts[id]}
+        label={COVERAGE_DISPLAY_MATCH_LABEL[id]}
+        tooltip={COVERAGE_DISPLAY_MATCH_TOOLTIP[id]}
+        color={id}
+      />
+    ));
+  }, [matchCounts]);
 
   const stackSeries: LwMetricsStackSeries[] = useMemo(() => {
     if (!stackModel) return [];
     return [
-      { id: 'exact', label: 'Exact match', data: stackModel.exactPackages },
-      { id: 'partial', label: 'Partial match', data: stackModel.partialPackages },
-      { id: 'none', label: 'No match', data: stackModel.unmatchedPackages },
+      { id: 'exact', label: COVERAGE_DISPLAY_MATCH_LABEL.exact, data: stackModel.exactPackages },
+      { id: 'patch', label: COVERAGE_DISPLAY_MATCH_LABEL.patch, data: stackModel.patchPackages },
+      { id: 'minor', label: COVERAGE_DISPLAY_MATCH_LABEL.minor, data: stackModel.minorPackages },
+      { id: 'major', label: COVERAGE_DISPLAY_MATCH_LABEL.major, data: stackModel.majorPackages },
+      { id: 'none', label: COVERAGE_DISPLAY_MATCH_LABEL.none, data: stackModel.unmatchedPackages },
     ];
   }, [stackModel]);
 
@@ -176,7 +173,6 @@ const CoverageReport = () => {
   // Drives every CVE surface (summary card, table columns, exports): when the
   // net-delta totals are all zero no package has CVE data worth showing.
   const hasCveData = getTotalCveCount(report.cve_summary) > 0;
-  const inCatalog = report.exact_matches + report.partial_matches;
   const skippedEntries = report.skipped_entries ?? 0;
 
   const handleExport = async (format: ExportFormat, overviewOnly = false) => {
@@ -310,6 +306,7 @@ const CoverageReport = () => {
           <PageChromeSlot style={{ flex: 'none' }}>
             <LwMetricsDonutChart
               data={donutData}
+              colorScale={DONUT_COLOR_SCALE}
               width={donutWidth}
               height={getMatchDonutChartHeight(donutWidth)}
               title={`${percentage}%`}
@@ -355,7 +352,7 @@ const CoverageReport = () => {
               Packages by ecosystem
             </LwTitle>
             <Content component='p'>
-              <strong>{inCatalog}</strong> of <strong>{report.total}</strong> packages found in the
+              <strong>{matched}</strong> of <strong>{report.total}</strong> packages match the
               Lightwell Network catalog.
             </Content>
           </PageChromeSlot>

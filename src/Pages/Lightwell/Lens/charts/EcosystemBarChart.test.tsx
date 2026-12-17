@@ -30,10 +30,13 @@ describe('EcosystemBarChart', () => {
     const table = screen.getByRole('table', { name: 'Package matches by ecosystem' });
     expect(table.parentElement).toHaveClass('pf-v6-screen-reader');
     expect(within(table).getByRole('columnheader', { name: 'Exact match' })).toBeInTheDocument();
-    expect(within(table).getByRole('columnheader', { name: 'Partial match' })).toBeInTheDocument();
-    expect(within(table).getByRole('row', { name: 'Java 450 110 90' })).toBeInTheDocument();
+    expect(within(table).getByRole('columnheader', { name: 'Patch match' })).toBeInTheDocument();
+    expect(within(table).getByRole('columnheader', { name: 'Minor match' })).toBeInTheDocument();
+    expect(within(table).getByRole('columnheader', { name: 'Major match' })).toBeInTheDocument();
+    expect(within(table).getByRole('columnheader', { name: 'No match' })).toBeInTheDocument();
+    expect(within(table).getByRole('row', { name: 'Java 450 60 50 0 90' })).toBeInTheDocument();
     expect(
-      within(table).getByRole('row', { name: 'Rust (Unsupported) 0 0 30' }),
+      within(table).getByRole('row', { name: 'Rust (Unsupported) 0 0 0 0 30' }),
     ).toBeInTheDocument();
   });
 
@@ -51,6 +54,9 @@ describe('EcosystemBarChart', () => {
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
     expect(screen.getByText('Packages')).toBeInTheDocument();
     expect(screen.getByText('Exact match')).toBeInTheDocument();
-    expect(screen.getByText('Partial match')).toBeInTheDocument();
+    expect(screen.getByText('Patch match')).toBeInTheDocument();
+    expect(screen.getByText('Minor match')).toBeInTheDocument();
+    expect(screen.getByText('Major match')).toBeInTheDocument();
+    expect(screen.getByText('No match')).toBeInTheDocument();
   });
 });

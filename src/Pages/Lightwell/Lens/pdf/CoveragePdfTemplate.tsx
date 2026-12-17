@@ -2,11 +2,7 @@ import { Content, Title } from '@patternfly/react-core';
 import { Table, Tbody, Td, Th, Thead, Tr } from '@patternfly/react-table';
 import type { AsyncState } from '@redhat-cloud-services/types';
 
-import type { CoverageMatchStatus } from 'services/Lightwell/CoverageReportsApi';
 import { MATCH_STATUS_COLORS } from '../charts/chartTheme';
-import { t_global_color_nonstatus_gray_default } from '@patternfly/react-tokens/dist/esm/t_global_color_nonstatus_gray_default';
-import { t_global_color_nonstatus_green_default } from '@patternfly/react-tokens/dist/esm/t_global_color_nonstatus_green_default';
-import { t_global_color_nonstatus_yellow_default } from '@patternfly/react-tokens/dist/esm/t_global_color_nonstatus_yellow_default';
 import { t_global_icon_color_severity_critical_default } from '@patternfly/react-tokens/dist/esm/t_global_icon_color_severity_critical_default';
 import { t_global_icon_color_severity_important_default } from '@patternfly/react-tokens/dist/esm/t_global_icon_color_severity_important_default';
 import { t_global_icon_color_severity_minor_default } from '@patternfly/react-tokens/dist/esm/t_global_icon_color_severity_minor_default';
@@ -14,6 +10,13 @@ import { t_global_icon_color_severity_moderate_default } from '@patternfly/react
 import MatchDonutChart from '../charts/MatchDonutChart';
 import EcosystemBarChart from '../charts/EcosystemBarChart';
 import { getMatchDonutChartHeight, getMatchedPackagePercentage } from '../charts/matchDonutModel';
+import {
+  COVERAGE_DISPLAY_MATCH_LABEL,
+  COVERAGE_DISPLAY_MATCHES,
+  getCoverageDisplayMatch,
+  getMatchedPackageCount,
+  getReportMatchCounts,
+} from '../utils/matchSegments';
 import { getEcosystemBarChartHeight } from '../charts/ecosystemBarModel';
 import {
   CVE_SEVERITIES,
@@ -44,27 +47,9 @@ const SeverityGlyph = ({ meta }: { meta: CveSeverityMeta }) => {
   return <Glyph style={{ color: meta.color, fontSize: '11px', verticalAlign: '-2px' }} />;
 };
 
-const MATCH_STATUS_LABEL: Record<CoverageMatchStatus, string> = {
-  exact: 'Exact',
-  partial: 'Partial',
-  none: 'None',
-};
-
-const PILL_COLORS: Record<CoverageMatchStatus, string> = {
-  exact: t_global_color_nonstatus_green_default.var,
-  partial: t_global_color_nonstatus_yellow_default.var,
-  none: t_global_color_nonstatus_gray_default.var,
-};
-
 const PDF_DONUT_WIDTH = 180;
 const PDF_DONUT_HEIGHT = getMatchDonutChartHeight(PDF_DONUT_WIDTH);
 const PDF_BAR_CHART_WIDTH = 700;
-
-const STAT_COLORS: Record<CoverageMatchStatus, string> = {
-  exact: MATCH_STATUS_COLORS.exact,
-  partial: MATCH_STATUS_COLORS.partial,
-  none: MATCH_STATUS_COLORS.none,
-};
 
 const CVE_BAR_COLORS: Record<CveSeverity, string> = {
   critical: t_global_icon_color_severity_critical_default.value,
@@ -77,6 +62,8 @@ const CoveragePdfTemplate = ({ asyncData, additionalData }: CoveragePdfTemplateP
   const { data } = asyncData;
   const packages = data?.packages ?? [];
   const report = data?.report ?? null;
+  const matchCounts = report ? getReportMatchCounts(report) : null;
+  const matched = matchCounts ? getMatchedPackageCount(matchCounts) : 0;
   const filename = additionalData?.filename;
   const generatedAt = additionalData?.generatedAt;
   const includeSummary = additionalData?.includeSummary !== false && !!report;
@@ -212,7 +199,7 @@ const CoveragePdfTemplate = ({ asyncData, additionalData }: CoveragePdfTemplateP
           color: #151515;
         }
       `}</style>
-      {includeSummary && report ? (
+      {includeSummary && report && matchCounts ? (
         <div className='coverage-pdf-cover'>
           <div>
             <Title headingLevel='h1' size='2xl'>
@@ -252,26 +239,16 @@ const CoveragePdfTemplate = ({ asyncData, additionalData }: CoveragePdfTemplateP
               <div className='coverage-pdf-metric-title'>Summary</div>
               <div className='coverage-pdf-metric-card'>
                 <div className='coverage-pdf-stats'>
-                  {[
-                    {
-                      value: report.exact_matches,
-                      label: 'Exact match',
-                      color: 'exact' as const,
-                    },
-                    {
-                      value: report.partial_matches,
-                      label: 'Partial match',
-                      color: 'partial' as const,
-                    },
-                    { value: report.unmatched, label: 'No match', color: 'none' as const },
-                  ].map(({ value, label, color }) => (
-                    <div key={label} className='coverage-pdf-stat'>
-                      <div className='coverage-pdf-stat-value'>{value}</div>
+                  {COVERAGE_DISPLAY_MATCHES.map((id) => (
+                    <div key={id} className='coverage-pdf-stat'>
+                      <div className='coverage-pdf-stat-value'>{matchCounts[id]}</div>
                       <span
                         className='coverage-pdf-stat-bar'
-                        style={{ backgroundColor: STAT_COLORS[color] }}
+                        style={{ backgroundColor: MATCH_STATUS_COLORS[id] }}
                       />
-                      <div className='coverage-pdf-stat-label'>{label}</div>
+                      <div className='coverage-pdf-stat-label'>
+                        {COVERAGE_DISPLAY_MATCH_LABEL[id]}
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -306,8 +283,8 @@ const CoveragePdfTemplate = ({ asyncData, additionalData }: CoveragePdfTemplateP
               Packages by ecosystem
             </Title>
             <Content component='p' className='coverage-pdf-ecosystem-subtitle'>
-              <strong>{report.exact_matches + report.partial_matches}</strong> of{' '}
-              <strong>{report.total}</strong> packages found in the Lightwell Network catalog.
+              <strong>{matched}</strong> of <strong>{report.total}</strong> packages match the
+              Lightwell Network catalog.
             </Content>
             <div className='coverage-pdf-ecosystem-chart'>
               <EcosystemBarChart
@@ -344,45 +321,48 @@ const CoveragePdfTemplate = ({ asyncData, additionalData }: CoveragePdfTemplateP
               </Tr>
             </Thead>
             <Tbody>
-              {packages.map((pkg) => (
-                <Tr key={`${pkg.ecosystem}-${pkg.name}-${pkg.version}`}>
-                  <Td dataLabel='Package' className='coverage-pdf-col-package'>
-                    {pkg.name}
-                  </Td>
-                  <Td dataLabel='Version' className='coverage-pdf-col-version'>
-                    {pkg.version || '—'}
-                  </Td>
-                  <Td dataLabel='Ecosystem' className='coverage-pdf-col-ecosystem'>
-                    {pkg.ecosystem}
-                  </Td>
-                  <Td dataLabel='Match' className='coverage-pdf-col-match'>
-                    <span
-                      className='coverage-pdf-pill'
-                      style={{ backgroundColor: PILL_COLORS[pkg.match_status] }}
-                    >
-                      {MATCH_STATUS_LABEL[pkg.match_status]}
-                    </span>
-                  </Td>
-                  {includeCveData ? (
-                    <>
-                      <Td dataLabel='CVE Fixes (net delta)' className='coverage-pdf-col-cve'>
-                        {getTotalCveCount(pkg.cve_count) === 0
-                          ? '—'
-                          : CVE_SEVERITIES.filter((meta) => pkg.cve_count[meta.key] > 0).map(
-                              (meta) => (
-                                <span key={meta.key} className='coverage-pdf-cve-fix'>
-                                  <SeverityGlyph meta={meta} /> {pkg.cve_count[meta.key]}
-                                </span>
-                              ),
-                            )}
-                      </Td>
-                      <Td dataLabel='CVSS Scores' className='coverage-pdf-col-cvss'>
-                        {formatCvssRange(pkg.cve_range)}
-                      </Td>
-                    </>
-                  ) : null}
-                </Tr>
-              ))}
+              {packages.map((pkg) => {
+                const displayMatch = getCoverageDisplayMatch(pkg);
+                return (
+                  <Tr key={`${pkg.ecosystem}-${pkg.name}-${pkg.version}`}>
+                    <Td dataLabel='Package' className='coverage-pdf-col-package'>
+                      {pkg.name}
+                    </Td>
+                    <Td dataLabel='Version' className='coverage-pdf-col-version'>
+                      {pkg.version || '—'}
+                    </Td>
+                    <Td dataLabel='Ecosystem' className='coverage-pdf-col-ecosystem'>
+                      {pkg.ecosystem}
+                    </Td>
+                    <Td dataLabel='Match' className='coverage-pdf-col-match'>
+                      <span
+                        className='coverage-pdf-pill'
+                        style={{ backgroundColor: MATCH_STATUS_COLORS[displayMatch] }}
+                      >
+                        {COVERAGE_DISPLAY_MATCH_LABEL[displayMatch]}
+                      </span>
+                    </Td>
+                    {includeCveData ? (
+                      <>
+                        <Td dataLabel='CVE Fixes (net delta)' className='coverage-pdf-col-cve'>
+                          {getTotalCveCount(pkg.cve_count) === 0
+                            ? '—'
+                            : CVE_SEVERITIES.filter((meta) => pkg.cve_count[meta.key] > 0).map(
+                                (meta) => (
+                                  <span key={meta.key} className='coverage-pdf-cve-fix'>
+                                    <SeverityGlyph meta={meta} /> {pkg.cve_count[meta.key]}
+                                  </span>
+                                ),
+                              )}
+                        </Td>
+                        <Td dataLabel='CVSS Scores' className='coverage-pdf-col-cvss'>
+                          {formatCvssRange(pkg.cve_range)}
+                        </Td>
+                      </>
+                    ) : null}
+                  </Tr>
+                );
+              })}
             </Tbody>
           </Table>
         </>

@@ -30,7 +30,8 @@ export const lightwellConfig = {
   /**
    * Shared chromatic scales. Paint in `lightwell.config.css`.
    *
-   * - `matchStatus` — Lens donut / MatchSummaryStats (exact / partial / none)
+   * - `matchStatus` — Lens donut / summary counts (exact / patch / minor / major / none).
+   *   `partial` stays for Beacon's on-hold step.
    * - `stepIcon` — metrics stepper icon fills (includes matchStatus keys + stubs).
    *   Call sites (e.g. Beacon) map domain → a key; the stepper stays generic.
    * - `matchStatusFallback` — unknown-ecosystem bar segments
@@ -39,6 +40,9 @@ export const lightwellConfig = {
     matchStatus: {
       exact: 'var(--lw-color--match-status--exact)',
       partial: 'var(--lw-color--match-status--partial)',
+      patch: 'var(--lw-color--match-status--patch)',
+      minor: 'var(--lw-color--match-status--minor)',
+      major: 'var(--lw-color--match-status--major)',
       none: 'var(--lw-color--match-status--none)',
     },
     /**
@@ -49,6 +53,9 @@ export const lightwellConfig = {
     stepIcon: {
       exact: 'var(--lw-color--match-status--exact)',
       partial: 'var(--lw-color--match-status--partial)',
+      patch: 'var(--lw-color--match-status--patch)',
+      minor: 'var(--lw-color--match-status--minor)',
+      major: 'var(--lw-color--match-status--major)',
       none: 'var(--lw-color--match-status--none)',
       blue: 'var(--lw-color--step-icon--blue)',
       orange: 'var(--lw-color--step-icon--orange)',
@@ -60,6 +67,9 @@ export const lightwellConfig = {
     matchStatusFallback: {
       exact: 'var(--lw-color--match-status-fallback--exact)',
       partial: 'var(--lw-color--match-status-fallback--partial)',
+      patch: 'var(--lw-color--match-status-fallback--patch)',
+      minor: 'var(--lw-color--match-status-fallback--minor)',
+      major: 'var(--lw-color--match-status-fallback--major)',
     },
   },
   /**

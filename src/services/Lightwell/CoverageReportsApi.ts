@@ -11,7 +11,39 @@ export type EcosystemCoverageSummary = {
   total: number;
 };
 
+// Package counts for one ecosystem. Lens uses these for the summary, charts, and PDF.
+// A different major (major_higher, major_lower), none, and no_coverage roll into no match.
+export type EcosystemCoverageCounts = {
+  ecosystem: string;
+  exact?: number;
+  major?: number;
+  minor?: number;
+  patch?: number;
+  major_higher?: number;
+  major_lower?: number;
+  // Name is in the catalog and no closer component agrees.
+  none?: number;
+  no_coverage?: number;
+};
+
+// Share of one ecosystem's packages in each catalog relationship. Values are 0–100.
+export type EcosystemCoveragePercentages = {
+  ecosystem: string;
+  exact?: number;
+  major?: number;
+  minor?: number;
+  patch?: number;
+  major_higher?: number;
+  major_lower?: number;
+  // Name is in the catalog and no closer component agrees.
+  none?: number;
+  no_coverage?: number;
+};
+
 export type CoverageMatchStatus = 'exact' | 'partial' | 'none';
+
+export type CoverageMatchSegment =
+  'major' | 'minor' | 'patch' | 'major-higher' | 'major-lower' | 'none';
 
 // Count of CVEs fixed in remediated repos, bucketed by severity.
 export type CveCount = {
@@ -33,6 +65,7 @@ export type CoverageReportPackage = {
   ecosystem: string;
   covered: boolean;
   match_status: CoverageMatchStatus;
+  match_segment?: CoverageMatchSegment;
   cve_count: CveCount;
   // Omitted by the backend when the package has no CVEs.
   cve_range?: CveRange;
@@ -47,6 +80,8 @@ export type CoverageReportPackagesListResponse = {
 export type CoverageReportPackageFilters = {
   search?: string;
   match_status?: string[];
+  // exact, patch, minor, major, none — the Lens display buckets.
+  match_view?: string[];
   ecosystem?: string[];
   cve_severities?: string[];
 };
@@ -71,6 +106,8 @@ export type CompletedCoverageReport = CoverageReportBase & {
   unmatched: number;
   total: number;
   ecosystem_coverage_summary: EcosystemCoverageSummary[];
+  ecosystem_coverage_counts?: EcosystemCoverageCounts[];
+  ecosystem_coverage_percentages?: EcosystemCoveragePercentages[];
   cve_summary: CveCount;
   completed_at: string;
 };
@@ -120,6 +157,7 @@ export const getCoverageReportPackages = async (
         limit: limit.toString(),
         search: filters.search,
         match_status: filters.match_status?.join(','),
+        match_view: filters.match_view?.join(','),
         // objectToUrlParams does not escape #, so ecosystem=C# never reached the backend
         ecosystem: filters.ecosystem?.map(encodeURIComponent).join(','),
         cve_severities: filters.cve_severities?.join(','),

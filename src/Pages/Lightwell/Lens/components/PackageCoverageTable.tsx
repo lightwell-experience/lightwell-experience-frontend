@@ -35,6 +35,8 @@ import {
   usePackageCoverageTable,
 } from '../hooks/usePackageCoverageTable';
 import type { CoverageReportPackage } from 'services/Lightwell/CoverageReportsApi';
+import { matchLabelStyle } from '../charts/chartTheme';
+import { COVERAGE_DISPLAY_MATCH_LABEL, getCoverageDisplayMatch } from '../utils/matchSegments';
 import type { EcosystemInfo } from '../utils/ecosystem';
 import {
   CVE_SEVERITIES,
@@ -47,10 +49,10 @@ type ColumnWidth = 10 | 15 | 20 | 25;
 type ColumnDef = { name: string; width: ColumnWidth };
 
 const BASE_COLUMNS: ColumnDef[] = [
-  { name: 'Package', width: 25 },
+  { name: 'Package', width: 20 },
   { name: 'Version', width: 15 },
   { name: 'Ecosystem', width: 20 },
-  { name: 'Match', width: 10 },
+  { name: 'Match', width: 15 },
 ];
 
 // Appended only when the report has CVE data; see showCveColumns.
@@ -58,15 +60,6 @@ const CVE_COLUMNS: ColumnDef[] = [
   { name: 'CVE Fixes (net delta)', width: 15 },
   { name: 'CVSS Scores', width: 15 },
 ];
-
-const MATCH_STATUS_LABEL: Record<
-  CoverageReportPackage['match_status'],
-  { text: string; color: LabelColor }
-> = {
-  exact: { text: 'Exact', color: LabelColor.green },
-  partial: { text: 'Partial', color: LabelColor.yellow },
-  none: { text: 'None', color: LabelColor.grey },
-};
 
 const renderCveFixesCell = (pkg: CoverageReportPackage) => {
   if (getTotalCveCount(pkg.cve_count) === 0) {
@@ -195,7 +188,8 @@ const PackageCoverageTable = ({
   }));
 
   const dataViewRows: DataViewTrObject[] = packages.map((pkg: CoverageReportPackage) => {
-    const { text, color } = MATCH_STATUS_LABEL[pkg.match_status];
+    const displayMatch = getCoverageDisplayMatch(pkg);
+    const text = COVERAGE_DISPLAY_MATCH_LABEL[displayMatch];
     const supported = ecosystemSupportByName.get(pkg.ecosystem)!;
     return {
       id: `${pkg.ecosystem}-${pkg.name}-${pkg.version}`,
@@ -221,7 +215,7 @@ const PackageCoverageTable = ({
         },
         {
           cell: (
-            <Label isCompact color={color}>
+            <Label isCompact style={matchLabelStyle(displayMatch)}>
               {text}
             </Label>
           ),
@@ -268,7 +262,7 @@ const PackageCoverageTable = ({
               placeholder='Search packages...'
             />
             <DataViewCheckboxFilter
-              filterId='match_status'
+              filterId='match_view'
               ouiaId='lightwell-package-coverage-filter-match'
               title='Match'
               placeholder='Filter by match'

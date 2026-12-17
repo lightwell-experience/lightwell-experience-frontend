@@ -69,6 +69,7 @@ describe('buildCoveragePackagesQueryParams', () => {
         {
           search: 'log4j',
           match_status: ['exact', 'partial'],
+          match_view: ['exact', 'patch'],
           ecosystem: ['Java'],
           cve_severities: ['critical', 'low'],
         },
@@ -79,6 +80,7 @@ describe('buildCoveragePackagesQueryParams', () => {
       offset: '100',
       search: 'log4j',
       match_status: 'exact,partial',
+      match_view: 'exact,patch',
       ecosystem: 'Java',
       cve_severities: 'critical,low',
     });

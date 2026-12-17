@@ -1,10 +1,12 @@
 import { getEcosystemMatchColor, UNMATCHED_FILL } from './chartTheme';
-import type {
-  CompletedCoverageReport,
-  CoverageMatchStatus,
-  EcosystemCoverageSummary,
-} from 'services/Lightwell/CoverageReportsApi';
+import type { CompletedCoverageReport } from 'services/Lightwell/CoverageReportsApi';
 import { formatEcosystemName } from '../utils/ecosystem';
+import {
+  COVERAGE_DISPLAY_MATCH_LABEL,
+  getEcosystemMatchCounts,
+  type CoverageDisplayMatch,
+  type EcosystemMatchCounts,
+} from '../utils/matchSegments';
 
 export const getEcosystemBarChartHeight = (ecosystemCount: number): number =>
   75 + ecosystemCount * 55;
@@ -17,40 +19,42 @@ export type EcosystemBarDatum = {
 };
 
 export type EcosystemChartLegendItem = {
-  id: CoverageMatchStatus;
+  id: CoverageDisplayMatch;
   label: string;
   fills: string[];
 };
 
 type EcosystemChartModel = {
   exactPackages: EcosystemBarDatum[];
-  partialPackages: EcosystemBarDatum[];
+  patchPackages: EcosystemBarDatum[];
+  minorPackages: EcosystemBarDatum[];
+  majorPackages: EcosystemBarDatum[];
   unmatchedPackages: EcosystemBarDatum[];
 };
 
 export const hasBarData = (bars: EcosystemBarDatum[]): boolean => bars.some(({ y }) => y > 0);
 
-export const orderSummaries = (summaries: EcosystemCoverageSummary[]): EcosystemCoverageSummary[] =>
-  [...summaries].sort((a, b) => {
+const orderEcosystems = (rows: EcosystemMatchCounts[]): EcosystemMatchCounts[] =>
+  [...rows].sort((a, b) => {
     if (a.supported !== b.supported) return a.supported ? 1 : -1; // Unsupported first
-    if (!a.supported) return a.unmatched - b.unmatched; // Compare on the unmatched field for unsupported ecosystems
-    if (a.exact_matches === 0 && b.exact_matches === 0) {
-      return a.partial_matches - b.partial_matches;
-    }
-    return a.exact_matches - b.exact_matches;
+    if (!a.supported) return a.none - b.none;
+    if (a.exact !== b.exact) return a.exact - b.exact;
+    if (a.patch !== b.patch) return a.patch - b.patch;
+    if (a.minor !== b.minor) return a.minor - b.minor;
+    return a.major - b.major;
   });
 
 const getSeriesFill =
-  (matchStatus: Exclude<CoverageMatchStatus, 'none'>) =>
-  (eco: EcosystemCoverageSummary): string =>
+  (matchStatus: Exclude<CoverageDisplayMatch, 'none'>) =>
+  (eco: EcosystemMatchCounts): string =>
     eco.supported ? getEcosystemMatchColor(eco.ecosystem, matchStatus) : UNMATCHED_FILL;
 
 const toBarSeries = (
-  summaries: EcosystemCoverageSummary[],
-  getCount: (eco: EcosystemCoverageSummary) => number,
-  getFill: (eco: EcosystemCoverageSummary) => string,
+  rows: EcosystemMatchCounts[],
+  getCount: (eco: EcosystemMatchCounts) => number,
+  getFill: (eco: EcosystemMatchCounts) => string,
 ): EcosystemBarDatum[] =>
-  summaries.map((eco) => ({
+  rows.map((eco) => ({
     x: eco.ecosystem,
     y: getCount(eco),
     fill: getFill(eco),
@@ -58,14 +62,16 @@ const toBarSeries = (
   }));
 
 export const getEcosystemChartModel = (report: CompletedCoverageReport): EcosystemChartModel => {
-  const summaries = orderSummaries(report.ecosystem_coverage_summary);
+  const rows = orderEcosystems(getEcosystemMatchCounts(report));
 
   return {
-    exactPackages: toBarSeries(summaries, (eco) => eco.exact_matches, getSeriesFill('exact')),
-    partialPackages: toBarSeries(summaries, (eco) => eco.partial_matches, getSeriesFill('partial')),
+    exactPackages: toBarSeries(rows, (eco) => eco.exact, getSeriesFill('exact')),
+    patchPackages: toBarSeries(rows, (eco) => eco.patch, getSeriesFill('patch')),
+    minorPackages: toBarSeries(rows, (eco) => eco.minor, getSeriesFill('minor')),
+    majorPackages: toBarSeries(rows, (eco) => eco.major, getSeriesFill('major')),
     unmatchedPackages: toBarSeries(
-      summaries,
-      (eco) => eco.unmatched,
+      rows,
+      (eco) => eco.none,
       () => UNMATCHED_FILL,
     ),
   };
@@ -77,17 +83,27 @@ export const formatIntegerTicks = (tick: number): string =>
 export const getLegendItems = (model: EcosystemChartModel): EcosystemChartLegendItem[] => [
   {
     id: 'exact',
-    label: 'Exact match',
+    label: COVERAGE_DISPLAY_MATCH_LABEL.exact,
     fills: model.exactPackages.map((bar) => bar.fill),
   },
   {
-    id: 'partial',
-    label: 'Partial match',
-    fills: model.partialPackages.map((bar) => bar.fill),
+    id: 'patch',
+    label: COVERAGE_DISPLAY_MATCH_LABEL.patch,
+    fills: model.patchPackages.map((bar) => bar.fill),
+  },
+  {
+    id: 'minor',
+    label: COVERAGE_DISPLAY_MATCH_LABEL.minor,
+    fills: model.minorPackages.map((bar) => bar.fill),
+  },
+  {
+    id: 'major',
+    label: COVERAGE_DISPLAY_MATCH_LABEL.major,
+    fills: model.majorPackages.map((bar) => bar.fill),
   },
   {
     id: 'none',
-    label: 'No match',
+    label: COVERAGE_DISPLAY_MATCH_LABEL.none,
     fills: [UNMATCHED_FILL],
   },
 ];
@@ -102,7 +118,9 @@ export const getEcosystemChartA11yTable = (model: EcosystemChartModel): Ecosyste
 
   const seriesByLegendId = {
     exact: model.exactPackages,
-    partial: model.partialPackages,
+    patch: model.patchPackages,
+    minor: model.minorPackages,
+    major: model.majorPackages,
     none: model.unmatchedPackages,
   };
 

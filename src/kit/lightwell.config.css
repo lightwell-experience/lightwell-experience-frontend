@@ -16,12 +16,15 @@
   --lw-base-max-width: 52ch;
 
   /*
-   * Match-status chromatic scale — Lens donut / MatchSummaryStats.
-   * Also aliased under stepIcon (exact / partial / none) for metrics stepper.
+   * Match-status chromatic scale — Lens donut / summary counts.
+   * Same PatternFly steps as MATCH_STATUS_COLORS. partial stays for Beacon on-hold.
    */
-  --lw-color--match-status--exact: var(--pf-t--global--border--color--nonstatus--green--default);
+  --lw-color--match-status--exact: var(--pf-t--global--color--nonstatus--green--300);
   --lw-color--match-status--partial: var(--pf-t--global--border--color--nonstatus--yellow--default);
-  --lw-color--match-status--none: var(--pf-t--global--border--color--nonstatus--gray--default);
+  --lw-color--match-status--patch: var(--pf-t--global--color--nonstatus--green--100);
+  --lw-color--match-status--minor: var(--pf-t--global--color--nonstatus--yellow--100);
+  --lw-color--match-status--major: var(--pf-t--global--color--nonstatus--yellow--300);
+  --lw-color--match-status--none: var(--pf-t--global--color--nonstatus--gray--default);
 
   /* Step-icon stubs — distinct fills for call-site overrides (e.g. Beacon pipeline). */
   --lw-color--step-icon--blue: var(--pf-t--global--border--color--nonstatus--blue--default);
@@ -33,4 +36,11 @@
   /* Unknown-ecosystem bar fallbacks (absorbed from Lens chartTheme purple tokens). */
   --lw-color--match-status-fallback--exact: var(--pf-v6-chart-color-purple-300);
   --lw-color--match-status-fallback--partial: var(--pf-v6-chart-color-purple-100);
+  --lw-color--match-status-fallback--patch: var(--pf-v6-chart-color-purple-200);
+  --lw-color--match-status-fallback--minor: var(--pf-v6-chart-color-purple-100);
+  --lw-color--match-status-fallback--major: color-mix(
+    in srgb,
+    var(--pf-v6-chart-color-purple-100) 55%,
+    var(--pf-t--color--white)
+  );
 }

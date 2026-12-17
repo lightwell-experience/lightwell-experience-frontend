@@ -2,7 +2,7 @@ import React, { createRef } from 'react';
 import { render, screen, within } from '@testing-library/react';
 
 import { getEcosystemBarChartHeight } from './ecosystemBarModel';
-import { MOCK_REPORT } from '../../mockCoverageAnalysis';
+import { MOCK_REPORT } from '../../mockCoverageReports';
 import EcosystemBarChart from './EcosystemBarChart';
 
 jest.mock('@patternfly/react-charts/victory', () => ({

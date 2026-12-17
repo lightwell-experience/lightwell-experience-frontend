@@ -9,7 +9,6 @@ import {
   Toolbar,
   ToolbarContent,
   ToolbarItem,
-  Timestamp,
   PageBreadcrumb,
   Breadcrumb,
   BreadcrumbItem,
@@ -21,9 +20,6 @@ import { SkeletonTable } from '@patternfly/react-component-groups';
 import spacing from '@patternfly/react-styles/css/utilities/Spacing/spacing';
 import text from '@patternfly/react-styles/css/utilities/Text/text';
 import { createUseStyles } from 'react-jss';
-import dayjs from 'dayjs';
-import relativeTime from 'dayjs/plugin/relativeTime';
-dayjs.extend(relativeTime);
 import { useMemo, useState, type ReactNode } from 'react';
 import { useParams } from 'react-router-dom';
 import {
@@ -65,6 +61,7 @@ import Loader from 'components/Loader';
 import LightwellNotFound from '../components/LightwellNotFound';
 import ConnectRepositoryModal from '../Repositories/components/ConnectRepositoryModal';
 import CopyLabel from './components/CopyLabel';
+import RelativeTimestamp from '../components/RelativeTimestamp';
 import type { PackageCoordinate } from './types';
 import { formatReleaseCopyText, getPackageCoordinate } from './utils/format';
 import {
@@ -652,19 +649,7 @@ const PackagesTable = () => {
                               </Td>
                             ) : null}
                             <Td dataLabel={columnHeaders[showReleaseColumn ? 3 : 2].title}>
-                              {last_updated ? (
-                                <Timestamp
-                                  date={new Date(last_updated)}
-                                  dateFormat='medium'
-                                  timeFormat='short'
-                                  tooltip={{ variant: 'default' }}
-                                  style={{ fontSize: 'inherit', textDecoration: 'none' }}
-                                >
-                                  {dayjs(last_updated).fromNow()}
-                                </Timestamp>
-                              ) : (
-                                '—'
-                              )}
+                              {last_updated ? <RelativeTimestamp date={last_updated} /> : '—'}
                             </Td>
                           </Tr>
                         );

@@ -56,6 +56,8 @@ type CoverageReportBase = {
   created_at: string;
   input_format?: string;
   analysis_task_uuid?: string;
+  // Uploaded manifest filename; absent on reports created before the backend persisted it.
+  filename?: string;
 };
 
 type PendingCoverageReport = CoverageReportBase & {
@@ -64,6 +66,7 @@ type PendingCoverageReport = CoverageReportBase & {
 
 export type CompletedCoverageReport = CoverageReportBase & {
   status: 'completed';
+  session?: Pick<CoverageReportSessionResponse, 'uuid' | 'display_name' | 'tracking_status'>;
   // Parser entries skipped due to invalid input; absent on older backends.
   skipped_entries?: number;
   exact_matches: number;
@@ -83,12 +86,50 @@ type FailedCoverageReport = CoverageReportBase & {
 export type CoverageReportResponse =
   PendingCoverageReport | CompletedCoverageReport | FailedCoverageReport;
 
-export const createCoverageReport = async (
-  file: File,
-  catalog_source?: string,
-): Promise<CoverageReportResponse> => {
+export type CoverageReportsListResponse = {
+  data: CoverageReportResponse[];
+  links: Links;
+  meta: Meta;
+};
+
+export type TrackingStatus = 'active' | 'disabled' | 'pending';
+
+export type CoverageReportSessionResponse<S extends TrackingStatus = TrackingStatus> = {
+  uuid: string;
+  display_name: string;
+  created_at: string;
+  updated_at: string;
+  created_by?: string;
+  last_analyzed_at: string | null;
+} & (S extends 'active'
+  ? { tracking_status: S; last_report_uuid: string; last_report: CompletedCoverageReport }
+  : { tracking_status: S; last_report_uuid: string | null; last_report?: CompletedCoverageReport });
+
+export type UpdateCoverageReportSessionRequest = {
+  display_name?: string;
+  tracking_enabled?: false;
+};
+
+export type CoverageReportSessionsListResponse<S extends TrackingStatus = TrackingStatus> = {
+  data: CoverageReportSessionResponse<S>[];
+  links: Links;
+  meta: Meta;
+};
+
+export const createCoverageReport = async ({
+  file,
+  catalog_source,
+  tracking_requested,
+}: {
+  file: File;
+  catalog_source?: string;
+  tracking_requested?: boolean;
+}): Promise<CoverageReportResponse> => {
   const formData = new FormData();
   formData.append('file', file);
+  if (tracking_requested !== undefined) {
+    formData.append('tracking_requested', String(tracking_requested));
+  }
   if (catalog_source) {
     formData.append('catalog_source', catalog_source);
   }
@@ -105,6 +146,47 @@ export const getCoverageReport = async (uuid: string): Promise<CoverageReportRes
     `/api/content-sources/v1/coverage_reports/${encodeURIComponent(uuid)}`,
   );
   return data;
+};
+
+export const getCoverageReports = async (
+  page: number,
+  limit: number,
+): Promise<CoverageReportsListResponse> => {
+  const { data } = await axios.get<CoverageReportsListResponse>(
+    `/api/content-sources/v1/coverage_reports/?${objectToUrlParams({
+      offset: ((page - 1) * limit).toString(),
+      limit: limit.toString(),
+    })}`,
+  );
+  return data;
+};
+
+export const getCoverageReportSessions = async <S extends TrackingStatus>(
+  page: number,
+  limit: number,
+  trackingStatus: S,
+  search = '',
+): Promise<CoverageReportSessionsListResponse<S>> => {
+  const params = new URLSearchParams({
+    offset: String((page - 1) * limit),
+    limit: String(limit),
+    tracking_status: trackingStatus,
+  });
+  if (search) params.set('search', search);
+  const { data } = await axios.get<CoverageReportSessionsListResponse<S>>(
+    `/api/content-sources/v1/coverage_report_sessions/?${params}`,
+  );
+  return data;
+};
+
+export const updateCoverageReportSession = async (
+  uuid: string,
+  patch: UpdateCoverageReportSessionRequest,
+): Promise<void> => {
+  await axios.patch(
+    `/api/content-sources/v1/coverage_report_sessions/${encodeURIComponent(uuid)}`,
+    patch,
+  );
 };
 
 export const getCoverageReportPackages = async (

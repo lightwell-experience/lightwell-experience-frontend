@@ -20,10 +20,14 @@ export type FileUploadCardProps = {
   infoText?: ReactNode;
   /** PF `MultipleFileUpload` horizontal layout. Defaults to true. */
   isHorizontal?: boolean;
+  /** Optional class on the PatternFly upload prompt and browse-button region. */
+  mainClassName?: string;
   /** The most recently selected file. Shown as selected, or prefixing an error. */
   file?: File;
   /** Inline validation/upload error for the selected file. */
   fileError?: string;
+  /** Optional content rendered above the dropzone (e.g. upload options). */
+  beforeUpload?: ReactNode;
   /** Optional actions rendered below the dropzone (e.g. submit / cancel). */
   footer?: ReactNode;
   onDropAccepted: (files: File[]) => void;
@@ -40,6 +44,7 @@ const FileUploadCard = ({
   dropzoneTitle = 'Drag and drop a file here',
   infoText,
   isHorizontal = true,
+  mainClassName,
   file,
   fileError,
   footer,
@@ -51,6 +56,7 @@ const FileUploadCard = ({
       dropzoneProps={{ multiple: false, maxFiles: 1, onDropAccepted }}
     >
       <MultipleFileUploadMain
+        className={mainClassName}
         titleIcon={<UploadIcon />}
         titleText={dropzoneTitle}
         titleTextSeparator='or'

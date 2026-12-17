@@ -67,7 +67,7 @@ describe('CoveragePdfTemplate', () => {
 
     const packageRow = screen.getByText('spring-web').closest('tr');
     expect(packageRow).toHaveTextContent('6.1.5');
-    expect(packageRow).toHaveTextContent('Exact');
+    expect(packageRow).toHaveTextContent('Exact match');
     expect(packageRow).toHaveTextContent('5.4–9.8');
   });
 

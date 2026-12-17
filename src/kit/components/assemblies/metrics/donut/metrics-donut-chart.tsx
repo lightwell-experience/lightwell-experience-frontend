@@ -47,7 +47,9 @@ const DEFAULT_TITLE_STYLE: CSSProperties[] = [
 
 const DEFAULT_COLOR_SCALE = [
   lightwellConfig.colors.matchStatus.exact,
-  lightwellConfig.colors.matchStatus.partial,
+  lightwellConfig.colors.matchStatus.patch,
+  lightwellConfig.colors.matchStatus.minor,
+  lightwellConfig.colors.matchStatus.major,
   lightwellConfig.colors.matchStatus.none,
 ];
 

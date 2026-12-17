@@ -263,9 +263,9 @@ export const defaultCoverageReportItem: CompletedCoverageReport = {
     {
       ecosystem: 'Java',
       supported: true,
-      exact_matches: 30,
+      exact_matches: 40,
       partial_matches: 10,
-      unmatched: 10,
+      unmatched: 0,
       total: 50,
     },
     {
@@ -285,6 +285,11 @@ export const defaultCoverageReportItem: CompletedCoverageReport = {
       total: 15,
     },
   ],
+  ecosystem_coverage_counts: [
+    { ecosystem: 'Java', exact: 40, patch: 10 },
+    { ecosystem: 'Python', exact: 20, minor: 5, no_coverage: 10 },
+    { ecosystem: 'JavaScript', no_coverage: 15 },
+  ],
 };
 
 export const defaultCoverageReportPackagesItem: CoverageReportPackage[] = [
@@ -303,6 +308,7 @@ export const defaultCoverageReportPackagesItem: CoverageReportPackage[] = [
     ecosystem: 'Python',
     covered: true,
     match_status: 'partial',
+    match_segment: 'patch',
     cve_count: { critical: 0, important: 0, moderate: 0, low: 0 },
   },
   {

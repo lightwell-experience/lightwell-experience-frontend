@@ -74,6 +74,9 @@ export function buildCoveragePackagesQueryParams(
   if (filters?.match_status?.length) {
     params.match_status = filters.match_status.join(',');
   }
+  if (filters?.match_view?.length) {
+    params.match_view = filters.match_view.join(',');
+  }
   if (filters?.ecosystem?.length) {
     params.ecosystem = filters.ecosystem.join(',');
   }

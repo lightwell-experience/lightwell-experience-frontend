@@ -10,6 +10,12 @@ import {
 } from '../charts/matchDonutModel';
 import type { CompletedCoverageReport } from 'services/Lightwell/CoverageReportsApi';
 import { useContainerWidth } from '../../hooks/useContainerWidth';
+import {
+  COVERAGE_DISPLAY_MATCH_LABEL,
+  COVERAGE_DISPLAY_MATCH_TOOLTIP,
+  COVERAGE_DISPLAY_MATCHES,
+  getReportMatchCounts,
+} from '../utils/matchSegments';
 import MatchSummaryStats, { type MatchSummaryItem } from './MatchSummaryStats';
 import MatchDonutChart from '../charts/MatchDonutChart';
 
@@ -17,27 +23,15 @@ type CoverageSummaryBlockProps = {
   report: CompletedCoverageReport;
 };
 
-const getMatchSummaryItems = (report: CompletedCoverageReport): MatchSummaryItem[] => [
-  {
-    count: report.exact_matches,
-    label: 'Exact match',
-    tooltip: 'Package name and version found in the catalog.',
-    color: 'exact',
-  },
-  {
-    count: report.partial_matches,
-    label: 'Partial match',
-    tooltip: "Package name found in the catalog, but not the specific version you're running.",
-    color: 'partial',
-  },
-  {
-    count: report.unmatched,
-    label: 'No match',
-    tooltip:
-      'Package not found in the catalog or belongs to an unsupported ecosystem. No match packages are automatically logged for future consideration.',
-    color: 'none',
-  },
-];
+const getMatchSummaryItems = (report: CompletedCoverageReport): MatchSummaryItem[] => {
+  const counts = getReportMatchCounts(report);
+  return COVERAGE_DISPLAY_MATCHES.map((id) => ({
+    count: counts[id],
+    label: COVERAGE_DISPLAY_MATCH_LABEL[id],
+    tooltip: COVERAGE_DISPLAY_MATCH_TOOLTIP[id],
+    color: id,
+  }));
+};
 
 const CoverageSummaryBlock = ({ report }: CoverageSummaryBlockProps) => {
   const { containerRef, width: chartWidth } = useContainerWidth(COVERAGE_DONUT_WIDTH);

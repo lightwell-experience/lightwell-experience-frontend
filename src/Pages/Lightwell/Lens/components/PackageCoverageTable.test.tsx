@@ -76,9 +76,9 @@ describe('PackageCoverageTable', () => {
     expect(screen.getByText('Python')).toBeInTheDocument();
     expect(screen.getByText('JavaScript')).toBeInTheDocument();
 
-    expect(screen.getByText('Exact')).toBeInTheDocument();
-    expect(screen.getByText('Partial')).toBeInTheDocument();
-    expect(screen.getByText('None')).toBeInTheDocument();
+    expect(screen.getByText('Exact match')).toBeInTheDocument();
+    expect(screen.getByText('Patch match')).toBeInTheDocument();
+    expect(screen.getByText('No match')).toBeInTheDocument();
   });
 
   it('labels unsupported ecosystems in package rows', () => {

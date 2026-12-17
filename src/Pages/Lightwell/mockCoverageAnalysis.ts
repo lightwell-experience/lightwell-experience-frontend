@@ -62,6 +62,14 @@ export const MOCK_REPORT: CompletedCoverageReport = {
       unmatched: 80,
     },
   ],
+  ecosystem_coverage_counts: [
+    { ecosystem: 'Python', exact: 270, patch: 70, no_coverage: 60 },
+    { ecosystem: 'Java', exact: 450, patch: 60, minor: 50, no_coverage: 90 },
+    { ecosystem: 'Go', no_coverage: 150 },
+    { ecosystem: 'C#', no_coverage: 50 },
+    { ecosystem: 'Rust', no_coverage: 30 },
+    { ecosystem: 'JavaScript', exact: 380, major: 90, no_coverage: 80 },
+  ],
 };
 
 const mockUploadProps: ManifestUploadCardProps = {

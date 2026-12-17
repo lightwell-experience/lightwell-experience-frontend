@@ -104,11 +104,16 @@ describe('CoverageReport', () => {
       }),
     ).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 4, name: '60' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 4, name: '15' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 4, name: '10' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 4, name: '5' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 4, name: '25' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 4, name: 'Summary' })).toBeInTheDocument();
-    expect(screen.getByText('Exact match')).toBeInTheDocument();
-    expect(screen.getByText('Partial match')).toBeInTheDocument();
+    expect(screen.getAllByText('Exact match')).toHaveLength(2);
+    expect(screen.getAllByText('Patch match')).toHaveLength(2);
+    expect(screen.getByText('Minor match')).toBeInTheDocument();
+    expect(screen.getByText('Major match')).toBeInTheDocument();
+    expect(screen.getAllByText('No match')).toHaveLength(2);
+    expect(screen.queryByText('Partial match')).not.toBeInTheDocument();
   });
 
   it.each([0, undefined])('hides the skipped-package warning for count %s', (skipped_entries) => {

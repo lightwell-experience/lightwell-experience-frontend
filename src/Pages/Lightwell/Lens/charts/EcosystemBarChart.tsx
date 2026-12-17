@@ -26,6 +26,7 @@ import {
   getEcosystemChartA11yTable,
   hasBarData,
 } from './ecosystemBarModel';
+import { COVERAGE_DISPLAY_MATCH_LABEL } from '../utils/matchSegments';
 import type { CompletedCoverageReport } from 'services/Lightwell/CoverageReportsApi';
 
 type EcosystemBarChartBase = {
@@ -129,13 +130,19 @@ const EcosystemBarChart = (props: EcosystemBarChartProps) => {
   const containerRef = isPdf ? undefined : props.containerRef;
 
   const model = useMemo(() => getEcosystemChartModel(report), [report]);
-  const { exactPackages, partialPackages, unmatchedPackages } = model;
+  const series = [
+    { label: COVERAGE_DISPLAY_MATCH_LABEL.exact, data: model.exactPackages },
+    { label: COVERAGE_DISPLAY_MATCH_LABEL.patch, data: model.patchPackages },
+    { label: COVERAGE_DISPLAY_MATCH_LABEL.minor, data: model.minorPackages },
+    { label: COVERAGE_DISPLAY_MATCH_LABEL.major, data: model.majorPackages },
+    { label: COVERAGE_DISPLAY_MATCH_LABEL.none, data: model.unmatchedPackages },
+  ];
 
   const plot = (
     <div ref={containerRef} aria-hidden style={isPdf ? undefined : { width: '100%' }}>
       <Chart
         horizontal
-        categories={{ x: exactPackages.map(({ x }) => x) }}
+        categories={{ x: model.exactPackages.map(({ x }) => x) }}
         domainPadding={ECOSYSTEM_CHART_DOMAIN_PADDING}
         height={height}
         width={width}
@@ -150,27 +157,16 @@ const EcosystemBarChart = (props: EcosystemBarChartProps) => {
           label={showLegend ? 'Packages' : undefined}
         />
         <ChartStack fillInMissingData={false}>
-          {hasBarData(exactPackages) && (
-            <ChartBar
-              data={exactPackages.filter(({ y }) => y > 0)}
-              style={BAR_STYLE}
-              {...(showTooltips ? getBarTooltipProps('Exact match') : {})}
-            />
-          )}
-          {hasBarData(partialPackages) && (
-            <ChartBar
-              data={partialPackages.filter(({ y }) => y > 0)}
-              style={BAR_STYLE}
-              {...(showTooltips ? getBarTooltipProps('Partial match') : {})}
-            />
-          )}
-          {hasBarData(unmatchedPackages) && (
-            <ChartBar
-              data={unmatchedPackages.filter(({ y }) => y > 0)}
-              style={BAR_STYLE}
-              {...(showTooltips ? getBarTooltipProps('No match') : {})}
-            />
-          )}
+          {series
+            .filter(({ data }) => hasBarData(data))
+            .map(({ label, data }) => (
+              <ChartBar
+                key={label}
+                data={data.filter(({ y }) => y > 0)}
+                style={BAR_STYLE}
+                {...(showTooltips ? getBarTooltipProps(label) : {})}
+              />
+            ))}
         </ChartStack>
       </Chart>
     </div>

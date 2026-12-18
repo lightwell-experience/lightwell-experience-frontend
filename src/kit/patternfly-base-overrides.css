@@ -166,3 +166,9 @@
 .pf-v6-c-table.pf-m-sticky-header {
   --pf-v6-c-table--m-sticky-header--BackgroundColor: transparent;
 }
+
+/* PF defaults first/last cell inline padding to `spacer--inset--page-chrome`
+ * (md at some breakpoints), which reads cramped. Restore the large spacer. */
+.pf-v6-c-table {
+  --pf-v6-c-table--cell--first-last-child--PaddingInline: var(--pf-t--global--spacer--lg);
+}

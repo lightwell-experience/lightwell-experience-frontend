@@ -24,10 +24,10 @@ import type {
 import { useSubmissionPackagesQuery } from 'services/Lightwell/ClearinghouseQueries';
 
 const COLUMNS: LwDataViewTh[] = [
-  { cell: 'Package', props: { width: 40 } },
-  { cell: 'Version', props: { width: 20 } },
-  { cell: 'Ecosystem', props: { width: 20 } },
-  { cell: 'Status', props: { width: 20 } },
+  { header: 'Package', props: { width: 40 } },
+  { header: 'Version', props: { width: 20 } },
+  { header: 'Ecosystem', props: { width: 20 } },
+  { header: 'Status', props: { width: 20 } },
 ];
 
 const DEFAULT_PER_PAGE = 10;

@@ -1,7 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import InfoCircleIcon from '@patternfly/react-icons/dist/esm/icons/info-circle-icon';
 
-import { LwLabel, type LwLabelStatus } from './label';
+import type { LwStatus } from 'kit/components/components.config';
+import { LwLabel } from './label';
 
 const getHost = (text: string) => screen.getByText(text).closest('.pf-v6-c-label');
 
@@ -36,7 +37,7 @@ it('merges call-site className onto the host root', () => {
   expect(host).toHaveClass('call-site');
 });
 
-it.each<[LwLabelStatus, string[], string[], boolean]>([
+it.each<[LwStatus, string[], string[], boolean]>([
   ['techPreview', ['pf-m-purple'], ['pf-m-outline'], true],
   ['validated', ['pf-m-purple', 'pf-m-outline'], [], false],
   ['remediated', ['pf-m-orange', 'pf-m-outline'], [], false],

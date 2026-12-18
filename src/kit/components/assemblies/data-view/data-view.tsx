@@ -6,6 +6,8 @@ import {
   useRef,
   useMemo,
   useCallback,
+  useLayoutEffect,
+  type ComponentType,
   type CSSProperties,
   type ReactNode,
 } from 'react';
@@ -35,7 +37,6 @@ import {
 import {
   OuterScrollContainer,
   InnerScrollContainer,
-  type ThProps,
   type TdProps,
   type TrProps,
 } from '@patternfly/react-table';
@@ -49,7 +50,9 @@ import ColumnManagementModal from '@patternfly/react-component-groups/dist/dynam
 import {
   getLwDataViewDefaults,
   isBreakpointAtLeast,
+  getLwDataViewColumn,
   mergeClassNames,
+  type LwDataViewColumnName,
   mergeComponentProps,
 } from '../../components.config';
 import { useLwBreakpoint } from '../../../hooks/useLwBreakpoint';
@@ -64,53 +67,80 @@ import {
   type LwDataViewPanelToggleProps,
 } from './data-view-toolbar/data-view-toolbar';
 import { DataViewInternalContext } from './data-view-context';
+import {
+  buildItemRows,
+  resolveColumns,
+  sortValueOf,
+  withColumnHelp,
+  type LwDataViewCell,
+  type LwDataViewControl,
+  type LwDataViewItemSelect,
+  type LwDataViewItem,
+  type LwDataViewTh,
+  type LwDataViewValueCell,
+} from './data-view-cells';
+
+export type { LwDataViewTh };
 import './data-view.css';
+
+/** First of PF Pagination's default per-page options (10 / 20 / 50 / 100); the kit never overrides them. */
+const PF_SMALLEST_PER_PAGE_OPTION = 10;
 
 // ─── Public types ─────────────────────────────────────────────────────────────
 
 /**
- * `LwDataView` column definition — extends PF `ThProps` with a
- * Lightwell-owned `isSortable` opt-in.
- *
- * Preserves full PF `Th` prop type-safety (`sort`, `isStickyColumn`, `modifier`,
- * `width`, etc.) while adding one Lightwell-owned field. Columns are **not**
- * sortable by default — a half-working sort (client-side only, against a
- * server-paginated dataset) silently produces wrong cross-page ordering. Set
- * `props.isSortable: true` on a column only once the call site can actually
- * guarantee correct ordering — a fully resident dataset, or an `onSortChange`
- * wired to re-fetch sorted data from the API.
+ * A column in `columns`: a registered definition by name (`'packages'` — the record
+ * holds the value under the same key), a definition with per-use overrides
+ * (`{ use: 'packages', help: '…' }`), or a full column.
  */
-export type LwDataViewTh = {
-  cell: ReactNode;
-  /**
-   * Optional stable identifier for this column. Only required when the
-   * column also appears in `manageColumns.columns` — it's how `LwDataView`
-   * correlates a catalog entry back to PF's column-management state.
-   */
-  key?: string;
-  props?: ThProps & {
-    /**
-     * `true` opts this column in to automatic sort injection. Omit (or set
-     * `false`) to leave the header unsortable — the default, since sort is
-     * only correct when the call site owns full-dataset ordering (resident
-     * data, or API-driven sort via `onSortChange`).
-     * Stripped from props before PF sees the column definition.
-     */
-    isSortable?: boolean;
-  };
-};
+export type LwDataViewColumn = LwDataViewColumnName | LwDataViewColumnUse | LwDataViewTh;
 
 /**
- * `LwDataView` cell definition — extends PF `TdProps` with a Lightwell-owned
- * `sortValue` for content-based sort (D16).
- *
- * `LwDataView` sorts rows by comparing each cell's `sortValue` directly —
- * no page-side comparator or business logic required. Omit `sortValue` and
- * a string/number `cell` is used as-is (dates, IDs, plain text sort
- * correctly for free). Provide `sortValue` when the rendered `cell` isn't
- * directly comparable (e.g. a `<Label>`) or when display order differs
- * from a plain string compare — e.g. a severity rank, not its label, so
- * "Critical" sorts above "Important" instead of alphabetically.
+ * Per-use cell override: value-cell fields merge over the definition's cell; a
+ * `control` override merges over the definition's control (e.g. page-wide `isBusy`).
+ */
+export type LwDataViewCellOverride =
+  Partial<LwDataViewValueCell> | { control: Partial<LwDataViewControl> };
+
+/** A registered definition plus per-use overrides. `key` defaults to the name. */
+export type LwDataViewColumnUse = {
+  use: LwDataViewColumnName;
+  cell?: LwDataViewCellOverride;
+} & Partial<Pick<LwDataViewTh, 'key' | 'header' | 'help' | 'isShown' | 'isSticky' | 'props'>>;
+
+export function mergeCell(
+  base: LwDataViewCell | undefined,
+  override: LwDataViewCellOverride | undefined,
+): LwDataViewCell | undefined {
+  if (!override) return base;
+  if (override.control) {
+    return { control: { ...base?.control, ...override.control } as LwDataViewControl };
+  }
+  return { ...(base?.control ? {} : base), ...override } as LwDataViewCell;
+}
+
+/** Columns as full `LwDataViewTh`s — names and uses resolved against the registry. */
+export function expandColumns(columns: LwDataViewColumn[]): LwDataViewTh[] {
+  return columns.map((column) => {
+    if (typeof column === 'string') return { key: column, ...getLwDataViewColumn(column) };
+    if (!('use' in column)) return column;
+    const { use, props, cell, ...overrides } = column;
+    const definition: LwDataViewTh = getLwDataViewColumn(use);
+    return {
+      key: use,
+      ...definition,
+      ...overrides,
+      cell: mergeCell(definition.cell, cell),
+      props: { ...definition.props, ...props },
+    };
+  });
+}
+
+/**
+ * `LwDataView` cell definition (rows mode) — PF `DataViewTd` plus a Lightwell-owned
+ * `sortValue` for content-based sort (D16). Omit `sortValue` and a string/number
+ * `cell` sorts as-is; provide it when the rendered cell isn't directly comparable
+ * (e.g. a `<Label>`) or display order differs from a string compare (severity rank).
  */
 export type LwDataViewTd =
   | ReactNode
@@ -153,6 +183,13 @@ export type LwDataViewEmptyStateConfig = {
   noData?: {
     titleText?: string;
     bodyText?: string;
+    /** Icon for the true-empty state. Defaults to the search icon. */
+    icon?: ComponentType;
+    /**
+     * Interior for the true-empty state (PF `EmptyStateBody` / `EmptyStateFooter`, composed
+     * by the page, e.g. a members-only message with its links). Replaces `bodyText`.
+     */
+    children?: ReactNode;
   };
 } & (
   | {
@@ -229,12 +266,25 @@ type LwDataViewOwnedProps = {
    * Add `props.isSortable: true` to opt a specific column in to automatic sort
    * injection — sort is off by default (see `LwDataViewTh`).
    */
-  columns: LwDataViewTh[];
+  columns: LwDataViewColumn[];
   /** Row definitions. Accepts `LwDataViewTr` (Lightwell extension of PF `DataViewTr`).
    * Supports PF `Td` passthrough via `props`, including `isStickyColumn` /
    * `hasLeftBorder` / `hasRightBorder` for sticky columns, and `sortValue` for
    * content-based sort (D16) — see `LwDataViewTd`. */
-  rows: LwDataViewTr[];
+  rows?: LwDataViewTr[];
+  /**
+   * Records (`{ id, ...fields }`) — the kit builds every cell from `item[column.key]`
+   * by the column's `type` (D31). Wins over `rows`.
+   */
+  items?: LwDataViewItem[];
+  /** `link` columns: called with the record and the column `key` when its link is activated. */
+  onItemSelect?: (item: LwDataViewItem, key: string) => void;
+  /** `link` columns: which records link (default: all). */
+  isItemSelectable?: (item: LwDataViewItem) => boolean;
+  /** `link` columns with `opens: 'drawer'`: the selected record's link reports `aria-expanded`. */
+  selectedItemId?: string;
+  /** `switch` controls: called with the record, the new state and the column `key`. */
+  onItemToggle?: (item: LwDataViewItem, checked: boolean, key: string) => void;
   /** Table body states to render per `activeState`. */
   bodyStates?: Partial<Record<DataViewState, ReactNode>>;
   headStates?: Partial<Record<DataViewState, ReactNode>>;
@@ -285,7 +335,8 @@ type LwDataViewOwnedProps = {
    * them explicitly only when something needs to react to page changes (e.g.
    * server-paginated data that must refetch). The top pagination renders
    * compact by default; bottom pagination (see `showBottomPagination`) is
-   * full-size.
+   * full-size. Both hide while every item fits on page 1 at the smallest
+   * page size, so a call site passes `pagination` unconditionally.
    *
    * `itemCount` is required for server-paginated data (only the caller knows
    * the total); omit it under `isResident`, where the assembly derives it.
@@ -372,12 +423,10 @@ type LwDataViewOwnedProps = {
   /** PF `DrawerPanelContent` passthrough. */
   panelProps?: Omit<DrawerPanelContentProps, 'children'>;
   /**
-   * Responsive drawer behavior — viewport-driven mode switching.
-   * Defaults to `{}` (responsive) when `panel` is provided.
-   * Pass an explicit config to override breakpoints, or `false` to opt out
-   * and use a static inline drawer.
+   * Where the panel sits inline beside the table (default: at `2xl` and above); below
+   * it, the standard drawer overlay. The panel starts open where it sits inline.
    */
-  responsive?: LwDrawerResponsiveConfig | false;
+  responsive?: LwDrawerResponsiveConfig;
   /**
    * Opt-in column management. `LwDataView` renders `ColumnManagementModal` and
    * manages its open state. The built-in toolbar renders the "Manage columns"
@@ -425,6 +474,22 @@ function compareSortValues(a: string | number, b: string | number): number {
   return String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' });
 }
 
+/** Stable sort by a derived value (ties keep their original order). */
+function sortStable<T>(
+  list: T[],
+  valueOf: (entry: T) => string | number,
+  direction: 'asc' | 'desc' = 'asc',
+): T[] {
+  return list
+    .map((entry, index) => ({ entry, index, value: valueOf(entry) }))
+    .sort((a, b) => {
+      const cmp = compareSortValues(a.value, b.value);
+      const signed = direction === 'asc' ? cmp : -cmp;
+      return signed !== 0 ? signed : a.index - b.index;
+    })
+    .map((decorated) => decorated.entry);
+}
+
 /** `sortValue` is Lightwell-owned, read by the sort step above — strip it before
  * PF's `Td` ever sees the cell, same as `isSortable` is stripped from columns. */
 function stripCellSortValue(cell: LwDataViewTd): DataViewTd {
@@ -453,8 +518,7 @@ function stripRowSortValues(row: LwDataViewTr): DataViewTr {
  * - **Toolbar** — opt-out: pass `search` / `pagination` / `panelToggle` to get
  *   the toolbar rendered internally. Hidden during loading automatically.
  * - **State** — pass `isLoading` and let the assembly derive `loading` / `empty`
- *   states automatically. Explicit `activeState` available for callers using
- *   `useTableActiveState` hooks or needing error state.
+ *   states. Explicit `activeState` still wins.
  * - **Sort** — off by default (a half-working sort against server-paginated
  *   data silently produces wrong cross-page ordering). Opt in per-column via
  *   `LwDataViewTh.props.isSortable = true` once the call site owns correct
@@ -475,8 +539,13 @@ export function LwDataView({
   isLoading,
   isPlaceholderData,
   activeState,
-  columns,
-  rows,
+  columns: columnsProp,
+  rows: rowsProp,
+  items,
+  onItemSelect,
+  isItemSelectable,
+  selectedItemId,
+  onItemToggle,
   bodyStates,
   headStates,
   emptyState,
@@ -510,10 +579,45 @@ export function LwDataView({
     isCardless: defaultCardless,
     defaultPerPage,
     builtInPaginationItemProps,
+    stickyMinWidth: _stickyMinWidth,
     ...pfDefaults
   } = getLwDataViewDefaults();
+  void _stickyMinWidth; // read by the cell builder; kept off PF's table props
   const compact = isCompact ?? defaultCompact ?? false;
   const cardless = isCardless ?? defaultCardless ?? false;
+
+  // ─── Columns + rows (D31) ─────────────────────────────────────────────────
+  // Visible columns with sticky props resolved. `items` stay records through sort
+  // and paging; only the page on screen becomes rows (see `pagedRows`).
+  const { columns, sticky } = useMemo(
+    () => resolveColumns(expandColumns(columnsProp)),
+    [columnsProp],
+  );
+  // Event handlers run after commit, so cells call the latest ones through a ref:
+  // a page passing inline handlers must not rebuild every row on every render.
+  // Only whether a handler exists changes what a cell renders.
+  const handlersRef = useRef({ onItemSelect, onItemToggle });
+  useLayoutEffect(() => {
+    handlersRef.current = { onItemSelect, onItemToggle };
+  });
+  const hasItemSelect = onItemSelect != null;
+  const hasItemToggle = onItemToggle != null;
+  const itemSelect: LwDataViewItemSelect<LwDataViewItem> = useMemo(
+    () => ({
+      onItemSelect: hasItemSelect
+        ? (item, key) => handlersRef.current.onItemSelect?.(item, key)
+        : undefined,
+      isItemSelectable,
+      selectedItemId,
+      onItemToggle: hasItemToggle
+        ? (item, checked, key) => handlersRef.current.onItemToggle?.(item, checked, key)
+        : undefined,
+    }),
+    [hasItemSelect, isItemSelectable, selectedItemId, hasItemToggle],
+  );
+  // Records or prebuilt rows — whichever the page passed. Records are sorted and
+  // paged as data; their cells are built only for the rows on screen (below).
+  const rowCount = items ? items.length : (rowsProp?.length ?? 0);
 
   // ─── Active state derivation ──────────────────────────────────────────────
   // Explicit `activeState` wins (backward compat for callers using
@@ -521,7 +625,7 @@ export function LwDataView({
   // and `rows`: loading → skeleton; empty rows → empty state; else normal render.
   const derivedActiveState: DataViewState | undefined = (() => {
     if (isLoading) return DataViewState.loading;
-    if (rows.length === 0) return DataViewState.empty;
+    if (rowCount === 0) return DataViewState.empty;
     return undefined;
   })();
   const resolvedActiveState = activeState ?? derivedActiveState;
@@ -533,20 +637,29 @@ export function LwDataView({
   // `onSortChange`). The assembly owns the sort indicator state;
   // `onSortChange` is the optional escape hatch for call sites that need to
   // react (e.g., to re-fetch sorted data from an API).
-  const [activeSort, setActiveSort] = useState<
+  const [sortState, setSortState] = useState<
     | {
         columnIndex: number;
         direction: 'asc' | 'desc';
+        /** The column set this sort was chosen against. */
+        columnSignature: string;
       }
     | undefined
   >(undefined);
 
+  // Sort is tracked by column index: when the visible column set changes (manage
+  // columns, a different catalog), a stale index would point at another field — clear
+  // it. Cleared during render, not in an effect: no extra commit on every mount.
+  const columnSignature = columns.map((column, index) => column.key ?? index).join('\u0000');
+  if (sortState && sortState.columnSignature !== columnSignature) setSortState(undefined);
+  const activeSort = sortState?.columnSignature === columnSignature ? sortState : undefined;
+
   const handleSortColumn = useCallback(
     (columnIndex: number, direction: 'asc' | 'desc') => {
-      setActiveSort({ columnIndex, direction });
+      setSortState({ columnIndex, direction, columnSignature });
       onSortChange?.(columnIndex, direction);
     },
-    [onSortChange],
+    [onSortChange, columnSignature],
   );
 
   // ─── Sort injection ───────────────────────────────────────────────────────
@@ -555,18 +668,28 @@ export function LwDataView({
   const processedColumns: DataViewTh[] = useMemo(
     () =>
       (columns as LwDataViewTh[]).map((col, idx) => {
-        if (!col || typeof col !== 'object' || !('cell' in col)) {
+        if (!col || typeof col !== 'object' || !('header' in col)) {
           return col as unknown as DataViewTh;
         }
         const { isSortable, ...colProps } = col.props ?? {};
+        const help = withColumnHelp(col, isSortable === true);
+        // Kit defaults, then help props; the column's own props win (except the class list).
+        // Headers stay on one line: PF DataView headers truncate by default, which cuts
+        // labels to a few characters (worst inside the help grid).
+        const props = {
+          modifier: 'nowrap' as const,
+          ...help.props,
+          ...colProps,
+          className: mergeClassNames(colProps.className, help.props.className),
+        };
         if (isSortable !== true) {
           // Default: not opted in — strip `isSortable` flag, pass other props through.
-          return { cell: col.cell, props: colProps } as DataViewTh;
+          return { cell: help.cell, props } as DataViewTh;
         }
         return {
-          cell: col.cell,
+          cell: help.cell,
           props: {
-            ...colProps,
+            ...props,
             sort: {
               columnIndex: idx,
               sortBy: {
@@ -593,37 +716,34 @@ export function LwDataView({
   // dataset isn't fully resident (server-paginated), so they re-fetch with a
   // sort param and `rows` already arrive in the right order.
   const isCallerSorted = onSortChange !== undefined;
+  const sortColumn = activeSort && !isCallerSorted ? columns[activeSort.columnIndex] : undefined;
+  const sortDirection = activeSort?.direction;
+  // Records sort on their raw values (`sortValueOf`), before any cell exists.
+  const sortedItems = useMemo(
+    () =>
+      items && sortColumn
+        ? sortStable(items, (item) => sortValueOf(sortColumn, item), sortDirection)
+        : items,
+    [items, sortColumn, sortDirection],
+  );
   const sortedRows: DataViewTr[] = useMemo(() => {
-    const ordered = (() => {
-      if (!activeSort || isCallerSorted) return rows;
-      const { columnIndex, direction } = activeSort;
-      const decorated = rows.map((row, index) => ({
-        row,
-        index,
-        value: getCellSortValue(getRowCells(row)[columnIndex]),
-      }));
-      decorated.sort((a, b) => {
-        const cmp = compareSortValues(a.value, b.value);
-        const signed = direction === 'asc' ? cmp : -cmp;
-        return signed !== 0 ? signed : a.index - b.index; // stable tiebreaker
-      });
-      return decorated.map((d) => d.row);
-    })();
+    if (items) return [];
+    const rows = rowsProp ?? [];
+    const ordered =
+      activeSort && !isCallerSorted
+        ? sortStable(
+            rows,
+            (row) => getCellSortValue(getRowCells(row)[activeSort.columnIndex]),
+            activeSort.direction,
+          )
+        : rows;
     // `sortValue` is Lightwell-owned — strip it before PF's `Td` ever sees the
     // cell, regardless of whether this column is the active sort.
     return ordered.map(stripRowSortValues);
-  }, [rows, activeSort, isCallerSorted]);
+  }, [items, rowsProp, activeSort, isCallerSorted]);
 
-  // ─── Responsive default ───────────────────────────────────────────────────
-  // When `panel` is provided, default to responsive `{}` (overlay below `2xl`,
-  // inline at `2xl`+). Pass `responsive={false}` to keep a static inline drawer.
-  const resolvedResponsive: LwDrawerResponsiveConfig | undefined = panel
-    ? responsive === false
-      ? undefined
-      : (responsive ?? {})
-    : responsive === false
-      ? undefined
-      : responsive;
+  // The panel sits inline at `2xl`+ unless the call site moves the breakpoint.
+  const inlineAt = responsive?.inline ?? '2xl';
 
   // ─── Panel expanded: breakpoint-owned default, call-site override ────────
   // Presentational state — a page should never need to decide whether the
@@ -636,9 +756,7 @@ export function LwDataView({
   // explicitly takes full control (controlled mode) — the escape hatch for
   // the rare case a page genuinely needs to own this.
   const bp = useLwBreakpoint();
-  const isDefaultExpanded = resolvedResponsive
-    ? isBreakpointAtLeast(bp, resolvedResponsive.inline ?? '2xl')
-    : true;
+  const isDefaultExpanded = isBreakpointAtLeast(bp, inlineAt);
 
   const [internalExpanded, setInternalExpanded] = useState(isDefaultExpanded);
   const prevDefaultExpandedRef = useRef(isDefaultExpanded);
@@ -685,10 +803,12 @@ export function LwDataView({
   // the pagination controls must stay reachable. Placeholder rows are never
   // the real data, so they are not true empty either.
   const hasActiveFilters = emptyState?.hasActiveFilters ?? false;
+  const onClearFilters = emptyState?.onClearFilters;
   const isTrueEmpty =
     useExternalEmptyState &&
     !isPlaceholderData &&
     !hasActiveFilters &&
+    // Typed text, not the applied search: the box must not vanish mid-typing.
     !search?.value &&
     !((pagination?.itemCount ?? 0) > 0);
   // Reset / search live in the toolbar that true empty unmounts. If one of them
@@ -727,7 +847,7 @@ export function LwDataView({
         ...pagination,
         // Resident rows are the whole result set, so the assembly knows the
         // total — a call site has nothing to say about it.
-        itemCount: isResident ? rows.length : (pagination.itemCount ?? 0),
+        itemCount: isResident ? rowCount : (pagination.itemCount ?? 0),
         // Clamp only the page the assembly owns (uncontrolled). When resident
         // rows shrink below the current page (e.g. after a filter), snapping an
         // uncontrolled page back into range avoids a blank table. A *controlled*
@@ -736,18 +856,34 @@ export function LwDataView({
         // as given and let the caller reset it (as Beacon does on filter change).
         page:
           isResident && !isPageControlled
-            ? Math.max(1, Math.min(requestedPage, Math.ceil(rows.length / resolvedPerPage)))
+            ? Math.max(1, Math.min(requestedPage, Math.ceil(rowCount / resolvedPerPage)))
             : requestedPage,
         perPage: resolvedPerPage,
-        onSetPage: pagination.onSetPage ?? ((_event, newPage) => setInternalPage(newPage)),
-        onPerPageSelect:
-          pagination.onPerPageSelect ??
-          ((_event, newPerPage, newPage) => {
-            setInternalPerPage(newPerPage);
-            setInternalPage(newPage);
-          }),
+        // Caller callbacks observe; whatever the caller does not control stays
+        // assembly state. So a page can persist only `perPage` and still get the
+        // page reset that a per-page change brings.
+        onSetPage: (event, newPage, ...rest) => {
+          pagination.onSetPage?.(event, newPage, ...rest);
+          if (!isPageControlled) setInternalPage(newPage);
+        },
+        onPerPageSelect: (event, newPerPage, newPage, ...rest) => {
+          pagination.onPerPageSelect?.(event, newPerPage, newPage, ...rest);
+          if (pagination.perPage === undefined) setInternalPerPage(newPerPage);
+          if (!isPageControlled) setInternalPage(newPage);
+        },
       }
     : undefined;
+
+  // Nothing to page or resize when every item fits on page 1 at the smaller of the
+  // current page size and the smallest per-page option: the controls would only
+  // state "1 - 5 of 5". Hidden top and bottom; they come back as soon as there is a
+  // second page or a page size worth choosing.
+  const smallestPerPage = Math.min(resolvedPerPage, PF_SMALLEST_PER_PAGE_OPTION);
+  const shownPagination =
+    resolvedPagination &&
+    ((resolvedPagination.itemCount ?? 0) > smallestPerPage || (resolvedPagination.page ?? 1) > 1)
+      ? resolvedPagination
+      : undefined;
 
   // ─── Resident paging ──────────────────────────────────────────────────────
   // Slice *after* the sort above, never before: sorting a pre-sliced page
@@ -757,10 +893,26 @@ export function LwDataView({
   const residentPage = resolvedPagination?.page;
   const residentPerPage = resolvedPagination?.perPage;
   const pagedRows: DataViewTr[] = useMemo(() => {
-    if (!isResident || !residentPage || !residentPerPage) return sortedRows;
-    const start = (residentPage - 1) * residentPerPage;
-    return sortedRows.slice(start, start + residentPerPage);
-  }, [sortedRows, isResident, residentPage, residentPerPage]);
+    const pageOf = <T,>(list: T[]): T[] => {
+      if (!isResident || !residentPage || !residentPerPage) return list;
+      const start = (residentPage - 1) * residentPerPage;
+      return list.slice(start, start + residentPerPage);
+    };
+    // Records: build cells for this page only — the rest of the set never renders.
+    if (sortedItems) {
+      return buildItemRows(pageOf(sortedItems), columns, sticky, itemSelect) as DataViewTr[];
+    }
+    return pageOf(sortedRows);
+  }, [
+    sortedItems,
+    sortedRows,
+    columns,
+    sticky,
+    itemSelect,
+    isResident,
+    residentPage,
+    residentPerPage,
+  ]);
 
   // ─── Default loading skeleton ─────────────────────────────────────────────
   // When loading and no caller override, render SkeletonTableBody with sensible
@@ -782,25 +934,31 @@ export function LwDataView({
   const emptyTitleText =
     (isTrueEmpty ? emptyState?.noData?.titleText : emptyState?.titleText) ?? 'No results found';
   const emptyBodyText = isTrueEmpty ? emptyState?.noData?.bodyText : emptyState?.bodyText;
-  const emptyStateNode = useExternalEmptyState ? (
-    <LwEmptyState
-      headingLevel='h2'
-      icon={SearchIcon}
-      id={emptyStateId}
-      tabIndex={isTrueEmpty ? -1 : undefined}
-      titleText={emptyTitleText}
-      variant={EmptyStateVariant.sm}
-    >
+  const trueEmptyInterior = isTrueEmpty ? emptyState?.noData?.children : undefined;
+  const emptyStateChildren = trueEmptyInterior ?? (
+    <>
       {emptyBodyText ? <EmptyStateBody>{emptyBodyText}</EmptyStateBody> : null}
-      {!isTrueEmpty && emptyState?.onClearFilters ? (
+      {!isTrueEmpty && onClearFilters ? (
         <EmptyStateFooter>
           <EmptyStateActions>
-            <LwButton variant='primary' onClick={emptyState.onClearFilters}>
+            <LwButton variant='primary' onClick={onClearFilters}>
               Reset filters
             </LwButton>
           </EmptyStateActions>
         </EmptyStateFooter>
       ) : null}
+    </>
+  );
+  const emptyStateNode = useExternalEmptyState ? (
+    <LwEmptyState
+      headingLevel='h2'
+      icon={(isTrueEmpty ? emptyState?.noData?.icon : undefined) ?? SearchIcon}
+      id={emptyStateId}
+      tabIndex={isTrueEmpty ? -1 : undefined}
+      titleText={emptyTitleText}
+      variant={EmptyStateVariant.sm}
+    >
+      {emptyStateChildren}
     </LwEmptyState>
   ) : null;
 
@@ -808,14 +966,14 @@ export function LwDataView({
   // Rendered when the caller passes any of search / pagination / panelToggle.
   // Hidden during loading — the assembly manages visibility so callers don't
   // need to gate it manually. Top pagination defaults to compact density.
-  const hasBuiltInToolbar = !!(search || pagination || panelToggle);
+  const hasBuiltInToolbar = !!(search || shownPagination || panelToggle);
   const isLoadingState = resolvedActiveState === DataViewState.loading;
 
   const builtInToolbarNode =
     hasBuiltInToolbar && !isLoadingState && !isTrueEmpty ? (
       <LwDataViewToolbar
         search={search}
-        pagination={resolvedPagination ? { isCompact: true, ...resolvedPagination } : undefined}
+        pagination={shownPagination ? { isCompact: true, ...shownPagination } : undefined}
         paginationItemProps={builtInPaginationItemProps}
         panelToggle={resolvedPanelToggle}
         manageColumns={!!manageColumns}
@@ -825,17 +983,12 @@ export function LwDataView({
     ) : null;
 
   // ─── Built-in bottom pagination ───────────────────────────────────────────
-  // Shown by default when pagination data is present, not loading, and items
-  // exist. Pass `showBottomPagination={false}` to suppress.
-  const showBottomToolbar =
-    showBottomPagination !== false &&
-    !!resolvedPagination &&
-    !isLoadingState &&
-    (resolvedPagination.itemCount ?? 0) > 0;
-
-  const builtInBottomToolbarNode = showBottomToolbar ? (
-    <LwDataViewToolbar pagination={{ ...resolvedPagination, variant: 'bottom' }} />
-  ) : null;
+  // Shown by default when there is something to page (see `shownPagination`) and
+  // not loading. Pass `showBottomPagination={false}` to suppress.
+  const builtInBottomToolbarNode =
+    showBottomPagination !== false && shownPagination && !isLoadingState ? (
+      <LwDataViewToolbar pagination={{ ...shownPagination, variant: 'bottom' }} />
+    ) : null;
 
   // ─── Table props ──────────────────────────────────────────────────────────
   // PF's own `isSticky` is never forwarded into `DataViewTableBasic` — see the
@@ -864,10 +1017,11 @@ export function LwDataView({
     () =>
       manageColumns?.columns.map((column, index) => ({
         key: column.key,
-        title: column.cell,
+        title: column.header,
         isShown: column.isShown,
         isShownByDefault: column.isShownByDefault,
-        isUntoggleable: index === 0 || column.props?.isStickyColumn === true,
+        isUntoggleable:
+          index === 0 || column.isSticky === true || column.props?.isStickyColumn === true,
       })) ?? [],
     [manageColumns],
   );
@@ -897,14 +1051,13 @@ export function LwDataView({
   const tableSurface =
     panel && !isTrueEmpty ? (
       <LwDrawer
+        responsive={{ inline: inlineAt }}
         isExpanded={resolvedIsPanelExpanded}
-        isInline={!resolvedResponsive}
         position='start'
         panelContent={panel}
         panelHead={panelHead}
         onPanelClose={resolvedOnPanelClose}
         panelProps={panelProps}
-        responsive={resolvedResponsive}
       >
         {tableAndEmptyState}
       </LwDrawer>

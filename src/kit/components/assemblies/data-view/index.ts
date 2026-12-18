@@ -2,12 +2,25 @@ export { LwDataView } from './data-view';
 export type {
   LwDataViewProps,
   LwDataViewTh,
+  LwDataViewColumn,
+  LwDataViewColumnUse,
+  LwDataViewCellOverride,
   LwDataViewTd,
   LwDataViewTr,
   LwDataViewEmptyStateConfig,
   LwDataViewManageColumn,
   ColumnManagementModalColumn,
 } from './data-view';
+export type {
+  LwDataViewItem,
+  LwDataViewAction,
+  LwDataViewCell,
+  LwDataViewCellType,
+  LwDataViewColumnHelp,
+  LwDataViewControl,
+  LwDataViewControlCell,
+  LwDataViewValueCell,
+} from './data-view-cells';
 
 export { LwDataViewToolbar } from './data-view-toolbar/data-view-toolbar';
 export type {

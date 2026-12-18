@@ -32,7 +32,8 @@ export { LwIcon } from './icon/icon';
 export type { LwIconProps } from './icon/icon';
 
 export { LwLabel } from './label/label';
-export type { LwLabelProps, LwLabelStatus } from './label/label';
+export type { LwLabelProps } from './label/label';
+export type { LwStatus, LwStatusValue } from 'kit/components/components.config';
 
 export { LwList } from './list/list';
 export type { LwListProps, LwListItem } from './list/list';
@@ -60,6 +61,9 @@ export type { LwTitleProps } from './title/title';
 
 export { LwToggleGroup } from './toggle-group/toggle-group';
 export type { LwToggleGroupProps, LwToggleGroupItem } from './toggle-group/toggle-group';
+
+export { LwSwitch } from './switch/switch';
+export type { LwSwitchProps } from './switch/switch';
 
 export { LwTabs } from './tabs/tabs';
 export type { LwTabsProps, LwTabsItem } from './tabs/tabs';

@@ -107,6 +107,7 @@ const PackageDetails = () => {
   const [activeTabKey, setActiveTabKey] = useState<string>('overview');
   const [selectedVersion, setSelectedVersion] = useState<string>('');
   const [versionDropdownOpen, setVersionDropdownOpen] = useState(false);
+  const [isConnectOpen, setIsConnectOpen] = useState(false);
 
   const useMock = LIGHTWELL_USE_MOCK;
 
@@ -542,7 +543,16 @@ const PackageDetails = () => {
             />
             <PageChromeSlotFooter>
               <LwButtonGroup>
+                <LwButton
+                  onClick={() => setIsConnectOpen(true)}
+                  variant='secondary'
+                  icon={<CodeIcon />}
+                >
+                  Connect
+                </LwButton>
                 <ConnectRepositoryModal
+                  isOpen={isConnectOpen}
+                  onClose={() => setIsConnectOpen(false)}
                   repository={{
                     uuid: repository.uuid,
                     name: repository.name,
@@ -552,11 +562,7 @@ const PackageDetails = () => {
                     content_type: repository.content_type,
                     security_level: repository.security_level,
                   }}
-                >
-                  <LwButton variant='secondary' icon={<CodeIcon />}>
-                    Connect
-                  </LwButton>
-                </ConnectRepositoryModal>
+                />
 
                 {singleVersionLabel ? <Label variant='outline'>{singleVersionLabel}</Label> : null}
                 {versionOptions.length > 1 ? (

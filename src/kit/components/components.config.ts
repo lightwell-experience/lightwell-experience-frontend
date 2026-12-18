@@ -1,4 +1,10 @@
-import type { CSSProperties, HTMLAttributes } from 'react';
+import type { ComponentType, CSSProperties, HTMLAttributes } from 'react';
+import type { LwDataViewTh } from './assemblies/data-view/data-view-cells';
+import InfoCircleIcon from '@patternfly/react-icons/dist/esm/icons/info-circle-icon';
+import CodeIcon from '@patternfly/react-icons/dist/esm/icons/code-icon';
+import JavaIcon from '@patternfly/react-icons/dist/esm/icons/java-icon';
+import JsIcon from '@patternfly/react-icons/dist/esm/icons/js-icon';
+import PythonIcon from '@patternfly/react-icons/dist/esm/icons/python-icon';
 import {
   ClipboardCopyVariant,
   type AlertProps,
@@ -146,6 +152,82 @@ export type LwListConfig = Partial<LwListPassthroughProps>;
 /** Defaults for `LwLabel` — Label host; call-site wins via merge. */
 export type LwLabelConfig = Partial<LabelProps>;
 
+// ─── Shared: status ───────────────────────────────────────────────────────────
+
+/**
+ * Lightwell statuses — the one registry for every status → look in the product. Named as
+ * the data names them, camelCased (`'Fix in Progress'` → `fixInProgress`), so pages pass
+ * the raw value — `status={repository.security_level}` — and every kit unit reads the same
+ * entry. Statuses land with their first consumer.
+ */
+export type LwStatus = 'techPreview' | 'validated' | 'remediated' | 'predisclosure';
+
+/** What `status` accepts: a status, or a raw data value that normalizes to one. */
+export type LwStatusValue = LwStatus | (string & {});
+
+/**
+ * One status, everywhere it shows. `label` = default text; `color` / `variant` = `LwLabel`;
+ * `icon` = the status glyph.
+ */
+export type LwStatusLook = Pick<LabelProps, 'color' | 'variant'> & {
+  label?: string;
+  icon?: ComponentType<{ style?: CSSProperties }>;
+};
+
+export type LwStatusConfig = Record<LwStatus, LwStatusLook>;
+
+/**
+ * Ecosystem registry — raw ecosystem / content-type value → icon. Pages pass the raw
+ * value (`content_type`, `ecosystem`); the kit resolves the look here, once.
+ * Keys are lower-case; `fallback` covers anything unlisted.
+ */
+export type LwEcosystemConfig = {
+  icons: Record<string, ComponentType<{ style?: CSSProperties }>>;
+  fallback: ComponentType<{ style?: CSSProperties }>;
+};
+
+// ─── Column definitions (LwDataView) ──────────────────────────────────────────
+
+/**
+ * A column defined once and used by name in any `LwDataView`: header, row cell (value or
+ * control), help, PF `Th` props. Pages list names (`columns={['ecosystem', 'packages']}`)
+ * and records hold the value under the same key; a page can still override per use.
+ */
+export type LwDataViewColumnDefinition = Pick<LwDataViewTh, 'header' | 'cell' | 'help' | 'props'>;
+
+/** The column definitions registry — change how a column reads everywhere, here, once. */
+const columnDefinitions = {
+  ecosystem: { header: 'Ecosystem' },
+  securityLevel: {
+    header: 'Security level',
+    cell: { type: 'statusLabel' },
+    help: [
+      {
+        term: 'Predisclosure',
+        description: 'Backported fixes for vulnerabilities not yet publicly disclosed',
+      },
+      { term: 'Remediated', description: 'Backported fixes for known vulnerabilities' },
+      {
+        term: 'Validated',
+        description: 'Artifacts rebuilt from source, verified end-to-end with no modifications',
+      },
+    ],
+  },
+  packages: {
+    header: 'Packages',
+    cell: { type: 'number' },
+    help: 'Unique package names available in this repository.',
+  },
+  versions: {
+    header: 'Versions',
+    cell: { type: 'number' },
+    help: 'Total package versions available in this repository.',
+  },
+} satisfies Record<string, LwDataViewColumnDefinition>;
+
+/** Names in the column definitions registry. */
+export type LwDataViewColumnName = keyof typeof columnDefinitions;
+
 // ─── Primitive: LwEmptyState (root only) ─────────────────────────────────────
 
 /** Defaults for `LwEmptyState` — EmptyState root; Footer/Actions/Body stay call-site children. */
@@ -212,6 +294,11 @@ export type LwToggleGroupPassthroughProps = Omit<ToggleGroupProps, 'children'>;
 
 /** Defaults for `LwToggleGroup` — PF `ToggleGroup` host; call-site wins via merge. */
 export type LwToggleGroupConfig = Partial<LwToggleGroupPassthroughProps>;
+
+/** Defaults for `LwSwitch` — PF `Switch` host; call-site wins via merge. */
+export type LwSwitchConfig = Partial<
+  Omit<import('@patternfly/react-core').SwitchProps, 'ref' | 'onChange'>
+>;
 
 // ─── Assembly: LwMetricsStepper (PF ProgressStepper) ─────────────────────────
 
@@ -323,6 +410,8 @@ export type LwDataViewConfig = Partial<LwDataViewPassthroughProps> & {
    * pagination, which always uses the call site's own `perPage`.
    */
   defaultPerPage?: number;
+  /** Width a sticky column (`isSticky`) holds when it doesn't set PF `stickyMinWidth`. */
+  stickyMinWidth?: string;
   /**
    * `ToolbarItem` props applied to the top pagination item in the built-in toolbar.
    * Default: hides on small screens and shows at `md`+, matching standard responsive
@@ -370,6 +459,9 @@ export interface LwComponentsConfig {
   tooltip: LwTooltipConfig;
   list: LwListConfig;
   label: LwLabelConfig;
+  status: LwStatusConfig;
+  ecosystem: LwEcosystemConfig;
+  columns: Record<LwDataViewColumnName, LwDataViewColumnDefinition>;
   emptyState: LwEmptyStateConfig;
   errorState: LwErrorStateConfig;
   skeleton: LwSkeletonConfig;
@@ -385,6 +477,7 @@ export interface LwComponentsConfig {
   pageHeaderHero: LwPageHeaderHeroConfig;
   buttonGroup: LwButtonGroupConfig;
   toggleGroup: LwToggleGroupConfig;
+  switch: LwSwitchConfig;
   metricsStepper: LwMetricsStepperConfig;
   metricsCount: LwMetricsCountConfig;
   metricsCard: LwMetricsCardConfig;
@@ -432,6 +525,25 @@ export const componentsConfig: LwComponentsConfig = {
   },
   label: {
     // No Lightwell-specific Label defaults yet — PF default pattern only (filled, grey).
+  },
+  // The ecosystem registry — raw ecosystem / content type → icon.
+  ecosystem: {
+    icons: {
+      java: JavaIcon,
+      maven: JavaIcon,
+      npm: JsIcon,
+      javascript: JsIcon,
+      python: PythonIcon,
+    },
+    fallback: CodeIcon,
+  },
+  columns: columnDefinitions,
+  // The status registry — change a status's look here, once.
+  status: {
+    techPreview: { label: 'Technology Preview', color: 'purple', icon: InfoCircleIcon },
+    validated: { label: 'Validated', color: 'purple', variant: 'outline' },
+    remediated: { label: 'Remediated', color: 'orange', variant: 'outline' },
+    predisclosure: { label: 'Predisclosure', color: 'orange' },
   },
   emptyState: {
     // Root-only harness — no Lightwell-specific EmptyState defaults yet.
@@ -484,6 +596,9 @@ export const componentsConfig: LwComponentsConfig = {
   toggleGroup: {
     // PF-default pattern — no Lightwell baseline yet.
   },
+  switch: {
+    // PF-default pattern — no Lightwell baseline yet.
+  },
   metricsStepper: {
     // PF ProgressStepper is vertical below md; React has no isHorizontal — kit applies pf-m-horizontal.
     isHorizontal: true,
@@ -518,6 +633,8 @@ export const componentsConfig: LwComponentsConfig = {
     // Starting perPage for uncontrolled pagination (page state owned by
     // LwDataView when the call site doesn't supply page/onSetPage).
     defaultPerPage: 10,
+    // Sticky column width; later sticky columns offset by the ones before them.
+    stickyMinWidth: '13.75rem',
     // Responsive grid breakpoint — collapse to stacked mobile layout at lg.
     gridBreakPoint: 'grid-lg' as const,
     // Striped rows for legibility on dense tables.
@@ -562,6 +679,36 @@ export function getLwListDefaults(): LwListConfig {
 
 export function getLwLabelDefaults(): LwLabelConfig {
   return { ...componentsConfig.label };
+}
+
+/**
+ * Resolve a status value — `'critical'`, `'Critical'`, `'Fix in Progress'`, `'major-higher'` —
+ * to a status by camelCasing its words; `undefined` if it isn't one.
+ */
+export function toLwStatus(value: string): LwStatus | undefined {
+  const [first = '', ...rest] = value.split(/[^A-Za-z0-9]+/).filter(Boolean);
+  const key =
+    first.charAt(0).toLowerCase() +
+    first.slice(1) +
+    rest.map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()).join('');
+  return key in componentsConfig.status ? (key as LwStatus) : undefined;
+}
+
+/** The look for a status value; empty for an unknown value. */
+export function getLwStatus(value: string): LwStatusLook {
+  const status = toLwStatus(value);
+  return status ? { ...componentsConfig.status[status] } : {};
+}
+
+/** Icon for a raw ecosystem / content-type value (`'maven'`, `'Python'`, …); fallback when unlisted. */
+export function getLwEcosystemIcon(value: string): ComponentType<{ style?: CSSProperties }> {
+  const { icons, fallback } = componentsConfig.ecosystem;
+  return icons[value.toLowerCase()] ?? fallback;
+}
+
+/** A registered column definition by name. */
+export function getLwDataViewColumn(name: LwDataViewColumnName): LwDataViewColumnDefinition {
+  return componentsConfig.columns[name];
 }
 
 export function getLwEmptyStateDefaults(): LwEmptyStateConfig {
@@ -633,6 +780,10 @@ export function getLwButtonGroupDefaults(): LwButtonGroupConfig {
 
 export function getLwToggleGroupDefaults(): LwToggleGroupConfig {
   return { ...componentsConfig.toggleGroup };
+}
+
+export function getLwSwitchDefaults(): LwSwitchConfig {
+  return { ...componentsConfig.switch };
 }
 
 export function getLwMetricsStepperDefaults(): LwMetricsStepperConfig {

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 
 import * as api from './ClearinghouseApi';
@@ -117,6 +117,36 @@ describe('useAddSubmissionFilesMutation', () => {
     await waitFor(() => expect(mockedApi.addSubmissionFiles).toHaveBeenCalledWith('sub-1', [file]));
     expect(invalidate).toHaveBeenCalledWith({ queryKey: [CLEARINGHOUSE_SUBMISSION_KEY, 'sub-1'] });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: [CLEARINGHOUSE_SUBMISSIONS_KEY] });
+  });
+});
+
+describe('pending state spans the refetch', () => {
+  // Regression: skeletons used to vanish when the upload resolved, before the
+  // refetched submission (with the new reproducers) arrived, leaving a gap.
+  it('keeps add-files pending until the submission refetch resolves', async () => {
+    mockedApi.addSubmissionFiles.mockResolvedValue(submission);
+    const { wrapper, invalidate } = makeWrapper();
+    let finishRefetch: () => void = () => undefined;
+    invalidate.mockImplementation(({ queryKey } = {}) =>
+      queryKey?.[0] === CLEARINGHOUSE_SUBMISSION_KEY
+        ? new Promise<void>((resolve) => {
+            finishRefetch = resolve;
+          })
+        : Promise.resolve(),
+    );
+    const { result } = renderHook(() => useAddSubmissionFilesMutation('sub-1'), { wrapper });
+
+    result.current.mutate([new File(['a'], 'a.jpg')]);
+
+    await waitFor(() =>
+      expect(invalidate).toHaveBeenCalledWith({
+        queryKey: [CLEARINGHOUSE_SUBMISSION_KEY, 'sub-1'],
+      }),
+    );
+    expect(result.current.isPending).toBe(true);
+
+    act(() => finishRefetch());
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
   });
 });
 

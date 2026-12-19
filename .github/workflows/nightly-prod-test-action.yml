@@ -186,7 +186,7 @@ jobs:
           webhook-type: incoming-webhook
           payload: |
             {
-              "text": "${{ steps.currents.outputs.prefix }}:currents-red:${{ steps.currents.outputs.prefix && '>' || '' }} *prod:* <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|${{ env.HOLIDAY_ACCESS_RUN == 'true' && 'Holiday access test run' || 'Nightly test run' }}>",
+              "text": "${{ steps.currents.outputs.prefix }}:currents-red:${{ steps.currents.outputs.prefix && '>' || '' }} *prod:* <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|${{ env.HOLIDAY_ACCESS_RUN == 'true' && 'Holiday access test run' || 'Nightly test run' }}>${{ env.HOLIDAY_ACCESS_RUN == 'true' && steps.currents.outputs.prefix && format(' {0}(currents)>', steps.currents.outputs.prefix) || '' }}",
               "unfurl_links": false,
               "unfurl_media": false
             }

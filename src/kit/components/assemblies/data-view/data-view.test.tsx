@@ -849,7 +849,7 @@ it('calls onSortChange with columnIndex and direction when a column header is cl
   );
 
   await user.click(screen.getByRole('button', { name: /Name/i }));
-  expect(handleSort).toHaveBeenCalledWith(0, expect.stringMatching(/asc|desc/));
+  expect(handleSort).toHaveBeenCalledWith(0, expect.stringMatching(/asc|desc/), undefined);
 });
 
 // ─── Content-based sort (D16) ──────────────────────────────────────────────────
@@ -942,12 +942,12 @@ it('renders rows in the given order when the caller sorts via onSortChange', asy
 
   const nameButton = screen.getByRole('button', { name: 'Name' });
   await user.click(nameButton);
-  expect(handleSort).toHaveBeenLastCalledWith(0, 'asc');
+  expect(handleSort).toHaveBeenLastCalledWith(0, 'asc', undefined);
   expect(getBodyRowFirstCellTexts()).toEqual(['Charlie', 'Alice', 'Bob']);
   expect(nameButton.closest('th')).toHaveAttribute('aria-sort', 'ascending');
 
   await user.click(screen.getByRole('button', { name: 'Score' }));
-  expect(handleSort).toHaveBeenLastCalledWith(1, 'asc');
+  expect(handleSort).toHaveBeenLastCalledWith(1, 'asc', undefined);
   expect(getBodyRowFirstCellTexts()).toEqual(['Charlie', 'Alice', 'Bob']);
 });
 
@@ -1077,6 +1077,22 @@ it('derives loading state from isLoading=true — shows skeleton, hides toolbar'
 
   // Toolbar hidden during loading
   expect(screen.queryByPlaceholderText('Search')).not.toBeInTheDocument();
+});
+
+it('keeps the search box while loading when the user has typed a search', () => {
+  render(
+    <LwDataView
+      aria-label='Searching table'
+      columns={columns}
+      rows={[]}
+      isLoading
+      search={{ value: 'log4j', onChange: jest.fn(), placeholder: 'Search' }}
+      pagination={paginationProps}
+    />,
+  );
+
+  expect(screen.getByPlaceholderText('Search')).toHaveValue('log4j');
+  expect(document.querySelectorAll('tbody tr').length).toBe(paginationProps.perPage);
 });
 
 it('derives empty state from isLoading=false + empty rows', () => {
@@ -2130,5 +2146,116 @@ describe('column definitions registry', () => {
     // @ts-expect-error — not a registered column name
     const columns: LwDataViewColumn[] = ['pakages'];
     expect(columns).toHaveLength(1);
+  });
+});
+
+describe('repository view additions: controlled sort, list and timestamp cells (LWLP-7918)', () => {
+  const packages = [
+    {
+      id: 'p1',
+      name: 'log4j-core',
+      versions: [{ text: '2.17.1', copy: 'log4j-core==2.17.1' }, '2.17.0', '2.16.0'],
+      releases: ['2.17.1-rh1', '2.17.0-rh2'],
+      updated: '2026-12-01T10:00:00Z',
+    },
+    { id: 'p2', name: 'commons-text', versions: ['1.10.0'], releases: [], updated: '' },
+  ];
+  const columns: LwDataViewColumn[] = [
+    { key: 'name', header: 'Package', props: { isSortable: true } },
+    { key: 'versions', header: 'Version', cell: { type: 'list' } },
+    { key: 'releases', header: 'Latest release', cell: { type: 'list' } },
+    {
+      key: 'updated',
+      header: 'Last updated',
+      cell: { type: 'timestamp' },
+      props: { isSortable: true, defaultSortDirection: 'desc' },
+    },
+  ];
+
+  it('shows a controlled sort by key and reports clicks with the key, without reordering', async () => {
+    const user = userEvent.setup();
+    const onSortChange = jest.fn();
+    render(
+      <LwDataView
+        aria-label='Packages'
+        columns={columns}
+        items={packages}
+        sort={{ key: 'updated', direction: 'desc' }}
+        onSortChange={onSortChange}
+      />,
+    );
+
+    const updatedHeader = screen.getByRole('columnheader', { name: /Last updated/ });
+    expect(updatedHeader).toHaveAttribute('aria-sort', 'descending');
+
+    await user.click(screen.getByRole('button', { name: 'Package' }));
+    expect(onSortChange).toHaveBeenCalledWith(0, 'asc', 'name');
+    // Still the caller's sort, and the caller's order.
+    expect(updatedHeader).toHaveAttribute('aria-sort', 'descending');
+    const rows = screen.getAllByRole('row').slice(1);
+    expect(within(rows[0]).getByText('log4j-core')).toBeInTheDocument();
+  });
+
+  it('uses a column’s defaultSortDirection on first click', async () => {
+    const user = userEvent.setup();
+    const onSortChange = jest.fn();
+    render(
+      <LwDataView
+        aria-label='Packages'
+        columns={columns}
+        items={packages}
+        sort={{ key: 'name', direction: 'asc' }}
+        onSortChange={onSortChange}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Last updated' }));
+    expect(onSortChange).toHaveBeenCalledWith(3, 'desc', 'updated');
+  });
+
+  it('lists the first entry with one toggle per row that expands every list cell', async () => {
+    const user = userEvent.setup();
+    render(<LwDataView aria-label='Packages' columns={columns} items={packages} />);
+
+    const [first, second] = screen.getAllByRole('row').slice(1);
+    expect(within(first).queryByText('2.17.0')).not.toBeInTheDocument();
+    expect(within(first).queryByText('2.17.0-rh2')).not.toBeInTheDocument();
+    // One toggle: in the first list cell with more than one entry.
+    const toggle = within(first).getByRole('button', { name: '2 more' });
+    expect(within(first).getAllByRole('button', { name: /more$/ })).toHaveLength(1);
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+
+    await user.click(toggle);
+    expect(within(first).getByText('2.17.0')).toBeInTheDocument();
+    expect(within(first).getByText('2.16.0')).toBeInTheDocument();
+    expect(within(first).getByText('2.17.0-rh2')).toBeInTheDocument();
+    expect(within(first).getByRole('button', { name: 'hide' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+    // A single entry has no toggle; an empty list is a dash.
+    expect(within(second).queryByRole('button', { name: /more$/ })).not.toBeInTheDocument();
+    expect(within(second).getAllByText('—').length).toBeGreaterThan(0);
+  });
+
+  it('renders copy entries as copy labels', async () => {
+    const user = userEvent.setup();
+    render(<LwDataView aria-label='Packages' columns={columns} items={packages} />);
+
+    // userEvent.setup() stubs the clipboard.
+    await user.click(screen.getByRole('button', { name: '2.17.1' }));
+    await expect(navigator.clipboard.readText()).resolves.toBe('log4j-core==2.17.1');
+    expect(await screen.findByText('Copied')).toBeInTheDocument();
+  });
+
+  it('renders timestamps as relative time with the exact time in a deferred tooltip', () => {
+    const { container } = render(
+      <LwDataView aria-label='Packages' columns={columns} items={packages} />,
+    );
+    const time = container.querySelector('time.pf-v6-c-timestamp__text');
+    expect(time).toHaveAttribute('dateTime', '2026-12-01T10:00:00.000Z');
+    expect(time?.textContent).toMatch(/ago|in /);
+    expect(time?.parentElement).toHaveAttribute('tabindex', '0');
+    // No Popper until hover / focus.
+    expect(document.querySelector('.pf-v6-c-tooltip')).not.toBeInTheDocument();
   });
 });

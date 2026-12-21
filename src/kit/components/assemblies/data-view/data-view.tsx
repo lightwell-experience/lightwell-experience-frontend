@@ -319,7 +319,13 @@ type LwDataViewOwnedProps = {
    * rendered as given, not re-sorted. Column headers are not sortable by
    * default; opt in per-column via `LwDataViewTh.props.isSortable = true`.
    */
-  onSortChange?: (columnIndex: number, direction: 'asc' | 'desc') => void;
+  onSortChange?: (columnIndex: number, direction: 'asc' | 'desc', key?: string) => void;
+  /**
+   * Controlled sort, by column `key` (e.g. a sort kept in URL params). When set, the
+   * header shows this sort and a click only reports it through `onSortChange` (with the
+   * column `key`); the caller supplies rows in that order. Omit for kit-owned sort state.
+   */
+  sort?: { key: string; direction: 'asc' | 'desc' };
   /**
    * Search input for the built-in toolbar. When provided (along with `pagination`
    * or `panelToggle`), `LwDataView` renders `LwDataViewToolbar` internally —
@@ -559,6 +565,7 @@ export function LwDataView({
   headStates,
   emptyState,
   onSortChange,
+  sort,
   search,
   pagination,
   isResident,
@@ -613,8 +620,19 @@ export function LwDataView({
   });
   const hasItemSelect = onItemSelect != null;
   const hasItemToggle = onItemToggle != null;
+  // `list` cells: which rows show every entry. Presentational, so kit-owned (by item id).
+  const [expandedIds, setExpandedIds] = useState<ReadonlySet<string>>(() => new Set());
+  const toggleItemExpanded = useCallback((id: string) => {
+    setExpandedIds((previous) => {
+      const next = new Set(previous);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  }, []);
   const itemSelect: LwDataViewItemSelect<LwDataViewItem> = useMemo(
     () => ({
+      isItemExpanded: (id) => expandedIds.has(id),
+      onItemExpandToggle: toggleItemExpanded,
       onItemSelect: hasItemSelect
         ? (item, key) => handlersRef.current.onItemSelect?.(item, key)
         : undefined,
@@ -624,7 +642,14 @@ export function LwDataView({
         ? (item, checked, key) => handlersRef.current.onItemToggle?.(item, checked, key)
         : undefined,
     }),
-    [hasItemSelect, isItemSelectable, selectedItemId, hasItemToggle],
+    [
+      hasItemSelect,
+      isItemSelectable,
+      selectedItemId,
+      hasItemToggle,
+      expandedIds,
+      toggleItemExpanded,
+    ],
   );
   // Records or prebuilt rows — whichever the page passed. Records are sorted and
   // paged as data; their cells are built only for the rows on screen (below).
@@ -663,14 +688,26 @@ export function LwDataView({
   // it. Cleared during render, not in an effect: no extra commit on every mount.
   const columnSignature = columns.map((column, index) => column.key ?? index).join('\u0000');
   if (sortState && sortState.columnSignature !== columnSignature) setSortState(undefined);
-  const activeSort = sortState?.columnSignature === columnSignature ? sortState : undefined;
+  // A controlled `sort` names its column by key, so a conditional column never shifts it.
+  const isSortControlled = sort !== undefined;
+  const controlledSortIndex = sort
+    ? (columns as LwDataViewTh[]).findIndex((column) => column.key === sort.key)
+    : -1;
+  const activeSort: { columnIndex: number; direction: 'asc' | 'desc' } | undefined =
+    isSortControlled
+      ? controlledSortIndex >= 0
+        ? { columnIndex: controlledSortIndex, direction: sort.direction }
+        : undefined
+      : sortState?.columnSignature === columnSignature
+        ? sortState
+        : undefined;
 
   const handleSortColumn = useCallback(
     (columnIndex: number, direction: 'asc' | 'desc') => {
-      setSortState({ columnIndex, direction, columnSignature });
-      onSortChange?.(columnIndex, direction);
+      if (!isSortControlled) setSortState({ columnIndex, direction, columnSignature });
+      onSortChange?.(columnIndex, direction, (columns as LwDataViewTh[])[columnIndex]?.key);
     },
-    [onSortChange, columnSignature],
+    [onSortChange, columnSignature, isSortControlled, columns],
   );
 
   // ─── Sort injection ───────────────────────────────────────────────────────
@@ -682,7 +719,7 @@ export function LwDataView({
         if (!col || typeof col !== 'object' || !('header' in col)) {
           return col as unknown as DataViewTh;
         }
-        const { isSortable, ...colProps } = col.props ?? {};
+        const { isSortable, defaultSortDirection, ...colProps } = col.props ?? {};
         const help = withColumnHelp(col, isSortable === true);
         // Kit defaults, then help props; the column's own props win (except the class list).
         // Headers stay on one line: PF DataView headers truncate by default, which cuts
@@ -706,6 +743,7 @@ export function LwDataView({
               sortBy: {
                 index: activeSort?.columnIndex,
                 direction: activeSort?.direction,
+                defaultDirection: defaultSortDirection,
               },
               onSort: (_event: unknown, _columnIndex: number, direction: string) => {
                 handleSortColumn(idx, direction as 'asc' | 'desc');
@@ -726,7 +764,7 @@ export function LwDataView({
   // `sortValue`. Skipped when `onSortChange` is passed: those callers'
   // dataset isn't fully resident (server-paginated), so they re-fetch with a
   // sort param and `rows` already arrive in the right order.
-  const isCallerSorted = onSortChange !== undefined;
+  const isCallerSorted = onSortChange !== undefined || isSortControlled;
   const sortColumn = activeSort && !isCallerSorted ? columns[activeSort.columnIndex] : undefined;
   const sortDirection = activeSort?.direction;
   // Records sort on their raw values (`sortValueOf`), before any cell exists.
@@ -986,8 +1024,11 @@ export function LwDataView({
   const isNoPlainOnGlass = backgroundMode === 'auto' ? hasToolbarChrome : backgroundMode;
   const isLoadingState = resolvedActiveState === DataViewState.loading;
 
+  // Hidden while loading, except while the user has search text: a search that
+  // refetches must not take the box away mid-typing (same rule as true empty).
+  const isToolbarHiddenWhileLoading = isLoadingState && !search?.value;
   const builtInToolbarNode =
-    hasBuiltInToolbar && !isLoadingState && !isTrueEmpty ? (
+    hasBuiltInToolbar && !isToolbarHiddenWhileLoading && !isTrueEmpty ? (
       <LwDataViewToolbar
         search={search}
         pagination={shownPagination ? { isCompact: true, ...shownPagination } : undefined}

@@ -1,4 +1,6 @@
-import { Label, type LabelProps } from '@patternfly/react-core';
+import { Label, Tooltip, type LabelProps } from '@patternfly/react-core';
+import { CopyIcon } from '@patternfly/react-icons/dist/esm/icons/copy-icon';
+import { useEffect, useId, useState } from 'react';
 
 import {
   getLwLabelDefaults,
@@ -34,6 +36,11 @@ type LwLabelOwnedProps = {
    * becomes a keyboard-focusable button that toggles an `LwPopover`.
    */
   popover?: Omit<LwPopoverProps, 'hasTrigger'>;
+  /**
+   * Text a click copies to the clipboard. The label becomes a compact clickable copy
+   * label (copy icon, "Copy" / "Copied" tooltip). Not combined with `popover`.
+   */
+  copy?: string;
 };
 
 /**
@@ -53,7 +60,7 @@ const noop = () => undefined;
  * Other PF props (`isCompact`, …) pass through and win over the status map.
  * Defaults live in `components.config.ts` → `componentsConfig.label`.
  */
-export function LwLabel({ status, popover, className, ...rest }: LwLabelProps) {
+export function LwLabel({ status, popover, copy, className, ...rest }: LwLabelProps) {
   const labelProps = mergeComponentProps(
     { ...getLwLabelDefaults(), ...(status ? getStatusProps(status) : {}) },
     {
@@ -61,6 +68,10 @@ export function LwLabel({ status, popover, className, ...rest }: LwLabelProps) {
       className: mergeClassNames('lw-c-label', className),
     },
   );
+
+  if (copy != null) {
+    return <CopyLabel {...labelProps} copy={copy} />;
+  }
 
   if (!popover) {
     return <Label {...labelProps} />;
@@ -71,6 +82,52 @@ export function LwLabel({ status, popover, className, ...rest }: LwLabelProps) {
       {...popover}
       hasTrigger={<Label {...labelProps} onClick={labelProps.onClick ?? noop} />}
     />
+  );
+}
+
+const COPIED_MS = 2000;
+
+/**
+ * `copy` label. The tooltip mounts on the label's first hover / focus (like `LwTooltip`'s
+ * deferral: a table can hold one per row), found by the label's `id`; after that PF owns
+ * show / hide, and the text turns to "Copied" for two seconds after a click.
+ */
+function CopyLabel({ copy, ...labelProps }: LabelProps & { copy: string }) {
+  const generatedId = useId();
+  const id = labelProps.id ?? `lw-copy-label-${generatedId.replace(/:/g, '')}`;
+  const [isArmed, setIsArmed] = useState(false);
+  const [isCopied, setIsCopied] = useState(false);
+
+  useEffect(() => {
+    if (!isCopied) return undefined;
+    const timer = setTimeout(() => setIsCopied(false), COPIED_MS);
+    return () => clearTimeout(timer);
+  }, [isCopied]);
+
+  const arm = () => setIsArmed(true);
+  return (
+    <>
+      <Label
+        isCompact
+        icon={<CopyIcon />}
+        {...labelProps}
+        id={id}
+        onMouseEnter={arm}
+        onFocus={arm}
+        onClick={() => {
+          void navigator.clipboard?.writeText(copy);
+          setIsCopied(true);
+        }}
+      />
+      {isArmed ? (
+        <Tooltip
+          aria-live='polite'
+          content={isCopied ? 'Copied' : 'Copy'}
+          triggerRef={() => document.getElementById(id) as HTMLElement}
+          isVisible
+        />
+      ) : null}
+    </>
   );
 }
 

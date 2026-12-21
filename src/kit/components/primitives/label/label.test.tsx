@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import InfoCircleIcon from '@patternfly/react-icons/dist/esm/icons/info-circle-icon';
 
 import type { LwStatus } from 'kit/components/components.config';
@@ -79,4 +80,17 @@ it('becomes a button that opens its popover when popover content is provided', a
 
   expect(await screen.findByText('Popover title')).toBeInTheDocument();
   expect(screen.getByText('Popover body')).toBeInTheDocument();
+});
+
+describe('copy', () => {
+  it('copies on click and shows "Copied", with no tooltip before hover or focus', async () => {
+    const user = userEvent.setup();
+    render(<LwLabel copy='pip install lightwell==1.0'>1.0</LwLabel>);
+
+    expect(document.querySelector('.pf-v6-c-tooltip')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '1.0' }));
+
+    await expect(navigator.clipboard.readText()).resolves.toBe('pip install lightwell==1.0');
+    expect(await screen.findByText('Copied')).toBeInTheDocument();
+  });
 });

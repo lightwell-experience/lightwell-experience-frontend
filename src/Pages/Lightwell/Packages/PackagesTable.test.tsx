@@ -219,9 +219,10 @@ it('shows a loading skeleton while packages are loading for the first time', () 
 
   renderPackagesTable();
 
-  expect(screen.getByLabelText('Filter by name or group ID')).toBeInTheDocument();
-  expect(screen.getByRole('grid', { name: 'Loading' })).toBeInTheDocument();
-  expect(screen.queryByRole('grid', { name: 'Lightwell packages table' })).not.toBeInTheDocument();
+  // First load: skeleton rows (one per page row); the kit holds back the toolbar.
+  expect(screen.getByRole('grid', { name: 'Lightwell packages table' })).toBeInTheDocument();
+  expect(document.querySelectorAll('tbody tr')).toHaveLength(20);
+  expect(screen.queryByLabelText('Filter by name or group ID')).not.toBeInTheDocument();
 });
 
 it('keeps the packages table mounted while a refetch still has rows', async () => {
@@ -233,7 +234,9 @@ it('keeps the packages table mounted while a refetch still has rows', async () =
 
   expect(screen.getByLabelText('Filter by name or group ID')).toBeInTheDocument();
   expect(await screen.findByRole('grid', { name: 'Lightwell packages table' })).toBeInTheDocument();
-  expect(screen.queryByRole('grid', { name: 'Loading' })).not.toBeInTheDocument();
+  expect(
+    screen.getByText(defaultLightwellRepositoryPackageResponse.results[0].name, { exact: false }),
+  ).toBeInTheDocument();
 });
 
 it('shows a loading skeleton instead of the empty state while a search refetch has no rows', () => {
@@ -247,11 +250,11 @@ it('shows a loading skeleton instead of the empty state while a search refetch h
 
   renderPackagesTable();
 
-  expect(screen.getByRole('grid', { name: 'Loading' })).toBeInTheDocument();
+  expect(document.querySelectorAll('tbody tr')).toHaveLength(20);
   expect(
     screen.queryByText('No packages available yet in this repository.'),
   ).not.toBeInTheDocument();
-  expect(screen.queryByText('No packages match the filter criteria')).not.toBeInTheDocument();
+  expect(screen.queryByText('No results found')).not.toBeInTheDocument();
 });
 
 it('shows an info Technology Preview alert on JavaScript repositories', async () => {
@@ -361,19 +364,23 @@ it('shows loader while the repository is resolving', () => {
   expect(screen.queryByLabelText('Filter by name or group ID')).not.toBeInTheDocument();
 });
 
-it('shows filtered empty state when search returns no packages', async () => {
+const searchToNoPackages = async () => {
+  renderPackagesTable();
+  const searchBox = await screen.findByLabelText('Filter by name or group ID');
   (useLightwellRepositoryPackagesQuery as jest.Mock).mockImplementation(() =>
     mockPackagesQuery({
       data: { ...defaultLightwellRepositoryPackageResponse, results: [], total: 0 },
     }),
   );
+  await userEvent.type(searchBox, 'missing');
+};
 
-  renderPackagesTable();
+it('shows filtered empty state when search returns no packages', async () => {
+  await searchToNoPackages();
 
-  await userEvent.type(screen.getByLabelText('Filter by name or group ID'), 'missing');
-
-  expect(await screen.findByText('No packages match the filter criteria')).toBeInTheDocument();
-  expect(screen.getByText('Clear all filters to show more results.')).toBeInTheDocument();
+  expect(await screen.findByText('No results found')).toBeInTheDocument();
+  // The search stays, so the user can change it.
+  expect(screen.getByLabelText('Filter by name or group ID')).toHaveValue('missing');
 });
 
 it('navigates to package details when a package name is clicked', async () => {
@@ -609,18 +616,12 @@ it('groups published Python releases and copies the latest version', async () =>
 });
 
 it('clears the search filter from the filtered empty state', async () => {
-  (useLightwellRepositoryPackagesQuery as jest.Mock).mockImplementation(() =>
-    mockPackagesQuery({
-      data: { ...defaultLightwellRepositoryPackageResponse, results: [], total: 0 },
-    }),
-  );
+  await searchToNoPackages();
+  expect(await screen.findByText('No results found')).toBeInTheDocument();
 
-  renderPackagesTable();
-
-  await userEvent.type(screen.getByLabelText('Filter by name or group ID'), 'missing');
-  expect(await screen.findByText('No packages match the filter criteria')).toBeInTheDocument();
-
-  fireEvent.click(screen.getByRole('button', { name: 'Clear all filters' }));
+  // Without the search, the repository's packages come back.
+  (useLightwellRepositoryPackagesQuery as jest.Mock).mockImplementation(() => mockPackagesQuery());
+  fireEvent.click(screen.getByRole('button', { name: 'Reset filters' }));
 
   await waitFor(() => expect(screen.getByLabelText('Filter by name or group ID')).toHaveValue(''));
 });
@@ -737,6 +738,21 @@ it('sorts package name and last updated from the column headers', async () => {
     groupId: defaultLightwellRepositoryPackageItem.group,
     packagesParams: { search: '', page: 1, sortBy: 'last_updated', sortDirection: 'desc' },
   });
+});
+
+it('shows the sort from a deep link on its column header', async () => {
+  searchParams = new URLSearchParams('sort_by=name:desc');
+
+  renderPackagesTable();
+
+  expect(await screen.findByRole('columnheader', { name: 'Package' })).toHaveAttribute(
+    'aria-sort',
+    'descending',
+  );
+  expect(screen.getByRole('columnheader', { name: 'Last updated' })).not.toHaveAttribute(
+    'aria-sort',
+  );
+  expectPackagesQuerySort('name:desc');
 });
 
 it('sorts last updated when the latest release column is present and resets the page', async () => {

@@ -148,6 +148,26 @@
   white-space: nowrap;
 }
 
+/* `list` cells: first entry and the row's toggle on one line, the rest stacked
+ * under it when the row is expanded. */
+.lw-c-data-view__list {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--pf-t--global--spacer--xs);
+}
+
+.lw-c-data-view__list-head {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pf-t--global--spacer--sm);
+}
+
+/* `timestamp` cells read at the table's body size, like every other value. */
+.lw-c-data-view .pf-v6-c-timestamp {
+  --pf-v6-c-timestamp--FontSize: inherit;
+}
+
 /* `link` cells: the link text is the row's primary value, so it reads bold. */
 .lw-c-data-view__link {
   font-weight: var(--pf-t--global--font--weight--body--bold);

@@ -20,7 +20,7 @@ const rows = [
   [{ cell: 'Row two' }, { cell: 'OK' }],
 ];
 
-it('renders rows by default (non-compact)', () => {
+it('renders rows at PF default density (never compact)', () => {
   render(<LwDataView aria-label='Example table' columns={columns} rows={rows} />);
 
   const table = screen.getByRole('grid', { name: 'Example table' });
@@ -28,12 +28,6 @@ it('renders rows by default (non-compact)', () => {
   expect(table).not.toHaveClass('pf-m-compact');
   expect(screen.getByText('Row one')).toBeInTheDocument();
   expect(screen.getByText('Row two')).toBeInTheDocument();
-});
-
-it('opts into compact density only when isCompact is set', () => {
-  render(<LwDataView aria-label='Compact table' columns={columns} rows={rows} isCompact />);
-
-  expect(screen.getByRole('grid', { name: 'Compact table' })).toHaveClass('pf-m-compact');
 });
 
 // ─── Scroll wrappers (always on — D30; sticky header held — D26) ─────────────
@@ -2018,7 +2012,7 @@ describe('control cells', () => {
     expect(screen.getByRole('switch', { name: 'Connect to Alpha' })).toBeDisabled();
   });
 
-  it('stacks an action under the value and detail: a small secondary button reporting its own key', async () => {
+  it('stacks an action under the value and detail: a default-size secondary button reporting its own key', async () => {
     const user = userEvent.setup();
     const onItemSelect = jest.fn();
     const { container } = render(
@@ -2043,7 +2037,8 @@ describe('control cells', () => {
     const action = screen.getByRole('button', { name: 'Connect to Alpha' });
     expect(action.tagName).toBe('BUTTON');
     expect(action).toHaveAttribute('aria-haspopup', 'dialog');
-    expect(action).toHaveClass('pf-v6-c-button', 'pf-m-secondary', 'pf-m-small');
+    expect(action).toHaveClass('pf-v6-c-button', 'pf-m-secondary');
+    expect(action).not.toHaveClass('pf-m-small');
     expect(action.closest('.pf-v6-c-label')).toBeNull();
     // Value, detail, action — one stack.
     expect(container.querySelector('.lw-c-data-view__cell-stack')?.children).toHaveLength(3);

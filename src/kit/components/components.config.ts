@@ -393,10 +393,9 @@ export type LwDataViewPassthroughProps = Omit<
 
 /**
  * Defaults for `LwDataView` — `DataViewTable` host; call-site wins via merge.
- * `isCompact` is kit-owned (maps to PF's `variant`, not a literal pass-through prop).
+ * PF's default sub-components only: no compact table, pagination or labels (D47).
  */
 export type LwDataViewConfig = Partial<LwDataViewPassthroughProps> & {
-  isCompact?: boolean;
   /**
    * `false` (default) wraps `LwDataView` in a `Card` — `CardHeader` hosts the
    * built-in toolbar, `CardBody` hosts the full data-view surface. Set `true`
@@ -631,9 +630,6 @@ export const componentsConfig: LwComponentsConfig = {
     screenreaderText: 'Loading',
   },
   dataView: {
-    // Primary pages default to non-compact density; compact is an explicit
-    // opt-in reserved for drawers/modals (flagged 2026-10-08).
-    isCompact: false,
     // Card wrapper on by default (D19) — opt out via isCardless for pages
     // that already provide their own container chrome.
     isCardless: false,

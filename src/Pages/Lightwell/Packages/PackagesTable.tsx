@@ -48,8 +48,8 @@ import { useLightwellNavigateTo } from '../../../Hooks/Lightwell/navigation/useL
 import { useLightwellRootPath } from '../../../Hooks/Lightwell/navigation/useLightwellRootPath';
 import { useLightwellPackagesParams } from '../../../Hooks/Lightwell/useLightwellPackagesParams';
 import {
+  isLightwellPackagesSortBy,
   lightwellPackagesSortQuery,
-  type LightwellPackagesSortBy,
 } from '../../../Hooks/Lightwell/lightwellPackagesParams';
 import {
   LwButtonGroup,
@@ -134,9 +134,6 @@ const mapRepositoryPackage = (
 
 const DROP_LAST_CHROME_SEGMENT_OPTIONS = { dropLastChromeSegment: true };
 
-const isSortField = (key: string | undefined): key is LightwellPackagesSortBy =>
-  key === 'name' || key === 'last_updated';
-
 const PackagesTable = () => {
   const { repoName: repoSlug = '' } = useParams();
   const { navigateTo } = useLightwellNavigateTo();
@@ -179,12 +176,7 @@ const PackagesTable = () => {
     !!repoUUID && !useMock,
   );
 
-  const {
-    data: packagesData,
-    isLoading: isPackagesLoading,
-    isFetching: isPackagesFetching,
-    isPlaceholderData,
-  } = apiPackagesQuery;
+  const { data: packagesData, isLoading: isPackagesLoading, isPlaceholderData } = apiPackagesQuery;
 
   const isPythonWithFixes =
     repository?.content_type === 'python' && hasBackportedFixes(repository?.security_level);
@@ -266,12 +258,6 @@ const PackagesTable = () => {
     module: './breadcrumbs/useReplaceBreadcrumbs',
     args: appBreadcrumbsEnabled ? [breadcrumbs, DROP_LAST_CHROME_SEGMENT_OPTIONS] : [[]],
   });
-
-  // First load, or a refetch with nothing to keep on screen. Search and page changes
-  // that already have rows stay mounted so the page does not jump.
-  const isLoading =
-    !useMock &&
-    (isPackagesLoading || (isPackagesFetching && isPlaceholderData && packageCount === 0));
 
   if (isResolvingRepository) {
     return <Loader />;
@@ -399,7 +385,8 @@ const PackagesTable = () => {
           containerOuiaId='lightwell-packages-page'
           columns={columns}
           items={items}
-          isLoading={isLoading}
+          isLoading={!useMock && isPackagesLoading}
+          isPlaceholderData={!useMock && isPlaceholderData}
           search={{
             value: searchQuery,
             onChange: setSearchQuery,
@@ -410,7 +397,7 @@ const PackagesTable = () => {
           pagination={{ itemCount: packageCount, page, perPage, onSetPage, onPerPageSelect }}
           sort={{ key: sortBy, direction: sortDirection }}
           onSortChange={(_index, direction, key) => {
-            if (isSortField(key)) onSort(key, direction);
+            if (key && isLightwellPackagesSortBy(key)) onSort(key, direction);
           }}
           emptyState={{
             hasActiveFilters: searchQuery !== '',

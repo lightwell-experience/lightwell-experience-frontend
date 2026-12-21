@@ -244,9 +244,7 @@ const entryText = (entry: LwDataViewListEntry): string =>
 
 const renderEntry = (entry: LwDataViewListEntry): ReactNode =>
   typeof entry !== 'string' && entry.copy != null ? (
-    <LwLabel isCompact copy={entry.copy}>
-      {entry.text}
-    </LwLabel>
+    <LwLabel copy={entry.copy}>{entry.text}</LwLabel>
   ) : (
     entryText(entry)
   );
@@ -388,7 +386,6 @@ function decorate(
         {isEmpty(status) ? null : (
           <LwLabel
             status={String(status)}
-            isCompact
             popover={popover as LwDataViewStatusPopover | undefined}
           />
         )}
@@ -486,7 +483,6 @@ function renderControl<T extends LwDataViewItem>(
     return (
       <LwButton
         variant='secondary'
-        size='sm'
         icon={Glyph ? <Glyph /> : undefined}
         {...aria}
         onClick={() => select.onItemSelect?.(item, key)}

@@ -167,7 +167,6 @@ const SubmissionPackagesTable = ({
       // The drawer tab is already the container chrome; compact density is the
       // kit's opt-in for drawers/modals.
       isCardless
-      isCompact
       columns={COLUMNS}
       rows={rows}
       isLoading={isLoading}
@@ -219,7 +218,7 @@ const SubmissionPackagesTable = ({
             />
           </DataViewFilters>
         }
-        pagination={{ ...pagination, isCompact: true }}
+        pagination={pagination}
       />
     </LwDataView>
   );

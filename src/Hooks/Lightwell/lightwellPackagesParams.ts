@@ -26,7 +26,7 @@ export const DEFAULT_PACKAGES_PARAMS: LightwellPackagesParams = {
 
 const PACKAGE_SORT_FIELDS: readonly LightwellPackagesSortBy[] = ['name', 'last_updated'];
 
-const isSortField = (value: string): value is LightwellPackagesSortBy =>
+export const isLightwellPackagesSortBy = (value: string): value is LightwellPackagesSortBy =>
   (PACKAGE_SORT_FIELDS as readonly string[]).includes(value);
 
 const parsePageParam = (value: string | null): number => {
@@ -44,7 +44,7 @@ const parseSortParam = (
   if (
     extra === undefined &&
     field &&
-    isSortField(field) &&
+    isLightwellPackagesSortBy(field) &&
     (direction === 'asc' || direction === 'desc')
   ) {
     return { sortBy: field, sortDirection: direction };

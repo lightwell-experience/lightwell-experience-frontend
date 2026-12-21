@@ -37,8 +37,8 @@ type LwLabelOwnedProps = {
    */
   popover?: Omit<LwPopoverProps, 'hasTrigger'>;
   /**
-   * Text a click copies to the clipboard. The label becomes a compact clickable copy
-   * label (copy icon, "Copy" / "Copied" tooltip). Not combined with `popover`.
+   * Text a click copies to the clipboard. The label becomes a clickable copy label
+   * (copy icon, "Copy" / "Copied" tooltip). Not combined with `popover`.
    */
   copy?: string;
 };
@@ -108,7 +108,6 @@ function CopyLabel({ copy, ...labelProps }: LabelProps & { copy: string }) {
   return (
     <>
       <Label
-        isCompact
         icon={<CopyIcon />}
         {...labelProps}
         id={id}

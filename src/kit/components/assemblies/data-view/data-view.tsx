@@ -339,9 +339,8 @@ type LwDataViewOwnedProps = {
    * internally (default `perPage` from `components.config.ts`'s
    * `dataView.defaultPerPage`), top and bottom pagination stay in sync. Provide
    * them explicitly only when something needs to react to page changes (e.g.
-   * server-paginated data that must refetch). The top pagination renders
-   * compact by default; bottom pagination (see `showBottomPagination`) is
-   * full-size. Both hide while every item fits on page 1 at the smallest
+   * server-paginated data that must refetch). Top and bottom pagination (see
+   * `showBottomPagination`) are PF's default size. Both hide while every item fits on page 1 at the smallest
    * page size, so a call site passes `pagination` unconditionally.
    *
    * `itemCount` is required for server-paginated data (only the caller knows
@@ -381,12 +380,6 @@ type LwDataViewOwnedProps = {
    * Mutually exclusive with providing a pagination `<LwDataViewToolbar>` in `footer`.
    */
   showBottomPagination?: boolean;
-  /**
-   * Opt-in to PF's compact table density. Defaults to non-compact (see
-   * `components.config.ts`'s `dataView.isCompact`) — compact is reserved for
-   * drawers/modals, not primary page views.
-   */
-  isCompact?: boolean;
   /**
    * Opt out of the default `Card` wrapper (see `components.config.ts`'s
    * `dataView.isCardless`, default `false`). `CardHeader` hosts the built-in
@@ -572,7 +565,6 @@ export function LwDataView({
   panelToggle,
   toolbarSlot,
   showBottomPagination,
-  isCompact,
   isCardless,
   hasBackground,
   children,
@@ -592,7 +584,6 @@ export function LwDataView({
 }: LwDataViewProps) {
   const [isColumnModalOpen, setIsColumnModalOpen] = useState(false);
   const {
-    isCompact: defaultCompact,
     isCardless: defaultCardless,
     hasBackground: defaultHasBackground,
     defaultPerPage,
@@ -601,7 +592,6 @@ export function LwDataView({
     ...pfDefaults
   } = getLwDataViewDefaults();
   void _stickyMinWidth; // read by the cell builder; kept off PF's table props
-  const compact = isCompact ?? defaultCompact ?? false;
   const cardless = isCardless ?? defaultCardless ?? false;
 
   // ─── Columns + rows (D31) ─────────────────────────────────────────────────
@@ -1014,7 +1004,7 @@ export function LwDataView({
   // ─── Built-in toolbar ─────────────────────────────────────────────────────
   // Rendered when the caller passes any of search / pagination / panelToggle.
   // Hidden during loading — the assembly manages visibility so callers don't
-  // need to gate it manually. Top pagination defaults to compact density.
+  // need to gate it manually.
   const hasBuiltInToolbar = !!(search || shownPagination || panelToggle);
   // Toolbar chrome keys the table background in `'auto'`. Derived from what the
   // caller configured, not from what is on screen, so the surface doesn't flip
@@ -1031,7 +1021,7 @@ export function LwDataView({
     hasBuiltInToolbar && !isToolbarHiddenWhileLoading && !isTrueEmpty ? (
       <LwDataViewToolbar
         search={search}
-        pagination={shownPagination ? { isCompact: true, ...shownPagination } : undefined}
+        pagination={shownPagination}
         paginationItemProps={builtInPaginationItemProps}
         panelToggle={resolvedPanelToggle}
         manageColumns={!!manageColumns}
@@ -1056,7 +1046,6 @@ export function LwDataView({
     { ...pfDefaults, isNoPlainOnGlass },
     {
       ...rest,
-      variant: compact ? ('compact' as const) : undefined,
       columns: processedColumns,
       rows: pagedRows,
       bodyStates: mergedBodyStates,

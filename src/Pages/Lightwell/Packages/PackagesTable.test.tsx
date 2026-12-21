@@ -239,7 +239,7 @@ it('keeps the packages table mounted while a refetch still has rows', async () =
   ).toBeInTheDocument();
 });
 
-it('shows a loading skeleton instead of the empty state while a search refetch has no rows', () => {
+it('keeps the toolbar and the filtered view, not "No packages", while a refetch has no rows', () => {
   (useLightwellRepositoryPackagesQuery as jest.Mock).mockImplementation(() =>
     mockPackagesQuery({
       isFetching: true,
@@ -250,11 +250,11 @@ it('shows a loading skeleton instead of the empty state while a search refetch h
 
   renderPackagesTable();
 
-  expect(document.querySelectorAll('tbody tr')).toHaveLength(20);
+  // Placeholder rows are never the real data, so this is not "no packages yet".
+  expect(screen.getByLabelText('Filter by name or group ID')).toBeInTheDocument();
   expect(
     screen.queryByText('No packages available yet in this repository.'),
   ).not.toBeInTheDocument();
-  expect(screen.queryByText('No results found')).not.toBeInTheDocument();
 });
 
 it('shows an info Technology Preview alert on JavaScript repositories', async () => {

@@ -105,13 +105,22 @@ type PendingCoverageReport = CoverageReportBase & {
 
 export type CompletedCoverageReport = CoverageReportBase & {
   status: 'completed';
-  session?: Pick<CoverageReportSessionResponse, 'uuid' | 'display_name' | 'tracking_status'>;
+  session?: Pick<
+    CoverageReportSessionResponse,
+    | 'uuid'
+    | 'display_name'
+    | 'tracking_status'
+    | 'initial_report_uuid'
+    | 'initial_covered_count'
+    | 'created_at'
+  >;
   // Parser entries skipped due to invalid input; absent on older backends.
   skipped_entries?: number;
   exact_matches: number;
   partial_matches: number;
   unmatched: number;
   total: number;
+  covered_count: number;
   ecosystem_coverage_summary: EcosystemCoverageSummary[];
   ecosystem_coverage_counts?: EcosystemCoverageCounts[];
   ecosystem_coverage_percentages?: EcosystemCoveragePercentages[];
@@ -141,6 +150,8 @@ export type CoverageReportSessionResponse<S extends TrackingStatus = TrackingSta
   created_at: string;
   updated_at: string;
   created_by?: string;
+  initial_report_uuid?: string | null;
+  initial_covered_count: number | null;
   last_analyzed_at: string | null;
 } & (S extends 'active'
   ? { tracking_status: S; last_report_uuid: string; last_report: CompletedCoverageReport }

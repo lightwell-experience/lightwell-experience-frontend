@@ -19,6 +19,7 @@ import { LwMetricsDonutChart } from 'kit/components/assemblies/metrics/donut/met
 import { LwMetricsStackChart } from 'kit/components/assemblies/metrics/stack/metrics-stack-chart';
 import {
   Alert,
+  AlertActionCloseButton,
   CardBody,
   Content,
   Flex,
@@ -59,7 +60,7 @@ import {
   exportToJson,
   type ExportFormat,
 } from '../utils/exportUtils';
-import { LwButton, LwCard, LwMenu, LwModal, LwTitle } from 'kit/components/primitives';
+import { LwAlert, LwButton, LwCard, LwMenu, LwModal, LwTitle } from 'kit/components/primitives';
 import { useContainerWidth } from '../hooks/useContainerWidth';
 import {
   COVERAGE_DONUT_WIDTH,
@@ -76,6 +77,7 @@ import {
   getMatchedPackageCount,
   getReportMatchCounts,
 } from './utils/matchSegments';
+import { getCoverageImprovement } from './utils/coverageImprovements';
 import {
   getEcosystemBarChartHeight,
   getEcosystemChartA11yTable,
@@ -83,6 +85,16 @@ import {
 } from './charts/ecosystemBarModel';
 
 const DROP_LAST_CHROME_SEGMENT_OPTIONS = { dropLastChromeSegment: true };
+
+const dismissalKey = (uuid: string) => `lightwell:lens:improvement-alert-dismissed:${uuid}`;
+
+const wasDismissed = (uuid: string) => {
+  try {
+    return window.sessionStorage.getItem(dismissalKey(uuid)) === 'true';
+  } catch {
+    return false;
+  }
+};
 
 const CoverageReport = () => {
   const { features } = useAppContext();
@@ -118,6 +130,7 @@ const CoverageReport = () => {
   // Lifted so the export reuses whatever filters the table currently has applied.
   const table = usePackageCoverageTable(ecosystems);
 
+  const [dismissed, setDismissed] = useState<string>();
   const [isExporting, setIsExporting] = useState(false);
   // Holds the report the warning was raised for, not just "is it open". The count
   // request is async, so navigating to another report mid-flight would otherwise
@@ -178,6 +191,23 @@ const CoverageReport = () => {
   // net-delta totals are all zero no package has CVE data worth showing.
   const hasCveData = getTotalCveCount(report.cve_summary) > 0;
   const skippedEntries = report.skipped_entries ?? 0;
+
+  const improvement = getCoverageImprovement(report, report.session?.initial_covered_count);
+  const uploadDate = report.session?.created_at
+    ? new Date(report.session.created_at).toLocaleDateString('en-US', { dateStyle: 'long' })
+    : undefined;
+
+  const showImprovementAlert =
+    improvement !== null && dismissed !== report.uuid && !wasDismissed(report.uuid);
+
+  const dismissImprovementAlert = () => {
+    setDismissed(report.uuid);
+    try {
+      sessionStorage.setItem(dismissalKey(report.uuid), 'true');
+    } catch {
+      // Storage may be blocked or full; React state still dismisses this view.
+    }
+  };
 
   const handleExport = async (format: ExportFormat, overviewOnly = false) => {
     if (isExporting) return;
@@ -309,6 +339,33 @@ const CoverageReport = () => {
             </Flex>
           </PageChromeSlot>
         </PageChromeSlots>
+
+        {showImprovementAlert && (
+          <PageChromeSlots>
+            <PageChromeSlot>
+              <LwAlert
+                variant='success'
+                actionClose={
+                  <AlertActionCloseButton
+                    aria-label='Dismiss coverage improvement alert'
+                    onClose={dismissImprovementAlert}
+                  />
+                }
+                isInline
+                title={`Match coverage improved from ${improvement.initialPercentage}% to ${improvement.currentPercentage}%`}
+              >
+                {report.session?.initial_report_uuid && (
+                  <p>
+                    {improvement.gain.toLocaleString()}{' '}
+                    {improvement.gain === 1 ? 'package' : 'packages'} that had no match when this
+                    file was analyzed{uploadDate && ` on ${uploadDate}`}{' '}
+                    {improvement.gain === 1 ? 'is' : 'are'} now in Lightwell Network.
+                  </p>
+                )}
+              </LwAlert>
+            </PageChromeSlot>
+          </PageChromeSlots>
+        )}
 
         <PageChromeSlots>
           <PageChromeSlot style={{ flex: 'none' }}>

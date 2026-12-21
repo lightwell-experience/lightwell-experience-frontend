@@ -12,7 +12,7 @@ import {
   type LwDataViewTh,
   type LwDataViewTr,
 } from 'kit/components/assemblies';
-import { LwButton, LwErrorState } from 'kit/components/primitives';
+import { LwButton, LwErrorState, LwLabel } from 'kit/components/primitives';
 import type { CompletedCoverageReport } from 'services/Lightwell/CoverageReportsApi';
 import { useCoverageReportSessionsQuery } from 'services/Lightwell/CoverageReportsQueries';
 
@@ -23,7 +23,11 @@ import {
 } from '../../mockCoverageAnalysis';
 import RemoveTrackedFileAction from './RemoveTrackedFileAction';
 import RelativeTimestamp from '../../components/RelativeTimestamp';
-import { getCoveredPackageCount, getCoveredPackagePercentage } from '../utils/matchSegments';
+import {
+  getCoverageImprovement,
+  getCoveredPackageCount,
+  getCoveredPackagePercentage,
+} from '../utils/coverageImprovements';
 
 const DEFAULT_PER_PAGE = 10;
 
@@ -77,6 +81,8 @@ const TrackedFilesTable = () => {
 
   const rows: LwDataViewTr[] = sessions.map((session) => {
     const report = session.last_report;
+    const improved = getCoverageImprovement(report, session.initial_covered_count) !== null;
+
     return {
       id: session.uuid,
       row: [
@@ -119,7 +125,16 @@ const TrackedFilesTable = () => {
           props: { modifier: 'nowrap' },
         },
         {
-          cell: `${getCoveredPackagePercentage(report)}%`,
+          cell: (
+            <Flex alignItems={{ default: 'alignItemsCenter' }} gap={{ default: 'gapSm' }}>
+              {getCoveredPackagePercentage(report)}%{' '}
+              {improved && (
+                <LwLabel status='coverageImproved' isCompact>
+                  Improved
+                </LwLabel>
+              )}
+            </Flex>
+          ),
           props: { modifier: 'nowrap' },
         },
         {
@@ -131,7 +146,7 @@ const TrackedFilesTable = () => {
           props: { modifier: 'nowrap' },
         },
         {
-          cell: report.partial_matches.toLocaleString(),
+          cell: (report.covered_count - report.exact_matches).toLocaleString(),
           props: { modifier: 'nowrap' },
         },
       ],

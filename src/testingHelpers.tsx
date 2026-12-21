@@ -259,6 +259,7 @@ export const defaultCoverageReportItem: CompletedCoverageReport = {
   partial_matches: 15,
   unmatched: 25,
   total: 100,
+  covered_count: 75,
   completed_at: '2026-08-18T12:01:00Z',
   cve_summary: { critical: 12, important: 34, moderate: 18, low: 7 },
   ecosystem_coverage_summary: [
@@ -302,6 +303,7 @@ export const defaultCoverageReportSessions: CoverageReportSessionResponse[] = [
     updated_at: '2026-08-22T00:00:00Z',
     tracking_status: 'active',
     last_analyzed_at: '2026-08-22T00:00:00Z',
+    initial_covered_count: 1300,
     last_report_uuid: 'report-1',
     last_report: {
       uuid: 'report-1',
@@ -313,6 +315,7 @@ export const defaultCoverageReportSessions: CoverageReportSessionResponse[] = [
       exact_matches: 1100,
       partial_matches: 270,
       unmatched: 460,
+      covered_count: 1370,
       ecosystem_coverage_summary: [],
       cve_summary: { critical: 23, important: 76, moderate: 27, low: 15 },
     },
@@ -324,6 +327,7 @@ export const defaultCoverageReportSessions: CoverageReportSessionResponse[] = [
     updated_at: '2026-08-19T00:00:01Z',
     tracking_status: 'active',
     last_analyzed_at: '2026-08-19T00:00:01Z',
+    initial_covered_count: 10,
     last_report_uuid: 'report-2',
     last_report: {
       uuid: 'report-2',
@@ -335,6 +339,7 @@ export const defaultCoverageReportSessions: CoverageReportSessionResponse[] = [
       exact_matches: 8,
       partial_matches: 2,
       unmatched: 0,
+      covered_count: 10,
       ecosystem_coverage_summary: [],
       cve_summary: { critical: 0, important: 0, moderate: 0, low: 0 },
     },
@@ -346,6 +351,7 @@ export const defaultCoverageReportSessions: CoverageReportSessionResponse[] = [
     updated_at: '2026-08-20T00:00:01Z',
     tracking_status: 'active',
     last_analyzed_at: '2026-08-20T00:00:01Z',
+    initial_covered_count: null,
     last_report_uuid: 'report-3',
     last_report: {
       uuid: 'report-3',
@@ -356,6 +362,7 @@ export const defaultCoverageReportSessions: CoverageReportSessionResponse[] = [
       exact_matches: 4,
       partial_matches: 0,
       unmatched: 0,
+      covered_count: 4,
       ecosystem_coverage_summary: [],
       cve_summary: { critical: 0, important: 0, moderate: 0, low: 0 },
     },

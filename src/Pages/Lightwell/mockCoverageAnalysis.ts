@@ -20,6 +20,7 @@ export const MOCK_REPORT: CompletedCoverageReport = {
   exact_matches: 1100,
   partial_matches: 270,
   unmatched: 460,
+  covered_count: 1370,
   cve_summary: { critical: 23, important: 76, moderate: 27, low: 15 },
   ecosystem_coverage_summary: [
     {
@@ -131,6 +132,7 @@ const buildMockReports = (index: number): CompletedCoverageReport => {
           exact_matches: exact,
           partial_matches: partial,
           unmatched: total - exact - partial,
+          covered_count: exact + partial,
           ecosystem_coverage_summary: [],
         };
 
@@ -165,6 +167,8 @@ const MOCK_SESSIONS: CoverageReportSessionResponse[] = MOCK_REPORTS.map((report,
   updated_at: report.completed_at ?? report.created_at,
   tracking_status: index === 0 ? 'active' : 'disabled',
   last_analyzed_at: report.completed_at,
+  initial_report_uuid: report.uuid,
+  initial_covered_count: report.covered_count,
   last_report_uuid: report.uuid,
   last_report: report,
 }));
@@ -180,6 +184,9 @@ export const getMockReportDetail = (reportUUID?: string): CompletedCoverageRepor
       uuid: session.uuid,
       display_name: session.display_name,
       tracking_status: session.tracking_status,
+      initial_report_uuid: session.initial_report_uuid,
+      initial_covered_count: session.initial_covered_count,
+      created_at: session.created_at,
     },
   };
 };

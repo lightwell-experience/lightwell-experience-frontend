@@ -16,6 +16,7 @@ const report = (overrides: Partial<CompletedCoverageReport> = {}): CompletedCove
   exact_matches: 0,
   partial_matches: 0,
   unmatched: 0,
+  covered_count: 0,
   cve_summary: { critical: 0, important: 0, moderate: 0, low: 0 },
   ecosystem_coverage_summary: [],
   ...overrides,

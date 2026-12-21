@@ -10,7 +10,8 @@ import { LwPopover, type LwPopoverProps } from '../popover/popover';
 import './label.css';
 
 /** Lightwell statuses a label can present. Pages pass the status; the kit owns its look. */
-export type LwLabelStatus = 'techPreview' | 'validated' | 'remediated' | 'predisclosure';
+export type LwLabelStatus =
+  'techPreview' | 'validated' | 'remediated' | 'predisclosure' | 'coverageImproved';
 
 /** Semantic map — status → PF Label presentation. Change a status's look here, once. */
 const LW_LABEL_STATUS_PROPS: Record<
@@ -21,6 +22,7 @@ const LW_LABEL_STATUS_PROPS: Record<
   validated: { color: 'purple', variant: 'outline' },
   remediated: { color: 'orange', variant: 'outline' },
   predisclosure: { color: 'orange' },
+  coverageImproved: { color: 'green' },
 };
 
 type LwLabelOwnedProps = {

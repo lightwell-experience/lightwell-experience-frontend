@@ -86,7 +86,8 @@ describe('TrackedFilesTable', () => {
     );
     expect(screen.getByText('1,370 / 1,830')).toBeInTheDocument();
     expect(screen.getByText('1,100')).toBeInTheDocument();
-    expect(screen.getByText('75%')).toBeInTheDocument();
+    expect(screen.getByRole('cell', { name: /75%.*Improved/ })).toBeInTheDocument();
+    expect(screen.getAllByText('Improved')).toHaveLength(1);
     expect(
       screen.getByRole('button', { name: 'Analysis for requirements.txt' }),
     ).toBeInTheDocument();

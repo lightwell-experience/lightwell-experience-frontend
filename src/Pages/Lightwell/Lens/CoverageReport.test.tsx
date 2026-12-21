@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import CoverageReport from './CoverageReport';
 import { useCoverageReport } from './hooks/useCoverageReport';
@@ -61,6 +61,8 @@ const renderCoverageReport = () =>
   );
 
 describe('CoverageReport', () => {
+  afterEach(() => window.sessionStorage.clear());
+
   beforeEach(() => {
     (useCoverageReport as jest.Mock).mockReturnValue({
       filename: 'test-sbom.json',
@@ -114,6 +116,60 @@ describe('CoverageReport', () => {
     expect(screen.getByText('Major match')).toBeInTheDocument();
     expect(screen.getAllByText('No match')).toHaveLength(2);
     expect(screen.queryByText('Partial match')).not.toBeInTheDocument();
+  });
+
+  it('shows the improvement percentage and the gain since upload', () => {
+    (useCoverageReport as jest.Mock).mockReturnValue({
+      report: {
+        ...defaultCoverageReportItem,
+        session: {
+          initial_covered_count: 74,
+          initial_report_uuid: 'original',
+          created_at: '2026-08-17T12:00:00',
+        },
+      },
+    });
+    renderCoverageReport();
+    expect(
+      screen.getByRole('heading', {
+        name: /Match coverage improved from 74% to 75%/,
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        '1 package that had no match when this file was analyzed on August 17, 2026 is now in Lightwell Network.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('remembers dismissal on revisit without hiding alert from another report', async () => {
+    (useCoverageReport as jest.Mock).mockReturnValue({
+      report: { ...defaultCoverageReportItem, session: { initial_covered_count: 74 } },
+    });
+    renderCoverageReport();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Dismiss coverage improvement alert' }),
+    );
+    expect(
+      screen.queryByRole('heading', { name: /Match coverage improved/ }),
+    ).not.toBeInTheDocument();
+    cleanup();
+
+    renderCoverageReport();
+    expect(
+      screen.queryByRole('heading', { name: /Match coverage improved/ }),
+    ).not.toBeInTheDocument();
+    cleanup();
+
+    (useCoverageReport as jest.Mock).mockReturnValue({
+      report: {
+        ...defaultCoverageReportItem,
+        uuid: 'report-b',
+        session: { initial_covered_count: 74 },
+      },
+    });
+    renderCoverageReport();
+    expect(screen.getByRole('heading', { name: /Match coverage improved/ })).toBeInTheDocument();
   });
 
   it.each([0, undefined])('hides the skipped-package warning for count %s', (skipped_entries) => {

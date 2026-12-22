@@ -178,7 +178,7 @@ export type LwDataViewItemSelect<T extends LwDataViewItem> = {
   /** `switch` controls: the record, the new state and the column `key`. */
   onItemToggle?: (item: T, checked: boolean, key: string) => void;
   /** `list` cells: which rows show every entry (kit-owned; cells subscribe per row). */
-  expansion?: LwDataViewExpansion;
+  expansion: LwDataViewExpansion;
 };
 
 /**
@@ -193,12 +193,11 @@ export type LwDataViewExpansion = {
 };
 
 export function createDataViewExpansion(): LwDataViewExpansion {
-  let expanded = new Set<string>();
+  const expanded = new Set<string>();
   const listeners = new Set<() => void>();
   return {
     has: (id) => expanded.has(id),
     toggle: (id) => {
-      expanded = new Set(expanded);
       if (!expanded.delete(id)) expanded.add(id);
       listeners.forEach((listener) => listener());
     },
@@ -208,12 +207,6 @@ export function createDataViewExpansion(): LwDataViewExpansion {
     },
   };
 }
-
-const NO_EXPANSION: LwDataViewExpansion = {
-  has: () => false,
-  toggle: () => undefined,
-  subscribe: () => () => undefined,
-};
 
 const EMPTY = '—';
 const STATUS_ORDER = Object.keys(componentsConfig.status);
@@ -296,12 +289,7 @@ function renderList<T extends LwDataViewItem>(
   if (entries.length === 0) return EMPTY;
   if (entries.length === 1) return renderEntry(entries[0]);
   return (
-    <ListCell
-      entries={entries}
-      id={item.id}
-      expansion={select.expansion ?? NO_EXPANSION}
-      hasToggle={hasToggle && select.expansion != null}
-    />
+    <ListCell entries={entries} id={item.id} expansion={select.expansion} hasToggle={hasToggle} />
   );
 }
 
@@ -351,11 +339,6 @@ const listToggleIndex = (columns: LwDataViewTh[], item: LwDataViewItem): number 
       listEntries(item[column.key]).length > 1,
   );
 
-/**
- * A `timestamp` cell: relative time ("3 days ago") in PF Timestamp markup, the exact
- * time (UTC) in a tooltip. PF's own `Timestamp tooltip` mounts a Popper per row; the
- * markup is PF's, the tooltip is `LwTooltip`, which mounts on first hover / focus.
- */
 // One formatter for every row: `toLocaleString` with options builds a new
 // `Intl.DateTimeFormat` per call, the most expensive step of a timestamp cell.
 const UTC_FORMAT = new Intl.DateTimeFormat(undefined, {
@@ -364,6 +347,11 @@ const UTC_FORMAT = new Intl.DateTimeFormat(undefined, {
   timeZone: 'UTC',
 });
 
+/**
+ * A `timestamp` cell: relative time ("3 days ago") in PF Timestamp markup, the exact
+ * time (UTC) in a tooltip. PF's own `Timestamp tooltip` mounts a Popper per row; the
+ * markup is PF's, the tooltip is `LwTooltip`, which mounts on first hover / focus.
+ */
 function renderTimestamp(value: unknown): ReactNode {
   if (isEmpty(value)) return EMPTY;
   const date = new Date(value as string | number | Date);

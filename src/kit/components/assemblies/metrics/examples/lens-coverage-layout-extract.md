@@ -1,6 +1,8 @@
 # Lens coverage layout — extract roadmap
 
-**Status:** snapshot + plan (no extract code until unit README + unit ROADMAP exist).  
+**Status:** retired. The Lens redesign this planned for was abandoned, and the
+`CoverageSummaryBlock`, `EcosystemBreakdownBlock` and `MatchSummaryStats` shells it
+refers to were removed (LWLP-6227). Kept as a worked example of the extract approach.  
 **Family:** [`../ROADMAP.md`](../ROADMAP.md) · Skills: kit (migrate usages; do not mutate product chart shells).
 
 **Goal:** Keep the **current visual layout** of Lens coverage / upload chrome. Achieve it by

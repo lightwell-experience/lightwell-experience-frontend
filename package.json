@@ -29,7 +29,6 @@
     "verify": "yarn build && yarn lint && yarn format:check && yarn test"
   },
   "dependencies": {
-    "@patternfly/react-catalog-view-extension": "^6.5.0",
     "@patternfly/react-charts": "^8.7.0",
     "@patternfly/react-component-groups": "^6.7.0",
     "@patternfly/react-core": "^6.7.0",

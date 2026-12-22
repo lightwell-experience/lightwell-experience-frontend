@@ -1107,14 +1107,6 @@
     "@parcel/watcher-win32-arm64" "2.6.0"
     "@parcel/watcher-win32-x64" "2.6.0"
 
-"@patternfly/react-catalog-view-extension@^6.5.0":
-  version "6.5.0"
-  resolved "https://registry.yarnpkg.com/@patternfly/react-catalog-view-extension/-/react-catalog-view-extension-6.5.0.tgz#8971bf9c301cd144274991a53bc9e9fca91c012d"
-  integrity sha512-7H/3wyiU4EJuoayfoDQ5yUQMpeOCLBcTgduWlQM8/5ZSNKjr9Q53jmwcEztq6CQiUpWzBxuEZARZNfsQGnrRpg==
-  dependencies:
-    "@patternfly/react-core" "^6.5.1"
-    "@patternfly/react-styles" "^6.5.1"
-
 "@patternfly/react-charts@^8.7.0":
   version "8.7.0"
   resolved "https://registry.yarnpkg.com/@patternfly/react-charts/-/react-charts-8.7.0.tgz#4ad80afb8e236e86f22eecdf00d55a7ef94ec2f9"
@@ -1137,7 +1129,7 @@
     "@patternfly/react-table" "^6.6.2"
     react-jss "^10.10.0"
 
-"@patternfly/react-core@^6.4.0", "@patternfly/react-core@^6.5.1", "@patternfly/react-core@^6.6.2", "@patternfly/react-core@^6.7.0":
+"@patternfly/react-core@^6.4.0", "@patternfly/react-core@^6.6.2", "@patternfly/react-core@^6.7.0":
   version "6.7.0"
   resolved "https://registry.yarnpkg.com/@patternfly/react-core/-/react-core-6.7.0.tgz#133c448ff9edeb1fed1380fabff603b54c7fbaf7"
   integrity sha512-3C256WUiQ3GzFdCKyjGCF/JVdp4xngLf0QHASAm1WHrJCPKRDnxgZIgPgvNrOKeficRR6yysQxJGitFk5DAK0A==
@@ -1181,7 +1173,7 @@
   dependencies:
     tslib "^2.8.1"
 
-"@patternfly/react-styles@^6.0.0", "@patternfly/react-styles@^6.3.1", "@patternfly/react-styles@^6.5.1", "@patternfly/react-styles@^6.7.0":
+"@patternfly/react-styles@^6.0.0", "@patternfly/react-styles@^6.3.1", "@patternfly/react-styles@^6.7.0":
   version "6.7.0"
   resolved "https://registry.yarnpkg.com/@patternfly/react-styles/-/react-styles-6.7.0.tgz#409582587ceb82151458bd74941efe92d368dff1"
   integrity sha512-qW7ytJYZ/4QZ8bCF31nvoJsgMS6cVxdJL2NUTSAbajwODMf/PBJVKlWEodLCRwHXXQCTpVSvlrY+PLvqYITrAA==

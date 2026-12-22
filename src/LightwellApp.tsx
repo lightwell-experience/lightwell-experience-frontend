@@ -1,4 +1,3 @@
-import '@patternfly/react-catalog-view-extension/dist/css/react-catalog-view-extension.css';
 import './kit/lightwell.config.css';
 import './kit/components/components.config.css';
 import './kit/components/assemblies/page/page.config.css';

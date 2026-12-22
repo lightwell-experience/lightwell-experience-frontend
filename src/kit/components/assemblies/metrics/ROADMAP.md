@@ -73,15 +73,14 @@ must cite this convention and not redefine it.
 | F3    | Beacon replace: `PipelineView` → `LwMetricsStepper` (totals stay; card later)        | product + stepper README                                                                 |
 | F4    | `LwMetricsCount` + `LwMetricsCard`; Beacon Status Summary + Lens `MatchSummaryStats` | count/card roadmaps                                                                      |
 | F5    | Chart units + Lens `chartTheme` consumers read root colors                           | donut/stack roadmaps                                                                     |
-| F5a   | Lens coverage layout extract — snapshot, page compose, restore domain blocks         | [`examples/lens-coverage-layout-extract.md`](./examples/lens-coverage-layout-extract.md) |
+| F5a   | Retired: Lens coverage layout extract (redesign abandoned; blocks removed)           | [`examples/lens-coverage-layout-extract.md`](./examples/lens-coverage-layout-extract.md) |
 | F6    | Further product replaces as needed                                                   | product                                                                                  |
 
 F3+ are **replace** operations at call sites — additive kit, swap imports/JSX.
 
-**Lens coverage (F5a):** preserve the current hero layout by extracting donut/stack
-**jobs** into kit, composing pieces on `CoverageReport`, then restoring mutated
-`Lens/components` metrics blocks. Do not promote `CoverageSummaryBlock` /
-`EcosystemBreakdownBlock` wholesale. Details + layout snapshot:
+**Lens coverage (F5a, retired):** the Lens redesign was abandoned and its unused
+metrics blocks (`CoverageSummaryBlock`, `EcosystemBreakdownBlock`, `MatchSummaryStats`)
+were removed in LWLP-6227. The extract plan stays as a worked example:
 [`examples/lens-coverage-layout-extract.md`](./examples/lens-coverage-layout-extract.md).
 
 ---

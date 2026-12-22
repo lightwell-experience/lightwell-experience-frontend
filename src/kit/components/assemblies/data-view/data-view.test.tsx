@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import dayjs from 'dayjs';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { DataViewState } from '@patternfly/react-data-view/dist/dynamic/DataView';
@@ -2230,6 +2231,27 @@ describe('repository view additions: controlled sort, list and timestamp cells (
     // A single entry has no toggle; an empty list is a dash.
     expect(within(second).queryByRole('button', { name: /more$/ })).not.toBeInTheDocument();
     expect(within(second).getAllByText('—').length).toBeGreaterThan(0);
+  });
+
+  it('expands one row without re-rendering the others', async () => {
+    const user = userEvent.setup();
+    const many = Array.from({ length: 5 }, (_, i) => ({
+      ...packages[0],
+      id: `p${i}`,
+      name: `package-${i}`,
+    }));
+    // Timestamp cells render on every table render; the toggle must not reach them.
+    const fromNow = jest.spyOn(dayjs.prototype, 'fromNow');
+    render(<LwDataView aria-label='Packages' columns={columns} items={many} />);
+    expect(fromNow).toHaveBeenCalledTimes(many.length);
+    fromNow.mockClear();
+
+    await user.click(within(screen.getAllByRole('row')[1]).getByRole('button', { name: '2 more' }));
+
+    expect(within(screen.getAllByRole('row')[1]).getByText('2.16.0')).toBeInTheDocument();
+    expect(within(screen.getAllByRole('row')[2]).queryByText('2.16.0')).not.toBeInTheDocument();
+    expect(fromNow).not.toHaveBeenCalled();
+    fromNow.mockRestore();
   });
 
   it('renders copy entries as copy labels', async () => {

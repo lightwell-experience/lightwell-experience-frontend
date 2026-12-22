@@ -12,7 +12,7 @@ import RhUiQuestionMarkCircleIcon from '@patternfly/react-icons/dist/esm/icons/r
 import type { TdProps, ThProps } from '@patternfly/react-table';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
-import type { ComponentType, ReactNode } from 'react';
+import { useSyncExternalStore, type ComponentType, type ReactNode } from 'react';
 
 import {
   componentsConfig,
@@ -177,10 +177,42 @@ export type LwDataViewItemSelect<T extends LwDataViewItem> = {
   selectedItemId?: string;
   /** `switch` controls: the record, the new state and the column `key`. */
   onItemToggle?: (item: T, checked: boolean, key: string) => void;
-  /** `list` cells: whether the row shows every entry (kit-owned row state). */
-  isItemExpanded?: (id: string) => boolean;
-  /** `list` cells: the "N more" / "hide" toggle. */
-  onItemExpandToggle?: (id: string) => void;
+  /** `list` cells: which rows show every entry (kit-owned; cells subscribe per row). */
+  expansion?: LwDataViewExpansion;
+};
+
+/**
+ * Rows whose `list` cells show every entry. A store, not React state on the table:
+ * each list cell subscribes to its own row, so a toggle re-renders that row's list
+ * cells only — the rows (and every PF `Td`) stay as they are.
+ */
+export type LwDataViewExpansion = {
+  has: (id: string) => boolean;
+  toggle: (id: string) => void;
+  subscribe: (listener: () => void) => () => void;
+};
+
+export function createDataViewExpansion(): LwDataViewExpansion {
+  let expanded = new Set<string>();
+  const listeners = new Set<() => void>();
+  return {
+    has: (id) => expanded.has(id),
+    toggle: (id) => {
+      expanded = new Set(expanded);
+      if (!expanded.delete(id)) expanded.add(id);
+      listeners.forEach((listener) => listener());
+    },
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+}
+
+const NO_EXPANSION: LwDataViewExpansion = {
+  has: () => false,
+  toggle: () => undefined,
+  subscribe: () => () => undefined,
 };
 
 const EMPTY = '—';
@@ -263,18 +295,39 @@ function renderList<T extends LwDataViewItem>(
   const entries = listEntries(value);
   if (entries.length === 0) return EMPTY;
   if (entries.length === 1) return renderEntry(entries[0]);
+  return (
+    <ListCell
+      entries={entries}
+      id={item.id}
+      expansion={select.expansion ?? NO_EXPANSION}
+      hasToggle={hasToggle && select.expansion != null}
+    />
+  );
+}
+
+function ListCell({
+  entries,
+  id,
+  expansion,
+  hasToggle,
+}: {
+  entries: LwDataViewListEntry[];
+  id: string;
+  expansion: LwDataViewExpansion;
+  hasToggle: boolean;
+}) {
+  const isExpanded = useSyncExternalStore(expansion.subscribe, () => expansion.has(id));
   const [first, ...rest] = entries;
-  const isExpanded = select.isItemExpanded?.(item.id) ?? false;
   return (
     <span className='lw-c-data-view__list'>
       <span className='lw-c-data-view__list-head'>
         {renderEntry(first)}
-        {hasToggle && select.onItemExpandToggle ? (
+        {hasToggle ? (
           <LwButton
             variant='link'
             isInline
             aria-expanded={isExpanded}
-            onClick={() => select.onItemExpandToggle?.(item.id)}
+            onClick={() => expansion.toggle(id)}
           >
             {isExpanded ? 'hide' : `${rest.length} more`}
           </LwButton>
@@ -303,15 +356,19 @@ const listToggleIndex = (columns: LwDataViewTh[], item: LwDataViewItem): number 
  * time (UTC) in a tooltip. PF's own `Timestamp tooltip` mounts a Popper per row; the
  * markup is PF's, the tooltip is `LwTooltip`, which mounts on first hover / focus.
  */
+// One formatter for every row: `toLocaleString` with options builds a new
+// `Intl.DateTimeFormat` per call, the most expensive step of a timestamp cell.
+const UTC_FORMAT = new Intl.DateTimeFormat(undefined, {
+  dateStyle: 'medium',
+  timeStyle: 'short',
+  timeZone: 'UTC',
+});
+
 function renderTimestamp(value: unknown): ReactNode {
   if (isEmpty(value)) return EMPTY;
   const date = new Date(value as string | number | Date);
   if (Number.isNaN(date.getTime())) return text(value);
-  const exact = `${date.toLocaleString(undefined, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-    timeZone: 'UTC',
-  })} UTC`;
+  const exact = `${UTC_FORMAT.format(date)} UTC`;
   return (
     <LwTooltip content={exact}>
       <span className='pf-v6-c-timestamp pf-m-help-text' tabIndex={0}>

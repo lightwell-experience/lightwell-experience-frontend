@@ -69,6 +69,7 @@ import {
 import { DataViewInternalContext } from './data-view-context';
 import {
   buildItemRows,
+  createDataViewExpansion,
   resolveColumns,
   sortValueOf,
   withColumnHelp,
@@ -610,19 +611,12 @@ export function LwDataView({
   });
   const hasItemSelect = onItemSelect != null;
   const hasItemToggle = onItemToggle != null;
-  // `list` cells: which rows show every entry. Presentational, so kit-owned (by item id).
-  const [expandedIds, setExpandedIds] = useState<ReadonlySet<string>>(() => new Set());
-  const toggleItemExpanded = useCallback((id: string) => {
-    setExpandedIds((previous) => {
-      const next = new Set(previous);
-      if (!next.delete(id)) next.add(id);
-      return next;
-    });
-  }, []);
+  // `list` cells: which rows show every entry. A store the cells subscribe to, so
+  // a toggle never rebuilds the rows (see `createDataViewExpansion`).
+  const [expansion] = useState(createDataViewExpansion);
   const itemSelect: LwDataViewItemSelect<LwDataViewItem> = useMemo(
     () => ({
-      isItemExpanded: (id) => expandedIds.has(id),
-      onItemExpandToggle: toggleItemExpanded,
+      expansion,
       onItemSelect: hasItemSelect
         ? (item, key) => handlersRef.current.onItemSelect?.(item, key)
         : undefined,
@@ -632,14 +626,7 @@ export function LwDataView({
         ? (item, checked, key) => handlersRef.current.onItemToggle?.(item, checked, key)
         : undefined,
     }),
-    [
-      hasItemSelect,
-      isItemSelectable,
-      selectedItemId,
-      hasItemToggle,
-      expandedIds,
-      toggleItemExpanded,
-    ],
+    [hasItemSelect, isItemSelectable, selectedItemId, hasItemToggle, expansion],
   );
   // Records or prebuilt rows — whichever the page passed. Records are sorted and
   // paged as data; their cells are built only for the rows on screen (below).

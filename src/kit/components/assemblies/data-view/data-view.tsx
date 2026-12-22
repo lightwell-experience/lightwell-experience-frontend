@@ -266,6 +266,10 @@ type LwDataViewOwnedProps = {
    * Column definitions. Accepts `LwDataViewTh` (Lightwell extension of PF `DataViewTh`).
    * Add `props.isSortable: true` to opt a specific column in to automatic sort
    * injection — sort is off by default (see `LwDataViewTh`).
+   *
+   * Pass a stable catalog (a module constant, or `useMemo` over the inputs that
+   * change it): a new array rebuilds every row, so building it inline re-renders
+   * the whole table on each page render (a search keystroke, say).
    */
   columns: LwDataViewColumn[];
   /** Row definitions. Accepts `LwDataViewTr` (Lightwell extension of PF `DataViewTr`).

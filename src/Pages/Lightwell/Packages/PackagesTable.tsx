@@ -31,7 +31,6 @@ import {
   TECH_PREVIEW_TITLE,
 } from '../constants';
 import { techPreviewLearnMoreLink, techPreviewPopoverContent } from '../techPreview';
-import Loader from 'components/Loader';
 import LightwellNotFound from '../components/LightwellNotFound';
 import ConnectRepositoryModal from '../Repositories/components/ConnectRepositoryModal';
 import { formatReleaseCopyText, getPackageCoordinate } from './utils/format';
@@ -65,24 +64,21 @@ import { LwAlert, LwButton, LwClipboardCopy, LwLabel } from 'kit/components/prim
 import { useTechPreviewAlertDismissal } from './hooks/useTechPreviewAlertDismissal';
 import { getPackageColumns } from './packageColumns';
 
-type MappedRelease = {
-  version: string;
-  release: string;
+type PackageRecordOptions = {
+  isPythonWithFixes: boolean;
+  isNpm: boolean;
+  isValidated: boolean;
+  ecosystem: ReturnType<typeof toLightwellEcosystem>;
 };
 
-type MappedPackage = {
-  group_id: string;
-  name: string;
-  versions: string[];
-  latest_releases: MappedRelease[];
-  last_updated: string;
-};
-
-const mapRepositoryPackage = (
+/**
+ * One API package as a data-view record: display values by column key. Validated
+ * versions and every latest release copy their install coordinate.
+ */
+const toPackageRecord = (
   pkg: RepositoryPackageItem,
-  isPythonWithFixes: boolean,
-  isNpm: boolean,
-): MappedPackage => {
+  { isPythonWithFixes, isNpm, isValidated, ecosystem }: PackageRecordOptions,
+): LwDataViewItem => {
   const latestCreatedAt = pkg.latest_releases
     .map((release) => release.created_at)
     .sort()
@@ -120,14 +116,21 @@ const mapRepositoryPackage = (
       ? releaseVersions
       : sortVersionsDesc(rawVersions);
 
+  const coordinate = { name: pkg.name, group: pkg.group, ecosystem };
+  const copyEntry = (version: string) => ({
+    text: version,
+    copy: formatReleaseCopyText(coordinate, version),
+  });
+
   return {
-    group_id: pkg.group,
-    name: pkg.name,
-    versions: sortedVersions,
-    latest_releases: latestReleasePerVersion.map((release) => ({
-      version: release.version,
-      release: release.release,
-    })),
+    id: `${pkg.group}-${pkg.name}`,
+    name: getPackageCoordinate(coordinate),
+    packageName: pkg.name,
+    groupId: pkg.group,
+    versions: isValidated ? sortedVersions.map(copyEntry) : sortedVersions,
+    releases: latestReleasePerVersion.map((release) =>
+      copyEntry(toLightwellRelease({ version: release.version, release: release.release })),
+    ),
     last_updated: latestCreatedAt ?? '',
   };
 };
@@ -180,26 +183,24 @@ const PackagesTable = () => {
 
   const isPythonWithFixes =
     repository?.content_type === 'python' && hasBackportedFixes(repository?.security_level);
+  const isNpm = repository?.content_type === 'npm';
+  const isValidated = repository?.security_level === 'validated';
+  const ecosystem = toLightwellEcosystem(repository?.content_type);
 
-  const { packages, packageCount } = useMemo(() => {
+  const { items, packageCount } = useMemo(() => {
+    const options = { isPythonWithFixes, isNpm, isValidated, ecosystem };
     if (useMock) {
       const mockPackages = getMockLightwellPackages(repoUUID, debouncedSearch);
       const offset = (page - 1) * perPage;
       return {
-        packages: mockPackages
+        items: mockPackages
           .slice(offset, offset + perPage)
-          .map((pkg) =>
-            mapRepositoryPackage(pkg, isPythonWithFixes, repository?.content_type === 'npm'),
-          ),
+          .map((pkg) => toPackageRecord(pkg, options)),
         packageCount: mockPackages.length,
       };
     }
-
-    const results = packagesData?.results ?? [];
     return {
-      packages: results.map((pkg) =>
-        mapRepositoryPackage(pkg, isPythonWithFixes, repository?.content_type === 'npm'),
-      ),
+      items: (packagesData?.results ?? []).map((pkg) => toPackageRecord(pkg, options)),
       packageCount: packagesData?.total ?? 0,
     };
   }, [
@@ -210,47 +211,32 @@ const PackagesTable = () => {
     perPage,
     packagesData,
     isPythonWithFixes,
-    repository?.content_type,
+    isNpm,
+    isValidated,
+    ecosystem,
   ]);
 
-  const ecosystem = toLightwellEcosystem(repository?.content_type);
-  const isValidated = repository?.security_level === 'validated';
-
-  // Records for the data view: display values by column key. Validated versions and
-  // every latest release copy their install coordinate.
-  const items: LwDataViewItem[] = useMemo(
-    () =>
-      packages.map(({ name, group_id, versions, latest_releases, last_updated }) => {
-        const coordinate = { name, group: group_id, ecosystem };
-        const copyEntry = (version: string) => ({
-          text: version,
-          copy: formatReleaseCopyText(coordinate, version),
-        });
-        return {
-          id: `${group_id}-${name}`,
-          name: getPackageCoordinate(coordinate),
-          packageName: name,
-          groupId: group_id,
-          versions: isValidated ? versions.map(copyEntry) : versions,
-          releases: latest_releases.map((release) => copyEntry(toLightwellRelease(release))),
-          last_updated,
-        };
-      }),
-    [packages, ecosystem, isValidated],
+  const isRemediated = repository?.security_level === 'remediated';
+  const isPredisclosure = repository?.security_level === 'predisclosure';
+  const isMaven = repository?.content_type === 'maven';
+  // A stable catalog: `LwDataView` rebuilds its rows when `columns` changes identity.
+  const columns = useMemo(
+    () => getPackageColumns({ showReleaseColumn: isRemediated || isPredisclosure }),
+    [isRemediated, isPredisclosure],
   );
 
   const rootPath = useLightwellRootPath();
   const appBreadcrumbsEnabled = useFlag('platform.chrome.app-breadcrumbs');
-  const breadcrumbRepoName = repository
+  const repositoryName = repository
     ? formatRepositoryName(repository.content_type, repository.security_level, repository.name)
     : '';
 
   const breadcrumbs = useMemo(
     () => [
       { pathname: rootPath, title: 'Lightwell Repositories' },
-      { pathname: `${rootPath}/${repoSlug}`, title: breadcrumbRepoName },
+      { pathname: `${rootPath}/${repoSlug}`, title: repositoryName },
     ],
-    [rootPath, repoSlug, breadcrumbRepoName],
+    [rootPath, repoSlug, repositoryName],
   );
 
   useRemoteHook({
@@ -259,13 +245,9 @@ const PackagesTable = () => {
     args: appBreadcrumbsEnabled ? [breadcrumbs, DROP_LAST_CHROME_SEGMENT_OPTIONS] : [[]],
   });
 
-  if (isResolvingRepository) {
-    return <Loader />;
-  }
-
   if (isError) throw error;
 
-  if (!repository || !repoUUID) {
+  if (!isResolvingRepository && (!repository || !repoUUID)) {
     return <LightwellNotFound />;
   }
 
@@ -277,16 +259,6 @@ const PackagesTable = () => {
     setPage(newPage);
   };
 
-  const repositoryName = formatRepositoryName(
-    repository.content_type,
-    repository.security_level,
-    repository.name,
-  );
-  const isRemediated = repository.security_level === 'remediated';
-  const isPredisclosure = repository.security_level === 'predisclosure';
-  const isMaven = repository.content_type === 'maven';
-  const isNpm = repository.content_type === 'npm';
-  const columns = getPackageColumns({ showReleaseColumn: isRemediated || isPredisclosure });
   const searchLabel = isMaven
     ? 'Filter by name or group ID'
     : isNpm
@@ -311,7 +283,7 @@ const PackagesTable = () => {
             <BreadcrumbItem component='button' onClick={() => navigateTo('repositories')}>
               Lightwell Repositories
             </BreadcrumbItem>
-            <BreadcrumbItem isActive>{breadcrumbRepoName}</BreadcrumbItem>
+            <BreadcrumbItem isActive>{repositoryName}</BreadcrumbItem>
           </Breadcrumb>
         </PageBreadcrumb>
       )}
@@ -319,6 +291,7 @@ const PackagesTable = () => {
         <PageChromeSlots>
           <PageChromeSlot>
             <PageTitleStack
+              isLoading={isResolvingRepository}
               title={repositoryName}
               icon={getEcosystemIcon(repository?.content_type)}
               labels={
@@ -328,52 +301,42 @@ const PackagesTable = () => {
                   </LwLabel>
                 ) : undefined
               }
-              description={getRepositoryDescription(
-                repository.content_type,
-                repository.security_level,
-              )}
+              description={
+                repository
+                  ? getRepositoryDescription(repository.content_type, repository.security_level)
+                  : undefined
+              }
               ouiaId='lightwell-packages-header'
             />
-            <PageChromeSlotFooter>
-              <LwButtonGroup>
-                <LwButton
-                  onClick={() => setIsConnectOpen(true)}
-                  variant='secondary'
-                  icon={<CodeIcon />}
-                >
-                  Connect
-                </LwButton>
-                <ConnectRepositoryModal
-                  isOpen={isConnectOpen}
-                  onClose={() => setIsConnectOpen(false)}
-                  repository={{
-                    uuid: repository.uuid,
-                    name: repository.name,
-                    published_distribution_url: formatDistributionUrl(
-                      repository.published_distribution_url || '',
-                    ),
-                    content_type: repository.content_type,
-                    security_level: repository.security_level,
-                  }}
-                />
-                <LwClipboardCopy isCode>
-                  {repository.content_type === 'python'
-                    ? formatPythonDisplayUrl(repository.published_distribution_url || '')
-                    : formatDistributionUrl(repository.published_distribution_url || '')}
-                </LwClipboardCopy>
-              </LwButtonGroup>
-              {isTechPreviewRepository && !techPreviewAlert.isDismissed && (
-                <LwAlert
-                  variant='info'
-                  actionClose={<AlertActionCloseButton onClose={techPreviewAlert.dismiss} />}
-                  title={TECH_PREVIEW_TITLE}
-                  actionLinks={techPreviewLearnMoreLink}
-                >
-                  {TECH_PREVIEW_DESCRIPTION}
-                </LwAlert>
-              )}
-              {(isRemediated || isPredisclosure) && <LwAlert />}
-            </PageChromeSlotFooter>
+            {repository ? (
+              <PageChromeSlotFooter>
+                <LwButtonGroup>
+                  <LwButton
+                    onClick={() => setIsConnectOpen(true)}
+                    variant='secondary'
+                    icon={<CodeIcon />}
+                  >
+                    Connect
+                  </LwButton>
+                  <LwClipboardCopy isCode>
+                    {repository.content_type === 'python'
+                      ? formatPythonDisplayUrl(repository.published_distribution_url || '')
+                      : formatDistributionUrl(repository.published_distribution_url || '')}
+                  </LwClipboardCopy>
+                </LwButtonGroup>
+                {isTechPreviewRepository && !techPreviewAlert.isDismissed && (
+                  <LwAlert
+                    variant='info'
+                    actionClose={<AlertActionCloseButton onClose={techPreviewAlert.dismiss} />}
+                    title={TECH_PREVIEW_TITLE}
+                    actionLinks={techPreviewLearnMoreLink}
+                  >
+                    {TECH_PREVIEW_DESCRIPTION}
+                  </LwAlert>
+                )}
+                {(isRemediated || isPredisclosure) && <LwAlert />}
+              </PageChromeSlotFooter>
+            ) : null}
           </PageChromeSlot>
         </PageChromeSlots>
       </LwPageHeader>
@@ -385,7 +348,7 @@ const PackagesTable = () => {
           containerOuiaId='lightwell-packages-page'
           columns={columns}
           items={items}
-          isLoading={!useMock && isPackagesLoading}
+          isLoading={isResolvingRepository || (!useMock && isPackagesLoading)}
           isPlaceholderData={!useMock && isPlaceholderData}
           search={{
             value: searchQuery,
@@ -410,6 +373,21 @@ const PackagesTable = () => {
           onItemSelect={onItemSelect}
         />
       </PageSection>
+      {repository ? (
+        <ConnectRepositoryModal
+          isOpen={isConnectOpen}
+          onClose={() => setIsConnectOpen(false)}
+          repository={{
+            uuid: repository.uuid,
+            name: repository.name,
+            published_distribution_url: formatDistributionUrl(
+              repository.published_distribution_url || '',
+            ),
+            content_type: repository.content_type,
+            security_level: repository.security_level,
+          }}
+        />
+      ) : null}
     </>
   );
 };

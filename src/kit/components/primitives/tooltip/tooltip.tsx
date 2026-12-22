@@ -2,6 +2,8 @@ import { Tooltip, type TooltipProps } from '@patternfly/react-core';
 import HelpIcon from '@patternfly/react-icons/dist/esm/icons/help-icon';
 import {
   cloneElement,
+  useEffect,
+  useId,
   useRef,
   useState,
   type FocusEvent,
@@ -38,6 +40,7 @@ export type LwTooltipProps = LwTooltipOwnedProps & Omit<TooltipProps, 'children'
 
 type TriggerHandlers = {
   ref?: unknown;
+  id?: string;
   onMouseEnter?: (event: MouseEvent) => void;
   onFocus?: (event: FocusEvent) => void;
 };
@@ -54,9 +57,12 @@ type TriggerHandlers = {
  * pays that per row. So the PF `Tooltip` mounts on the trigger's first hover or
  * focus, attached by `triggerRef` (no wrapper node, the trigger never remounts,
  * focus stays put); PF then owns show / hide / Escape and `aria-describedby`
- * exactly as before. Triggers that cannot take a ref (a component element), or
- * a caller controlling visibility (`isVisible`, `trigger="manual"`, `triggerRef`),
- * get the PF `Tooltip` immediately.
+ * exactly as before. A component trigger (an `LwLabel`, a PF `Label` or icon) is
+ * found by `id` instead of a ref, so it must pass `id`, `onMouseEnter` and
+ * `onFocus` to its DOM root, as PF components do; one that renders no element
+ * with that `id` falls back to the immediate PF `Tooltip`. Triggers that already
+ * carry a `ref`, and callers controlling visibility (`isVisible`,
+ * `trigger="manual"`, `triggerRef`), get the PF `Tooltip` immediately.
  */
 export function LwTooltip({ children, content, triggerProps, className, ...rest }: LwTooltipProps) {
   const tooltipProps = mergeComponentProps(getLwTooltipDefaults(), {
@@ -65,14 +71,26 @@ export function LwTooltip({ children, content, triggerProps, className, ...rest 
   });
   const triggerRef = useRef<HTMLElement>(null);
   const [isArmed, setIsArmed] = useState(false);
+  const generatedId = useId();
 
   const childProps = (children?.props ?? {}) as TriggerHandlers;
   const childRef = (children as { ref?: unknown } | undefined)?.ref;
+  // A component trigger can't take our ref; it is found by `id` once armed.
+  const isComponentTrigger = children != null && typeof children.type !== 'string';
+  const triggerId = childProps.id ?? `lw-tooltip-trigger-${generatedId.replace(/:/g, '')}`;
+  const [isIdMissing, setIsIdMissing] = useState(false);
   const canDefer =
     rest.isVisible === undefined &&
     rest.trigger !== 'manual' &&
     rest.triggerRef === undefined &&
-    (children == null || (typeof children.type === 'string' && childRef == null));
+    childRef == null &&
+    !isIdMissing;
+
+  useEffect(() => {
+    if (canDefer && isComponentTrigger && !document.getElementById(triggerId)) {
+      setIsIdMissing(true);
+    }
+  }, [canDefer, isComponentTrigger, triggerId]);
 
   const { children: triggerChildren, ...buttonTriggerProps } = triggerProps ?? {};
 
@@ -92,7 +110,7 @@ export function LwTooltip({ children, content, triggerProps, className, ...rest 
   const arm = () => setIsArmed(true);
   const trigger = children ? (
     cloneElement(children as ReactElement<TriggerHandlers>, {
-      ref: triggerRef,
+      ...(isComponentTrigger ? { id: triggerId } : { ref: triggerRef }),
       onMouseEnter: (event: MouseEvent) => {
         childProps.onMouseEnter?.(event);
         arm();
@@ -132,7 +150,11 @@ export function LwTooltip({ children, content, triggerProps, className, ...rest 
           aria-live='off'
           {...tooltipProps}
           content={content}
-          triggerRef={triggerRef}
+          triggerRef={
+            isComponentTrigger
+              ? () => document.getElementById(triggerId) as HTMLElement
+              : triggerRef
+          }
           isVisible
         />
       ) : null}

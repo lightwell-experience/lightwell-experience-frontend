@@ -4,6 +4,7 @@ import { Content } from '@patternfly/react-core';
 
 import { mergeClassNames } from 'kit/components/components.config';
 import { LwIcon } from 'kit/components/primitives/icon/icon';
+import { LwSkeleton } from 'kit/components/primitives/skeleton/skeleton';
 import { LwTitle } from 'kit/components/primitives/title/title';
 import './page-chrome-slots.css';
 
@@ -29,6 +30,12 @@ export type PageTitleStackProps = {
    * to make room. Ignored when `title` is a custom node.
    */
   labels?: ReactNode;
+  /**
+   * The page's record is still loading: the title and description render as PF
+   * skeletons in their place, so the header keeps its height instead of the page
+   * swapping to a spinner.
+   */
+  isLoading?: boolean;
   ouiaId?: string;
   className?: string;
 };
@@ -48,9 +55,26 @@ export function PageTitleStack({
   icon,
   titleAction,
   labels,
+  isLoading,
   ouiaId,
   className,
 }: PageTitleStackProps) {
+  if (isLoading) {
+    return (
+      <div className={mergeClassNames('lw-c-page-title-stack', className)} aria-busy='true'>
+        <LwSkeleton
+          className='lw-c-page-title-stack__title-skeleton'
+          fontSize='2xl'
+          screenreaderText='Loading page title'
+        />
+        <LwSkeleton
+          className='lw-c-page-title-stack__description-skeleton'
+          screenreaderText='Loading page description'
+        />
+      </div>
+    );
+  }
+
   let titleNode: ReactNode = null;
   if (title != null) {
     if (typeof title === 'string') {

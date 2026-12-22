@@ -1,6 +1,6 @@
-import { Label, Tooltip, type LabelProps } from '@patternfly/react-core';
+import { Label, type LabelProps } from '@patternfly/react-core';
 import { CopyIcon } from '@patternfly/react-icons/dist/esm/icons/copy-icon';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import {
   getLwLabelDefaults,
@@ -10,6 +10,7 @@ import {
   type LwStatusValue,
 } from 'kit/components/components.config';
 import { LwPopover, type LwPopoverProps } from '../popover/popover';
+import { LwTooltip } from '../tooltip/tooltip';
 import './label.css';
 
 /** Shared status (`status` in `components.config.ts`) → PF Label `color` / `variant` / `icon` / text. */
@@ -88,14 +89,10 @@ export function LwLabel({ status, popover, copy, className, ...rest }: LwLabelPr
 const COPIED_MS = 2000;
 
 /**
- * `copy` label. The tooltip mounts on the label's first hover / focus (like `LwTooltip`'s
- * deferral: a table can hold one per row), found by the label's `id`; after that PF owns
- * show / hide, and the text turns to "Copied" for two seconds after a click.
+ * `copy` label: click copies, and the `LwTooltip` (mounted on first hover / focus, so a
+ * table can hold one per row) reads "Copied" for two seconds after the write succeeds.
  */
 function CopyLabel({ copy, ...labelProps }: LabelProps & { copy: string }) {
-  const generatedId = useId();
-  const id = labelProps.id ?? `lw-copy-label-${generatedId.replace(/:/g, '')}`;
-  const [isArmed, setIsArmed] = useState(false);
   const [isCopied, setIsCopied] = useState(false);
 
   useEffect(() => {
@@ -104,29 +101,19 @@ function CopyLabel({ copy, ...labelProps }: LabelProps & { copy: string }) {
     return () => clearTimeout(timer);
   }, [isCopied]);
 
-  const arm = () => setIsArmed(true);
   return (
-    <>
+    <LwTooltip content={isCopied ? 'Copied' : 'Copy'} aria-live='polite'>
       <Label
         icon={<CopyIcon />}
         {...labelProps}
-        id={id}
-        onMouseEnter={arm}
-        onFocus={arm}
         onClick={() => {
-          void navigator.clipboard?.writeText(copy);
-          setIsCopied(true);
+          navigator.clipboard?.writeText(copy).then(
+            () => setIsCopied(true),
+            () => undefined,
+          );
         }}
       />
-      {isArmed ? (
-        <Tooltip
-          aria-live='polite'
-          content={isCopied ? 'Copied' : 'Copy'}
-          triggerRef={() => document.getElementById(id) as HTMLElement}
-          isVisible
-        />
-      ) : null}
-    </>
+    </LwTooltip>
   );
 }
 

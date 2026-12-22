@@ -350,7 +350,7 @@ it('shows no Technology Preview alert on non-JavaScript repositories', async () 
   expect(screen.queryByText('This repository is in Technology Preview')).not.toBeInTheDocument();
 });
 
-it('shows loader while the repository is resolving', () => {
+it('keeps the header and table shell mounted while the repository is resolving', () => {
   (useLightwellRepository as jest.Mock).mockReturnValue({
     repository: undefined,
     repoUUID: undefined,
@@ -361,7 +361,14 @@ it('shows loader while the repository is resolving', () => {
 
   renderPackagesTable();
 
+  // Skeletons in the header's title and description, skeleton rows in the table;
+  // no page-wide spinner, no search box until the first load settles.
+  expect(screen.getByText('Loading page title')).toBeInTheDocument();
+  expect(screen.getByText('Loading page description')).toBeInTheDocument();
+  expect(screen.getByRole('grid', { name: 'Lightwell packages table' })).toBeInTheDocument();
+  expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
   expect(screen.queryByLabelText('Filter by name or group ID')).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Connect' })).not.toBeInTheDocument();
 });
 
 const searchToNoPackages = async () => {

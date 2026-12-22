@@ -15,6 +15,7 @@ export interface Features {
   lightwellbeaconandlens?: Feature;
   lightwellbeacon?: Feature;
   lightwelllens?: Feature;
+  lightwelllenscoveragetracking?: Feature;
   lightwellterms?: Feature;
   lightwellclearinghouse?: Feature;
   lightwellclearinghouseread?: Feature;

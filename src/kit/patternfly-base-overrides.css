@@ -53,7 +53,8 @@
   }
 }
 
-.pf-v6-c-multiple-file-upload__main {
+/* Inline prompts use PatternFly’s native horizontal grid, not the stacked theme layout. */
+.pf-v6-c-multiple-file-upload__main:not(.lw-m-inline-upload) {
   display: flex;
   flex-direction: column;
   gap: var(--pf-t--global--spacer--lg);

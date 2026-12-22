@@ -694,18 +694,19 @@ export function LwDataView({
   // Reset / search live in the toolbar that true empty unmounts. If one of them
   // had focus, the browser drops it to <body>; hand it to the empty state so
   // keyboard and screen-reader users land on the new content, not the page top.
-  // Only on the filtered → true-empty transition, and only when focus was lost.
+  // Only on the filtered → true-empty transition, not when loading first settles
+  // with no results, and only when focus was lost.
   const emptyStateId = useId();
-  const wasTrueEmptyRef = useRef(isTrueEmpty);
+  const wasFilteredEmptyRef = useRef(useExternalEmptyState && !isTrueEmpty);
   useEffect(() => {
-    const becameTrueEmpty = isTrueEmpty && !wasTrueEmptyRef.current;
-    wasTrueEmptyRef.current = isTrueEmpty;
-    if (!becameTrueEmpty) return;
+    const cameFromFilteredEmpty = isTrueEmpty && wasFilteredEmptyRef.current;
+    wasFilteredEmptyRef.current = useExternalEmptyState && !isTrueEmpty;
+    if (!cameFromFilteredEmpty) return;
     const active = document.activeElement;
     if (!active || active === document.body) {
       document.getElementById(emptyStateId)?.focus();
     }
-  }, [isTrueEmpty, emptyStateId]);
+  }, [isTrueEmpty, useExternalEmptyState, emptyStateId]);
   // Pass activeState=undefined so PF renders an empty tbody (headers stay visible)
   // rather than activating the in-table body-state slot.
   const tableActiveState = useExternalEmptyState ? undefined : resolvedActiveState;

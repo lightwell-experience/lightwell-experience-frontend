@@ -148,6 +148,35 @@
   white-space: nowrap;
 }
 
+/* `statusCounts` cells: one glyph + count per status, in a row. */
+.lw-c-data-view__status-counts {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pf-t--global--spacer--md);
+  white-space: nowrap;
+}
+
+.lw-c-data-view__status-count {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pf-t--global--spacer--xs);
+}
+
+/* `list` cells: first entry and the row's toggle on one line, the rest stacked
+ * under it when the row is expanded. */
+.lw-c-data-view__list {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--pf-t--global--spacer--xs);
+}
+
+.lw-c-data-view__list-head {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pf-t--global--spacer--sm);
+}
+
 /* `link` cells: the link text is the row's primary value, so it reads bold. */
 .lw-c-data-view__link {
   font-weight: var(--pf-t--global--font--weight--body--bold);

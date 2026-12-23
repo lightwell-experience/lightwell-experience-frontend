@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import dayjs from 'dayjs';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { DataViewState } from '@patternfly/react-data-view/dist/dynamic/DataView';
@@ -20,7 +21,7 @@ const rows = [
   [{ cell: 'Row two' }, { cell: 'OK' }],
 ];
 
-it('renders rows by default (non-compact)', () => {
+it('renders rows at PF default density (never compact)', () => {
   render(<LwDataView aria-label='Example table' columns={columns} rows={rows} />);
 
   const table = screen.getByRole('grid', { name: 'Example table' });
@@ -28,12 +29,6 @@ it('renders rows by default (non-compact)', () => {
   expect(table).not.toHaveClass('pf-m-compact');
   expect(screen.getByText('Row one')).toBeInTheDocument();
   expect(screen.getByText('Row two')).toBeInTheDocument();
-});
-
-it('opts into compact density only when isCompact is set', () => {
-  render(<LwDataView aria-label='Compact table' columns={columns} rows={rows} isCompact />);
-
-  expect(screen.getByRole('grid', { name: 'Compact table' })).toHaveClass('pf-m-compact');
 });
 
 // ─── Scroll wrappers (always on — D30; sticky header held — D26) ─────────────
@@ -849,7 +844,7 @@ it('calls onSortChange with columnIndex and direction when a column header is cl
   );
 
   await user.click(screen.getByRole('button', { name: /Name/i }));
-  expect(handleSort).toHaveBeenCalledWith(0, expect.stringMatching(/asc|desc/));
+  expect(handleSort).toHaveBeenCalledWith(0, expect.stringMatching(/asc|desc/), undefined);
 });
 
 // ─── Content-based sort (D16) ──────────────────────────────────────────────────
@@ -942,12 +937,12 @@ it('renders rows in the given order when the caller sorts via onSortChange', asy
 
   const nameButton = screen.getByRole('button', { name: 'Name' });
   await user.click(nameButton);
-  expect(handleSort).toHaveBeenLastCalledWith(0, 'asc');
+  expect(handleSort).toHaveBeenLastCalledWith(0, 'asc', undefined);
   expect(getBodyRowFirstCellTexts()).toEqual(['Charlie', 'Alice', 'Bob']);
   expect(nameButton.closest('th')).toHaveAttribute('aria-sort', 'ascending');
 
   await user.click(screen.getByRole('button', { name: 'Score' }));
-  expect(handleSort).toHaveBeenLastCalledWith(1, 'asc');
+  expect(handleSort).toHaveBeenLastCalledWith(1, 'asc', undefined);
   expect(getBodyRowFirstCellTexts()).toEqual(['Charlie', 'Alice', 'Bob']);
 });
 
@@ -1077,6 +1072,22 @@ it('derives loading state from isLoading=true — shows skeleton, hides toolbar'
 
   // Toolbar hidden during loading
   expect(screen.queryByPlaceholderText('Search')).not.toBeInTheDocument();
+});
+
+it('keeps the search box while loading when the user has typed a search', () => {
+  render(
+    <LwDataView
+      aria-label='Searching table'
+      columns={columns}
+      rows={[]}
+      isLoading
+      search={{ value: 'log4j', onChange: jest.fn(), placeholder: 'Search' }}
+      pagination={paginationProps}
+    />,
+  );
+
+  expect(screen.getByPlaceholderText('Search')).toHaveValue('log4j');
+  expect(document.querySelectorAll('tbody tr').length).toBe(paginationProps.perPage);
 });
 
 it('derives empty state from isLoading=false + empty rows', () => {
@@ -2002,7 +2013,7 @@ describe('control cells', () => {
     expect(screen.getByRole('switch', { name: 'Connect to Alpha' })).toBeDisabled();
   });
 
-  it('stacks an action under the value and detail: a small secondary button reporting its own key', async () => {
+  it('stacks an action under the value and detail: a default-size secondary button reporting its own key', async () => {
     const user = userEvent.setup();
     const onItemSelect = jest.fn();
     const { container } = render(
@@ -2027,7 +2038,8 @@ describe('control cells', () => {
     const action = screen.getByRole('button', { name: 'Connect to Alpha' });
     expect(action.tagName).toBe('BUTTON');
     expect(action).toHaveAttribute('aria-haspopup', 'dialog');
-    expect(action).toHaveClass('pf-v6-c-button', 'pf-m-secondary', 'pf-m-small');
+    expect(action).toHaveClass('pf-v6-c-button', 'pf-m-secondary');
+    expect(action).not.toHaveClass('pf-m-small');
     expect(action.closest('.pf-v6-c-label')).toBeNull();
     // Value, detail, action — one stack.
     expect(container.querySelector('.lw-c-data-view__cell-stack')?.children).toHaveLength(3);
@@ -2130,5 +2142,297 @@ describe('column definitions registry', () => {
     // @ts-expect-error — not a registered column name
     const columns: LwDataViewColumn[] = ['pakages'];
     expect(columns).toHaveLength(1);
+  });
+});
+
+describe('repository view additions: controlled sort, list and timestamp cells (LWLP-7918)', () => {
+  const packages = [
+    {
+      id: 'p1',
+      name: 'log4j-core',
+      versions: [{ text: '2.17.1', copy: 'log4j-core==2.17.1' }, '2.17.0', '2.16.0'],
+      releases: ['2.17.1-rh1', '2.17.0-rh2'],
+      updated: '2026-12-01T10:00:00Z',
+    },
+    { id: 'p2', name: 'commons-text', versions: ['1.10.0'], releases: [], updated: '' },
+  ];
+  const columns: LwDataViewColumn[] = [
+    { key: 'name', header: 'Package', props: { isSortable: true } },
+    { key: 'versions', header: 'Version', cell: { type: 'list' } },
+    { key: 'releases', header: 'Latest release', cell: { type: 'list' } },
+    {
+      key: 'updated',
+      header: 'Last updated',
+      cell: { type: 'timestamp' },
+      props: { isSortable: true, defaultSortDirection: 'desc' },
+    },
+  ];
+
+  it('shows a controlled sort by key and reports clicks with the key, without reordering', async () => {
+    const user = userEvent.setup();
+    const onSortChange = jest.fn();
+    render(
+      <LwDataView
+        aria-label='Packages'
+        columns={columns}
+        items={packages}
+        sort={{ key: 'updated', direction: 'desc' }}
+        onSortChange={onSortChange}
+      />,
+    );
+
+    const updatedHeader = screen.getByRole('columnheader', { name: /Last updated/ });
+    expect(updatedHeader).toHaveAttribute('aria-sort', 'descending');
+
+    await user.click(screen.getByRole('button', { name: 'Package' }));
+    expect(onSortChange).toHaveBeenCalledWith(0, 'asc', 'name');
+    // Still the caller's sort, and the caller's order.
+    expect(updatedHeader).toHaveAttribute('aria-sort', 'descending');
+    const rows = screen.getAllByRole('row').slice(1);
+    expect(within(rows[0]).getByText('log4j-core')).toBeInTheDocument();
+  });
+
+  it('uses a column’s defaultSortDirection on first click', async () => {
+    const user = userEvent.setup();
+    const onSortChange = jest.fn();
+    render(
+      <LwDataView
+        aria-label='Packages'
+        columns={columns}
+        items={packages}
+        sort={{ key: 'name', direction: 'asc' }}
+        onSortChange={onSortChange}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Last updated' }));
+    expect(onSortChange).toHaveBeenCalledWith(3, 'desc', 'updated');
+  });
+
+  it('lists the first entry with one toggle per row that expands every list cell', async () => {
+    const user = userEvent.setup();
+    render(<LwDataView aria-label='Packages' columns={columns} items={packages} />);
+
+    const [first, second] = screen.getAllByRole('row').slice(1);
+    expect(within(first).queryByText('2.17.0')).not.toBeInTheDocument();
+    expect(within(first).queryByText('2.17.0-rh2')).not.toBeInTheDocument();
+    // One toggle: in the first list cell with more than one entry.
+    const toggle = within(first).getByRole('button', { name: '2 more' });
+    expect(within(first).getAllByRole('button', { name: /more$/ })).toHaveLength(1);
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+
+    await user.click(toggle);
+    expect(within(first).getByText('2.17.0')).toBeInTheDocument();
+    expect(within(first).getByText('2.16.0')).toBeInTheDocument();
+    expect(within(first).getByText('2.17.0-rh2')).toBeInTheDocument();
+    expect(within(first).getByRole('button', { name: 'hide' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+    // A single entry has no toggle; an empty list is a dash.
+    expect(within(second).queryByRole('button', { name: /more$/ })).not.toBeInTheDocument();
+    expect(within(second).getAllByText('—').length).toBeGreaterThan(0);
+  });
+
+  it('expands one row without re-rendering the others', async () => {
+    const user = userEvent.setup();
+    const many = Array.from({ length: 5 }, (_, i) => ({
+      ...packages[0],
+      id: `p${i}`,
+      name: `package-${i}`,
+    }));
+    // Timestamp cells render on every table render; the toggle must not reach them.
+    const fromNow = jest.spyOn(dayjs.prototype, 'fromNow');
+    render(<LwDataView aria-label='Packages' columns={columns} items={many} />);
+    expect(fromNow).toHaveBeenCalledTimes(many.length);
+    fromNow.mockClear();
+
+    await user.click(within(screen.getAllByRole('row')[1]).getByRole('button', { name: '2 more' }));
+
+    expect(within(screen.getAllByRole('row')[1]).getByText('2.16.0')).toBeInTheDocument();
+    expect(within(screen.getAllByRole('row')[2]).queryByText('2.16.0')).not.toBeInTheDocument();
+    expect(fromNow).not.toHaveBeenCalled();
+    fromNow.mockRestore();
+  });
+
+  it('renders copy entries as copy labels', async () => {
+    const user = userEvent.setup();
+    render(<LwDataView aria-label='Packages' columns={columns} items={packages} />);
+
+    // userEvent.setup() stubs the clipboard.
+    await user.click(screen.getByRole('button', { name: '2.17.1' }));
+    await expect(navigator.clipboard.readText()).resolves.toBe('log4j-core==2.17.1');
+    expect(await screen.findByText('Copied')).toBeInTheDocument();
+  });
+
+  it('renders timestamps as relative time with the exact time in a deferred tooltip', () => {
+    const { container } = render(
+      <LwDataView aria-label='Packages' columns={columns} items={packages} />,
+    );
+    const time = container.querySelector('time.pf-v6-c-timestamp__text');
+    expect(time).toHaveAttribute('dateTime', '2026-12-01T10:00:00.000Z');
+    expect(time?.textContent).toMatch(/ago|in /);
+    expect(time?.parentElement).toHaveAttribute('tabindex', '0');
+    // No Popper until hover / focus.
+    expect(document.querySelector('.pf-v6-c-tooltip')).not.toBeInTheDocument();
+  });
+});
+
+describe('filter panel, error state and status counts (D50, LWLP-6224)', () => {
+  const filterItems = [
+    {
+      id: 'kind',
+      type: 'checkbox' as const,
+      title: 'Kind',
+      options: [
+        { label: 'Library', value: 'library' },
+        { label: 'Tool', value: 'tool' },
+      ],
+    },
+  ];
+
+  const FilteredTable = ({
+    initial,
+    initialSearch = '',
+    count = 0,
+    onChange,
+  }: {
+    initial: Record<string, string[]>;
+    initialSearch?: string;
+    count?: number;
+    onChange?: (values: Record<string, unknown>) => void;
+  }) => {
+    const [values, setValues] = useState<Record<string, string[] | undefined>>(initial);
+    const [search, setSearch] = useState(initialSearch);
+    return (
+      <LwDataView
+        aria-label='Filtered table'
+        columns={[{ key: 'name', header: 'Name' }]}
+        items={Array.from({ length: count }, (_, index) => ({
+          id: `${index}`,
+          name: `Item ${index}`,
+        }))}
+        search={{ value: search, onChange: setSearch, placeholder: 'Search packages' }}
+        filters={{
+          items: filterItems,
+          values,
+          onChange: (next) => {
+            onChange?.(next);
+            setValues(next);
+          },
+        }}
+        emptyState={{
+          titleText: 'No matches',
+          noData: { titleText: 'Nothing here' },
+        }}
+      />
+    );
+  };
+
+  it('renders the catalog as the filter panel, opened from the toolbar toggle', async () => {
+    const user = userEvent.setup();
+    render(<FilteredTable initial={{ kind: [] }} count={2} />);
+
+    // No PF attribute menu: the toolbar holds search and the panel toggle.
+    expect(screen.queryByRole('button', { name: 'Kind' })).not.toBeInTheDocument();
+    const toggle = screen.getByRole('button', { name: 'Toggle filters' });
+    if (toggle.getAttribute('aria-expanded') !== 'true') await user.click(toggle);
+
+    const group = screen.getByRole('group', { name: 'Kind' });
+    expect(within(group).getByRole('checkbox', { name: 'Library' })).not.toBeChecked();
+    expect(within(group).getByRole('checkbox', { name: 'Tool' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Filters' })).toBeInTheDocument();
+  });
+
+  it('reports the complete next values when an option is toggled, and counts it in the head', async () => {
+    const user = userEvent.setup();
+    const onChange = jest.fn();
+    render(<FilteredTable initial={{ kind: ['tool'] }} count={2} onChange={onChange} />);
+    const toggle = screen.getByRole('button', { name: 'Toggle filters' });
+    if (toggle.getAttribute('aria-expanded') !== 'true') await user.click(toggle);
+
+    expect(screen.getByRole('heading', { name: 'Filters (1)' })).toBeInTheDocument();
+    await user.click(screen.getByRole('checkbox', { name: 'Library' }));
+    expect(onChange).toHaveBeenLastCalledWith({ kind: ['tool', 'library'] });
+    await user.click(screen.getByRole('checkbox', { name: 'Tool' }));
+    expect(onChange).toHaveBeenLastCalledWith({ kind: ['library'] });
+
+    await user.click(screen.getByRole('button', { name: 'Reset' }));
+    expect(onChange).toHaveBeenLastCalledWith({ kind: [] });
+    expect(screen.queryByRole('button', { name: 'Reset' })).not.toBeInTheDocument();
+  });
+
+  it('treats a checked option as an active filter: filtered empty state, Reset clears filters and search', async () => {
+    const user = userEvent.setup();
+    const onChange = jest.fn();
+    render(<FilteredTable initial={{ kind: ['tool'] }} initialSearch='zzz' onChange={onChange} />);
+
+    expect(screen.getByText('No matches')).toBeInTheDocument();
+    // The toolbar stays so the user can recover.
+    expect(screen.getByPlaceholderText('Search packages')).toHaveValue('zzz');
+
+    await user.click(screen.getByRole('button', { name: 'Reset filters' }));
+    expect(onChange).toHaveBeenLastCalledWith({ kind: [] });
+    // Nothing left to clear and no rows: true empty, no toolbar.
+    expect(screen.getByText('Nothing here')).toBeInTheDocument();
+    expect(screen.queryByPlaceholderText('Search packages')).not.toBeInTheDocument();
+  });
+
+  it('prefers a caller-composed panel over the generated one', () => {
+    render(
+      <LwDataView
+        aria-label='Custom panel table'
+        columns={[{ key: 'name', header: 'Name' }]}
+        items={[{ id: 'a', name: 'A' }]}
+        filters={{ items: filterItems, values: {}, onChange: jest.fn() }}
+        panel={<p>Custom panel</p>}
+        isPanelExpanded
+      />,
+    );
+    expect(screen.getByText('Custom panel')).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Kind' })).not.toBeInTheDocument();
+  });
+
+  it('shows the error state with its copy when isError is set', () => {
+    render(
+      <LwDataView
+        aria-label='Failing table'
+        columns={[{ key: 'name', header: 'Name' }]}
+        items={[]}
+        isLoading
+        isError
+        errorState={{ titleText: 'Unable to load packages' }}
+      />,
+    );
+
+    expect(screen.getByText('Unable to load packages')).toBeInTheDocument();
+    expect(
+      screen.getByText('There was an error retrieving data. Check your connection and try again.'),
+    ).toBeInTheDocument();
+  });
+
+  it('statusCounts: a glyph and count per non-zero status, in registry order, label in a tooltip', async () => {
+    const user = userEvent.setup();
+    render(
+      <LwDataView
+        aria-label='Counts table'
+        columns={[{ key: 'fixes', header: 'Fixes', cell: { type: 'statusCounts' } }]}
+        items={[
+          { id: 'a', fixes: { low: 3, critical: 1, moderate: 0 } },
+          { id: 'b', fixes: { critical: 0 } },
+        ]}
+      />,
+    );
+
+    const counts = screen.getAllByLabelText(/^(Critical|Low): \d+$/);
+    expect(counts.map((node) => node.getAttribute('aria-label'))).toEqual([
+      'Critical: 1',
+      'Low: 3',
+    ]);
+    // All zero → empty value.
+    const [, secondRow] = screen.getAllByRole('row').slice(1);
+    expect(within(secondRow).getByText('—')).toBeInTheDocument();
+
+    await user.hover(counts[0]);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Critical');
   });
 });

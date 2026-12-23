@@ -1,6 +1,19 @@
 import type { ComponentType, CSSProperties, HTMLAttributes } from 'react';
 import type { LwDataViewTh } from './assemblies/data-view/data-view-cells';
 import InfoCircleIcon from '@patternfly/react-icons/dist/esm/icons/info-circle-icon';
+import RhUiSeverityCriticalFillIcon from '@patternfly/react-icons/dist/esm/icons/rh-ui-severity-critical-fill-icon';
+import RhUiSeverityImportantFillIcon from '@patternfly/react-icons/dist/esm/icons/rh-ui-severity-important-fill-icon';
+import RhUiSeverityMinorFillIcon from '@patternfly/react-icons/dist/esm/icons/rh-ui-severity-minor-fill-icon';
+import RhUiSeverityModerateFillIcon from '@patternfly/react-icons/dist/esm/icons/rh-ui-severity-moderate-fill-icon';
+import { t_global_color_nonstatus_gray_default } from '@patternfly/react-tokens/dist/esm/t_global_color_nonstatus_gray_default';
+import { t_global_color_nonstatus_green_100 } from '@patternfly/react-tokens/dist/esm/t_global_color_nonstatus_green_100';
+import { t_global_color_nonstatus_green_300 } from '@patternfly/react-tokens/dist/esm/t_global_color_nonstatus_green_300';
+import { t_global_color_nonstatus_yellow_100 } from '@patternfly/react-tokens/dist/esm/t_global_color_nonstatus_yellow_100';
+import { t_global_color_nonstatus_yellow_300 } from '@patternfly/react-tokens/dist/esm/t_global_color_nonstatus_yellow_300';
+import { t_global_icon_color_severity_critical_default } from '@patternfly/react-tokens/dist/esm/t_global_icon_color_severity_critical_default';
+import { t_global_icon_color_severity_important_default } from '@patternfly/react-tokens/dist/esm/t_global_icon_color_severity_important_default';
+import { t_global_icon_color_severity_minor_default } from '@patternfly/react-tokens/dist/esm/t_global_icon_color_severity_minor_default';
+import { t_global_icon_color_severity_moderate_default } from '@patternfly/react-tokens/dist/esm/t_global_icon_color_severity_moderate_default';
 import CodeIcon from '@patternfly/react-icons/dist/esm/icons/code-icon';
 import JavaIcon from '@patternfly/react-icons/dist/esm/icons/java-icon';
 import JsIcon from '@patternfly/react-icons/dist/esm/icons/js-icon';
@@ -160,7 +173,23 @@ export type LwLabelConfig = Partial<LabelProps>;
  * the raw value — `status={repository.security_level}` — and every kit unit reads the same
  * entry. Statuses land with their first consumer.
  */
-export type LwStatus = 'techPreview' | 'validated' | 'remediated' | 'predisclosure';
+export type LwStatus =
+  | 'techPreview'
+  | 'validated'
+  | 'remediated'
+  | 'predisclosure'
+  | 'unsupported'
+  // CVE severity, most to least severe
+  | 'critical'
+  | 'important'
+  | 'moderate'
+  | 'low'
+  // Lens match buckets, closest first
+  | 'exactMatch'
+  | 'patchMatch'
+  | 'minorMatch'
+  | 'majorMatch'
+  | 'noMatch';
 
 /** What `status` accepts: a status, or a raw data value that normalizes to one. */
 export type LwStatusValue = LwStatus | (string & {});
@@ -172,6 +201,12 @@ export type LwStatusValue = LwStatus | (string & {});
 export type LwStatusLook = Pick<LabelProps, 'color' | 'variant'> & {
   label?: string;
   icon?: ComponentType<{ style?: CSSProperties }>;
+  /**
+   * Token values (`var(--pf-t--…)`) for a status whose colour is shared beyond the label,
+   * e.g. a chart segment: `background` / `text` paint the label in place of a PF `color`;
+   * `icon` paints the glyph (status counts). Charts read the same entry.
+   */
+  paint?: { background?: string; text?: string; icon?: string };
 };
 
 export type LwStatusConfig = Record<LwStatus, LwStatusLook>;
@@ -393,10 +428,9 @@ export type LwDataViewPassthroughProps = Omit<
 
 /**
  * Defaults for `LwDataView` — `DataViewTable` host; call-site wins via merge.
- * `isCompact` is kit-owned (maps to PF's `variant`, not a literal pass-through prop).
+ * PF's default sub-components only: no compact table, pagination or labels (D47).
  */
 export type LwDataViewConfig = Partial<LwDataViewPassthroughProps> & {
-  isCompact?: boolean;
   /**
    * `false` (default) wraps `LwDataView` in a `Card` — `CardHeader` hosts the
    * built-in toolbar, `CardBody` hosts the full data-view surface. Set `true`
@@ -551,6 +585,66 @@ export const componentsConfig: LwComponentsConfig = {
     validated: { label: 'Validated', color: 'purple', variant: 'outline' },
     remediated: { label: 'Remediated', color: 'orange', variant: 'outline' },
     predisclosure: { label: 'Predisclosure', color: 'orange' },
+    unsupported: { label: 'Unsupported', color: 'grey', variant: 'outline' },
+
+    critical: {
+      label: 'Critical',
+      icon: RhUiSeverityCriticalFillIcon,
+      paint: { icon: t_global_icon_color_severity_critical_default.var },
+    },
+    important: {
+      label: 'Important',
+      icon: RhUiSeverityImportantFillIcon,
+      paint: { icon: t_global_icon_color_severity_important_default.var },
+    },
+    moderate: {
+      label: 'Moderate',
+      icon: RhUiSeverityModerateFillIcon,
+      paint: { icon: t_global_icon_color_severity_moderate_default.var },
+    },
+    low: {
+      label: 'Low',
+      icon: RhUiSeverityMinorFillIcon,
+      paint: { icon: t_global_icon_color_severity_minor_default.var },
+    },
+
+    // Closer matches use a stronger step of the same colour; the coverage donut and
+    // bar chart paint their segments from these. 400 / 500 are too dark for label text.
+    exactMatch: {
+      label: 'Exact match',
+      paint: {
+        background: t_global_color_nonstatus_green_300.var,
+        text: 'var(--pf-t--global--text--color--nonstatus--on-green--default)',
+      },
+    },
+    patchMatch: {
+      label: 'Patch match',
+      paint: {
+        background: t_global_color_nonstatus_green_100.var,
+        text: 'var(--pf-t--global--text--color--nonstatus--on-green--default)',
+      },
+    },
+    minorMatch: {
+      label: 'Minor match',
+      paint: {
+        background: t_global_color_nonstatus_yellow_100.var,
+        text: 'var(--pf-t--global--text--color--nonstatus--on-yellow--default)',
+      },
+    },
+    majorMatch: {
+      label: 'Major match',
+      paint: {
+        background: t_global_color_nonstatus_yellow_300.var,
+        text: 'var(--pf-t--global--text--color--nonstatus--on-yellow--default)',
+      },
+    },
+    noMatch: {
+      label: 'No match',
+      paint: {
+        background: t_global_color_nonstatus_gray_default.var,
+        text: 'var(--pf-t--global--text--color--nonstatus--on-gray--default)',
+      },
+    },
   },
   emptyState: {
     // Root-only harness — no Lightwell-specific EmptyState defaults yet.
@@ -631,9 +725,6 @@ export const componentsConfig: LwComponentsConfig = {
     screenreaderText: 'Loading',
   },
   dataView: {
-    // Primary pages default to non-compact density; compact is an explicit
-    // opt-in reserved for drawers/modals (flagged 2026-10-08).
-    isCompact: false,
     // Card wrapper on by default (D19) — opt out via isCardless for pages
     // that already provide their own container chrome.
     isCardless: false,

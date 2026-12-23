@@ -2436,3 +2436,80 @@ describe('filter panel, error state and status counts (D50, LWLP-6224)', () => {
     expect(await screen.findByRole('tooltip')).toHaveTextContent('Critical');
   });
 });
+
+describe('search resets with filters; shared selection (D51, LWLP-7919)', () => {
+  const kindFilter = [
+    {
+      id: 'kind',
+      type: 'checkbox' as const,
+      title: 'Kind',
+      placeholder: 'Filter by kind',
+      options: [{ label: 'Tool', value: 'tool' }],
+    },
+  ];
+
+  const SearchAndFilterTable = ({ onSearch }: { onSearch: (value: string) => void }) => {
+    const [search, setSearch] = useState('zzz');
+    const [values, setValues] = useState<Record<string, string[]>>({ kind: ['tool'] });
+    return (
+      <LwDataView
+        aria-label='Searched table'
+        columns={[{ key: 'name', header: 'Name' }]}
+        items={[]}
+        search={{
+          value: search,
+          onChange: (value) => {
+            onSearch(value);
+            setSearch(value);
+          },
+          placeholder: 'Search',
+        }}
+        filters={{
+          items: kindFilter,
+          values,
+          onChange: (next) => setValues(next as Record<string, string[]>),
+        }}
+        emptyState={{ titleText: 'No matches', noData: { titleText: 'Nothing here' } }}
+      />
+    );
+  };
+
+  it('Reset filters also empties the search box', async () => {
+    const user = userEvent.setup();
+    const onSearch = jest.fn();
+    render(<SearchAndFilterTable onSearch={onSearch} />);
+
+    expect(screen.getByText('No matches')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Reset filters' }));
+
+    expect(onSearch).toHaveBeenLastCalledWith('');
+    // Nothing left to clear: true empty.
+    expect(screen.getByText('Nothing here')).toBeInTheDocument();
+  });
+
+  it('isItemSelected marks every matching row as expanded, over selectedItemId', () => {
+    render(
+      <LwDataView
+        aria-label='Advisories'
+        columns={[
+          { key: 'cve', header: 'CVE', cell: { type: 'link', opens: 'drawer', label: 'cve' } },
+        ]}
+        items={[
+          { id: 'a-1', cve: 'CVE-1' },
+          { id: 'a-2', cve: 'CVE-1' },
+          { id: 'b-1', cve: 'CVE-2' },
+        ]}
+        onItemSelect={jest.fn()}
+        selectedItemId='b-1'
+        isItemSelected={(item) => item.cve === 'CVE-1'}
+      />,
+    );
+
+    const links = screen.getAllByRole('button', { name: /CVE-/ });
+    expect(links.map((link) => link.getAttribute('aria-expanded'))).toEqual([
+      'true',
+      'true',
+      'false',
+    ]);
+  });
+});

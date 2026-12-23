@@ -48,7 +48,7 @@ export type LwDataViewItem = { id: string } & Record<string, unknown>;
 
 /**
  * What activating a `link` opens — it decides the link's ARIA, not its look.
- * Unset: navigation (no extra ARIA). `'drawer'`: `aria-expanded` from `selectedItemId`.
+ * Unset: navigation (no extra ARIA). `'drawer'`: `aria-expanded` from `isItemSelected` / `selectedItemId`.
  * `'dialog'`: `aria-haspopup="dialog"`. Opening something requires `label` (the
  * record field with the accessible name), so "Connect" never ships unqualified.
  */
@@ -177,6 +177,8 @@ export type LwDataViewItemSelect<T extends LwDataViewItem> = {
   onItemSelect?: (item: T, key: string) => void;
   isItemSelectable?: (item: T) => boolean;
   selectedItemId?: string;
+  /** Wins over `selectedItemId`: a selection several records share. */
+  isItemSelected?: (item: T) => boolean;
   /** `switch` controls: the record, the new state and the column `key`. */
   onItemToggle?: (item: T, checked: boolean, key: string) => void;
   /** `list` cells: which rows show every entry (kit-owned; cells subscribe per row). */
@@ -521,7 +523,7 @@ function renderCell<T extends LwDataViewItem>(
         isInline
         className='lw-c-data-view__link'
         aria-label={isEmpty(label) ? undefined : String(label)}
-        {...linkAriaOf(cell.opens, select.selectedItemId === item.id)}
+        {...linkAriaOf(cell.opens, isSelected(select, item))}
         onClick={() => select.onItemSelect?.(item, key)}
       >
         {text(value)}
@@ -530,6 +532,10 @@ function renderCell<T extends LwDataViewItem>(
       text(value)
     );
   return decorate(link, decoration);
+}
+
+function isSelected<T extends LwDataViewItem>(select: LwDataViewItemSelect<T>, item: T): boolean {
+  return select.isItemSelected?.(item) ?? select.selectedItemId === item.id;
 }
 
 function linkAriaOf(opens: 'drawer' | 'dialog' | undefined, isExpanded: boolean) {
@@ -566,7 +572,7 @@ function renderControl<T extends LwDataViewItem>(
   }
 
   if (!select.onItemSelect || !(select.isItemSelectable?.(item) ?? true)) return EMPTY;
-  const aria = linkAriaOf(control.opens, select.selectedItemId === item.id);
+  const aria = linkAriaOf(control.opens, isSelected(select, item));
 
   if (control.kind === 'button') {
     if (isEmpty(label)) return EMPTY;

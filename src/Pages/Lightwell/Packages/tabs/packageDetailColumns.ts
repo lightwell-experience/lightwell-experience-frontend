@@ -18,3 +18,17 @@ export const RELEASE_COLUMNS: LwDataViewColumn[] = [
   { key: 'release', header: 'Release', cell: { type: 'list', status: 'releaseStatus' } },
   { key: 'date', header: 'Date released' },
 ];
+
+/**
+ * Remediations tab (D31). The CVE id opens the advisory drawer (`opens: 'drawer'`) and
+ * carries its severity as a status label; the release that fixes it is a one-entry
+ * `list` cell (copy label), with a Latest label on the package's latest release.
+ */
+export const REMEDIATION_COLUMNS: LwDataViewColumn[] = [
+  {
+    key: 'advisory',
+    header: 'Name',
+    cell: { type: 'link', opens: 'drawer', label: 'advisory', status: 'severity' },
+  },
+  { key: 'release', header: 'Available in', cell: { type: 'list', status: 'releaseStatus' } },
+];

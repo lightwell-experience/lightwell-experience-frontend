@@ -304,6 +304,12 @@ type LwDataViewOwnedProps = {
   isItemSelectable?: (item: LwDataViewItem) => boolean;
   /** `link` columns with `opens: 'drawer'`: the selected record's link reports `aria-expanded`. */
   selectedItemId?: string;
+  /**
+   * Like `selectedItemId`, for a selection several records share (e.g. every row of the
+   * advisory the drawer shows, D51). Wins over `selectedItemId`. Pass a stable function
+   * (`useCallback`): a new one rebuilds every row.
+   */
+  isItemSelected?: (item: LwDataViewItem) => boolean;
   /** `switch` controls: called with the record, the new state and the column `key`. */
   onItemToggle?: (item: LwDataViewItem, checked: boolean, key: string) => void;
   /** Table body states to render per `activeState`. */
@@ -588,6 +594,7 @@ export function LwDataView({
   onItemSelect,
   isItemSelectable,
   selectedItemId,
+  isItemSelected,
   onItemToggle,
   bodyStates,
   headStates,
@@ -657,11 +664,12 @@ export function LwDataView({
         : undefined,
       isItemSelectable,
       selectedItemId,
+      isItemSelected,
       onItemToggle: hasItemToggle
         ? (item, checked, key) => handlersRef.current.onItemToggle?.(item, checked, key)
         : undefined,
     }),
-    [hasItemSelect, isItemSelectable, selectedItemId, hasItemToggle, expansion],
+    [hasItemSelect, isItemSelectable, selectedItemId, isItemSelected, hasItemToggle, expansion],
   );
   // Records or prebuilt rows — whichever the page passed. Records are sorted and
   // paged as data; their cells are built only for the rows on screen (below).

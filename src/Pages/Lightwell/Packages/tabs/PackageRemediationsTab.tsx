@@ -1,196 +1,142 @@
 import { Flex } from '@patternfly/react-core';
-import { SkeletonTableBody } from '@patternfly/react-component-groups';
-import { Table, Tbody, Td, Th, Thead, Tr } from '@patternfly/react-table';
-import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useCallback, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 
-import { LwButton, LwLabel, LwSearchInput } from 'kit/components/primitives';
-import LightwellEmptyState from '../../components/LightwellEmptyState';
+import { LwDataView, type LwDataViewFilter, type LwDataViewItem } from 'kit/components/assemblies';
 import { useAdvisoryDrawerParams } from '../hooks/useAdvisoryDrawerParams';
 import type { PackageAdvisoryRemediation } from '../types';
-import AdvisoryFilterDropdown from '../components/AdvisoryFilterDropdown';
 import PackageVersionTitle from '../components/PackageVersionTitle';
-import { ADVISORY_SEVERITIES, SEVERITY_LABEL_COLORS } from '../utils/severity';
+import { ADVISORY_SEVERITIES } from '../utils/severity';
 import { sortVersionsDesc } from '../utils/versions';
+import { REMEDIATION_COLUMNS } from './packageDetailColumns';
 
 type PackageRemediationsTabProps = {
   name: string;
   version: string;
   remediations: PackageAdvisoryRemediation[];
   isLoading: boolean;
-  isFetching: boolean;
   isPlaceholderData: boolean;
   formatCopyText: (version: string) => string;
 };
+
+type RemediationFilters = { release: string[]; severity: string[] };
+
+const INITIAL_FILTERS: RemediationFilters = { release: [], severity: [] };
+
+const SEVERITY_OPTIONS = ADVISORY_SEVERITIES.map((severity) => ({
+  label: severity,
+  value: severity,
+}));
+
+/** One CVE × fixing release as a data-view record; the release copies its coordinate. */
+const toRemediationRecord = (
+  row: PackageAdvisoryRemediation,
+  formatCopyText: (version: string) => string,
+): LwDataViewItem => ({
+  id: `${row.advisoryName}-${row.lightwellRelease}`,
+  advisory: row.advisoryName,
+  severity: row.severity,
+  release: { text: row.lightwellRelease, copy: formatCopyText(row.lightwellRelease) },
+  releaseStatus: row.isLatest ? 'latest' : undefined,
+});
 
 const PackageRemediationsTab = ({
   name,
   version,
   remediations,
   isLoading,
-  isFetching,
   isPlaceholderData,
   formatCopyText,
 }: PackageRemediationsTabProps) => {
   const [search, setSearch] = useState('');
-  const [releaseFilter, setReleaseFilter] = useState('');
-  const [severityFilter, setSeverityFilter] = useState('');
+  const [filters, setFilters] = useState<RemediationFilters>(INITIAL_FILTERS);
 
-  const { getAdvisorySearch, replaceAdvisoryLink } = useAdvisoryDrawerParams();
+  const navigate = useNavigate();
+  const { advisoryName, getAdvisorySearch, replaceAdvisoryLink } = useAdvisoryDrawerParams();
 
-  const releaseOptions = useMemo(
-    () => sortVersionsDesc([...new Set(remediations.map((row) => row.lightwellRelease))]),
+  const filterItems = useMemo<LwDataViewFilter[]>(
+    () => [
+      {
+        id: 'release',
+        type: 'checkbox',
+        title: 'Release',
+        options: sortVersionsDesc([
+          ...new Set(remediations.map((row) => row.lightwellRelease)),
+        ]).map((release) => ({ label: release, value: release })),
+      },
+      {
+        id: 'severity',
+        type: 'checkbox',
+        title: 'Severity',
+        options: SEVERITY_OPTIONS,
+      },
+    ],
     [remediations],
   );
 
-  const searchTerm = search.trim().toLowerCase();
+  const items = useMemo(() => {
+    const searchTerm = search.trim().toLowerCase();
+    return remediations
+      .filter(
+        (row) =>
+          (row.advisoryName.toLowerCase().includes(searchTerm) ||
+            row.lightwellRelease.toLowerCase().includes(searchTerm)) &&
+          (filters.release.length === 0 || filters.release.includes(row.lightwellRelease)) &&
+          (filters.severity.length === 0 || filters.severity.includes(row.severity)),
+      )
+      .map((row) => toRemediationRecord(row, formatCopyText));
+  }, [remediations, search, filters, formatCopyText]);
 
-  const filteredRemediations = remediations.filter((row) => {
-    const matchesSearch =
-      row.advisoryName.toLowerCase().includes(searchTerm) ||
-      row.lightwellRelease.toLowerCase().includes(searchTerm);
-    return (
-      matchesSearch &&
-      (!releaseFilter || row.lightwellRelease === releaseFilter) &&
-      (!severityFilter || row.severity === severityFilter)
-    );
-  });
-
-  const isTableLoading = isLoading || isPlaceholderData;
-  const areFiltersDisabled = isTableLoading || remediations.length === 0;
-
-  const hasNoMatchingRemediations =
-    !isTableLoading && remediations.length > 0 && filteredRemediations.length === 0;
-
-  const hasEmptyTableState =
-    !isTableLoading && (remediations.length === 0 || hasNoMatchingRemediations);
+  // Every row of the CVE the drawer shows reports its link as expanded.
+  const isItemSelected = useCallback(
+    (item: LwDataViewItem) => item.advisory === advisoryName,
+    [advisoryName],
+  );
 
   return (
     <Flex direction={{ default: 'column' }} gap={{ default: 'gapMd' }}>
       <PackageVersionTitle name={name} version={version} descriptor='Remediations' />
-      <Flex gap={{ default: 'gapSm' }} flexWrap={{ default: 'wrap' }}>
-        <LwSearchInput
-          aria-label='Search CVEs or releases'
-          placeholder='Search CVEs or releases'
-          style={{ width: '222px' }}
-          value={search}
-          onChange={(_event, value) => setSearch(value)}
-          onClear={() => setSearch('')}
-          isDisabled={areFiltersDisabled}
-        />
-        <AdvisoryFilterDropdown
-          label='Release'
-          value={releaseFilter}
-          options={[
-            { value: '', label: 'All' },
-            ...releaseOptions.map((release) => ({ value: release, label: release })),
-          ]}
-          onChange={setReleaseFilter}
-          isDisabled={areFiltersDisabled}
-        />
-        <AdvisoryFilterDropdown
-          label='Severity'
-          value={severityFilter}
-          options={[
-            { value: '', label: 'All' },
-            ...ADVISORY_SEVERITIES.map((severity) => ({ value: severity, label: severity })),
-          ]}
-          onChange={setSeverityFilter}
-          isDisabled={areFiltersDisabled}
-        />
-      </Flex>
-      <Table
+      <LwDataView
         aria-label={`Remediations for: ${name} ${version}`}
-        aria-busy={isFetching || isTableLoading}
-        isStriped={!hasEmptyTableState}
-        borders={!hasEmptyTableState}
-      >
-        <Thead>
-          <Tr>
-            <Th>Name</Th>
-            <Th width={30} className='pf-v6-u-text-align-end'>
-              Available in
-            </Th>
-          </Tr>
-        </Thead>
-        {isTableLoading ? (
-          <SkeletonTableBody rowsCount={5} columnsCount={2} />
-        ) : remediations.length === 0 ? (
-          <Tbody>
-            <Tr>
-              <Td colSpan={2}>
-                <LightwellEmptyState
-                  variant='empty'
-                  displayedItemsName='remediations'
-                  bodyText='No remediations are available for this package version.'
-                />
-              </Td>
-            </Tr>
-          </Tbody>
-        ) : hasNoMatchingRemediations ? (
-          <Tbody>
-            <Tr>
-              <Td colSpan={2}>
-                <LightwellEmptyState
-                  variant='noMatch'
-                  displayedItemsName='remediations'
-                  callToAction={{
-                    label: 'Clear filters',
-                    onClick: () => {
-                      setSearch('');
-                      setReleaseFilter('');
-                      setSeverityFilter('');
-                    },
-                  }}
-                />
-              </Td>
-            </Tr>
-          </Tbody>
-        ) : (
-          <Tbody>
-            {filteredRemediations.map((build) => (
-              <Tr key={`${build.advisoryName}-${build.lightwellRelease}`}>
-                <Td dataLabel='Name'>
-                  <Flex gap={{ default: 'gapSm' }} alignItems={{ default: 'alignItemsCenter' }}>
-                    <LwButton
-                      variant='link'
-                      isInline
-                      component={(props) => (
-                        <Link
-                          {...props}
-                          to={getAdvisorySearch(build.advisoryName)}
-                          replace={replaceAdvisoryLink}
-                        />
-                      )}
-                    >
-                      {build.advisoryName}
-                    </LwButton>
-                    <LwLabel
-                      isCompact
-                      variant='outline'
-                      color={SEVERITY_LABEL_COLORS[build.severity]}
-                    >
-                      {build.severity}
-                    </LwLabel>
-                  </Flex>
-                </Td>
-                <Td dataLabel='Available in'>
-                  <Flex
-                    gap={{ default: 'gapSm' }}
-                    alignItems={{ default: 'alignItemsCenter' }}
-                    justifyContent={{ default: 'justifyContentFlexEnd' }}
-                  >
-                    {build.isLatest ? <LwLabel isCompact status='latest' /> : null}
-                    <LwLabel isCompact copy={formatCopyText(build.lightwellRelease)}>
-                      {build.lightwellRelease}
-                    </LwLabel>
-                  </Flex>
-                </Td>
-              </Tr>
-            ))}
-          </Tbody>
-        )}
-      </Table>
+        ouiaId='lightwell-package-remediations-table'
+        // The tab sits inside the package detail card.
+        isCardless
+        columns={REMEDIATION_COLUMNS}
+        items={items}
+        isResident
+        pagination={{}}
+        // Placeholder rows belong to the previously selected version, not this one, so
+        // they are never shown under this version's title: load instead.
+        isLoading={isLoading || isPlaceholderData}
+        search={{
+          value: search,
+          onChange: setSearch,
+          onClear: () => setSearch(''),
+          placeholder: 'Search CVEs or releases',
+          ariaLabel: 'Search CVEs or releases',
+        }}
+        filters={{
+          items: filterItems,
+          values: filters,
+          // The complete next values (D50), so they replace the state as-is.
+          onChange: (values: RemediationFilters) => setFilters(values),
+        }}
+        onItemSelect={(item) =>
+          navigate(
+            { search: getAdvisorySearch(String(item.advisory)) },
+            { replace: replaceAdvisoryLink },
+          )
+        }
+        isItemSelected={isItemSelected}
+        emptyState={{
+          titleText: 'No remediations match the filter criteria',
+          bodyText: 'Clear all filters to show more results.',
+          noData: {
+            titleText: 'No remediations',
+            bodyText: 'No remediations are available for this package version.',
+          },
+        }}
+      />
     </Flex>
   );
 };

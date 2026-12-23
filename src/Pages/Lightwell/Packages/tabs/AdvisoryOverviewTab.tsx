@@ -6,14 +6,13 @@ import {
   DescriptionListGroup,
   DescriptionListTerm,
   Flex,
-  Label,
   Title,
 } from '@patternfly/react-core';
 import spacing from '@patternfly/react-styles/css/utilities/Spacing/spacing';
 import { useState } from 'react';
 
+import { LwLabel } from 'kit/components/primitives';
 import type { AdvisoryDetails } from '../types';
-import { SEVERITY_LABEL_COLORS } from '../utils/severity';
 
 type AdvisoryOverviewTabProps = {
   advisoryName: string;
@@ -41,12 +40,8 @@ const AdvisoryOverviewTab = ({ advisoryName, overview }: AdvisoryOverviewTabProp
           <DescriptionListTerm>Severity</DescriptionListTerm>
           <DescriptionListDescription>
             <Flex gap={{ default: 'gapSm' }}>
-              <Label variant='outline' color={SEVERITY_LABEL_COLORS[overview.severity]}>
-                {overview.severity}
-              </Label>
-              <Label variant='outline' color={SEVERITY_LABEL_COLORS[overview.severity]}>
-                {overview.cvssScore}
-              </Label>
+              <LwLabel status={overview.severity} />
+              <LwLabel status={overview.severity}>{overview.cvssScore}</LwLabel>
             </Flex>
           </DescriptionListDescription>
         </DescriptionListGroup>

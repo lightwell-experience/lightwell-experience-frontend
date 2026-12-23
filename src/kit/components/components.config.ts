@@ -184,6 +184,7 @@ export type LwStatus =
   | 'important'
   | 'moderate'
   | 'low'
+  | 'none'
   // Lens match buckets, closest first
   | 'exactMatch'
   | 'patchMatch'
@@ -592,24 +593,34 @@ export const componentsConfig: LwComponentsConfig = {
 
     critical: {
       label: 'Critical',
+      color: 'red',
+      variant: 'outline',
       icon: RhUiSeverityCriticalFillIcon,
       paint: { icon: t_global_icon_color_severity_critical_default.var },
     },
     important: {
       label: 'Important',
+      color: 'orange',
+      variant: 'outline',
       icon: RhUiSeverityImportantFillIcon,
       paint: { icon: t_global_icon_color_severity_important_default.var },
     },
     moderate: {
       label: 'Moderate',
+      color: 'yellow',
+      variant: 'outline',
       icon: RhUiSeverityModerateFillIcon,
       paint: { icon: t_global_icon_color_severity_moderate_default.var },
     },
     low: {
       label: 'Low',
+      color: 'blue',
+      variant: 'outline',
       icon: RhUiSeverityMinorFillIcon,
       paint: { icon: t_global_icon_color_severity_minor_default.var },
     },
+    // A CVE scored 0 (the advisories' "None"); no glyph, never in status counts.
+    none: { label: 'None', color: 'grey', variant: 'outline' },
 
     // Closer matches use a stronger step of the same colour; the coverage donut and
     // bar chart paint their segments from these. 400 / 500 are too dark for label text.

@@ -38,6 +38,20 @@ type LwTooltipOwnedProps = {
 /** Owned slots + PF `Tooltip` passthrough. `children` / `content` owned above. */
 export type LwTooltipProps = LwTooltipOwnedProps & Omit<TooltipProps, 'children' | 'content'>;
 
+const FOCUSABLE = 'a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])';
+
+/**
+ * The element PF anchors to: the trigger itself when it takes focus, otherwise the
+ * control it wraps (a clickable PF `Label` is a span around a button). PF listens for
+ * `focus` / `blur` on the anchor and those don't bubble, so anchoring to the wrapper
+ * would show the tooltip on keyboard focus and never hide it, and would put
+ * `aria-describedby` on an element screen readers never focus.
+ */
+const focusTarget = (trigger: HTMLElement | null): HTMLElement =>
+  (trigger == null || trigger.matches(FOCUSABLE)
+    ? trigger
+    : (trigger.querySelector<HTMLElement>(FOCUSABLE) ?? trigger)) as HTMLElement;
+
 type TriggerHandlers = {
   ref?: unknown;
   id?: string;
@@ -150,10 +164,10 @@ export function LwTooltip({ children, content, triggerProps, className, ...rest 
           aria-live='off'
           {...tooltipProps}
           content={content}
-          triggerRef={
-            isComponentTrigger
-              ? () => document.getElementById(triggerId) as HTMLElement
-              : triggerRef
+          triggerRef={() =>
+            focusTarget(
+              isComponentTrigger ? document.getElementById(triggerId) : triggerRef.current,
+            )
           }
           isVisible
         />

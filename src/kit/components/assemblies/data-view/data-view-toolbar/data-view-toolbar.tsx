@@ -49,7 +49,6 @@ export type LwDataViewPaginationProps = {
   onSetPage?: OnSetPage;
   onPerPageSelect?: OnPerPageSelect;
   variant?: 'top' | 'bottom';
-  isCompact?: boolean;
   isDisabled?: boolean;
   widgetId?: string;
   id?: string;
@@ -203,7 +202,6 @@ export function LwDataViewToolbar({
         onSetPage={pagination.onSetPage ?? (() => {})}
         onPerPageSelect={pagination.onPerPageSelect ?? (() => {})}
         variant={pagination.variant === 'bottom' ? 'bottom' : undefined}
-        isCompact={pagination.isCompact}
         isDisabled={pagination.isDisabled}
         widgetId={pagination.widgetId}
         id={pagination.id}

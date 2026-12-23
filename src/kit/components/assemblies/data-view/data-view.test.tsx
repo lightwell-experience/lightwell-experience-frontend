@@ -2277,14 +2277,12 @@ describe('repository view additions: controlled sort, list and timestamp cells (
   });
 });
 
-describe('filters, error state and status counts (D50, LWLP-6224)', () => {
+describe('filter panel, error state and status counts (D50, LWLP-6224)', () => {
   const filterItems = [
-    { id: 'search', type: 'text' as const, title: 'Package', placeholder: 'Search packages' },
     {
       id: 'kind',
       type: 'checkbox' as const,
       title: 'Kind',
-      placeholder: 'Filter by kind',
       options: [
         { label: 'Library', value: 'library' },
         { label: 'Tool', value: 'tool' },
@@ -2294,14 +2292,17 @@ describe('filters, error state and status counts (D50, LWLP-6224)', () => {
 
   const FilteredTable = ({
     initial,
+    initialSearch = '',
     count = 0,
     onChange,
   }: {
-    initial: Record<string, string | string[]>;
+    initial: Record<string, string[]>;
+    initialSearch?: string;
     count?: number;
     onChange?: (values: Record<string, unknown>) => void;
   }) => {
-    const [values, setValues] = useState<Record<string, string | string[]>>(initial);
+    const [values, setValues] = useState<Record<string, string[] | undefined>>(initial);
+    const [search, setSearch] = useState(initialSearch);
     return (
       <LwDataView
         aria-label='Filtered table'
@@ -2310,12 +2311,13 @@ describe('filters, error state and status counts (D50, LWLP-6224)', () => {
           id: `${index}`,
           name: `Item ${index}`,
         }))}
+        search={{ value: search, onChange: setSearch, placeholder: 'Search packages' }}
         filters={{
           items: filterItems,
           values,
           onChange: (next) => {
             onChange?.(next);
-            setValues(next as Record<string, string | string[]>);
+            setValues(next);
           },
         }}
         emptyState={{
@@ -2326,42 +2328,68 @@ describe('filters, error state and status counts (D50, LWLP-6224)', () => {
     );
   };
 
-  it('renders the catalog as PF filters in the built-in toolbar', async () => {
+  it('renders the catalog as the filter panel, opened from the toolbar toggle', async () => {
     const user = userEvent.setup();
-    render(<FilteredTable initial={{ search: '', kind: [] }} count={2} />);
+    render(<FilteredTable initial={{ kind: [] }} count={2} />);
 
-    expect(screen.getByPlaceholderText('Search packages')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Package' }));
-    const menu = screen.getByRole('menu');
-    expect(within(menu).getByRole('menuitem', { name: 'Package' })).toBeInTheDocument();
-    expect(within(menu).getByRole('menuitem', { name: 'Kind' })).toBeInTheDocument();
+    // No PF attribute menu: the toolbar holds search and the panel toggle.
+    expect(screen.queryByRole('button', { name: 'Kind' })).not.toBeInTheDocument();
+    const toggle = screen.getByRole('button', { name: 'Toggle filters' });
+    if (toggle.getAttribute('aria-expanded') !== 'true') await user.click(toggle);
+
+    const group = screen.getByRole('group', { name: 'Kind' });
+    expect(within(group).getByRole('checkbox', { name: 'Library' })).not.toBeChecked();
+    expect(within(group).getByRole('checkbox', { name: 'Tool' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Filters' })).toBeInTheDocument();
   });
 
-  it('reports the complete next values when one filter changes', async () => {
+  it('reports the complete next values when an option is toggled, and counts it in the head', async () => {
     const user = userEvent.setup();
     const onChange = jest.fn();
-    render(
-      <FilteredTable initial={{ search: '', kind: ['tool'] }} count={2} onChange={onChange} />,
-    );
+    render(<FilteredTable initial={{ kind: ['tool'] }} count={2} onChange={onChange} />);
+    const toggle = screen.getByRole('button', { name: 'Toggle filters' });
+    if (toggle.getAttribute('aria-expanded') !== 'true') await user.click(toggle);
 
-    await user.type(screen.getByPlaceholderText('Search packages'), 'a');
-    expect(onChange).toHaveBeenLastCalledWith({ search: 'a', kind: ['tool'] });
+    expect(screen.getByRole('heading', { name: 'Filters (1)' })).toBeInTheDocument();
+    await user.click(screen.getByRole('checkbox', { name: 'Library' }));
+    expect(onChange).toHaveBeenLastCalledWith({ kind: ['tool', 'library'] });
+    await user.click(screen.getByRole('checkbox', { name: 'Tool' }));
+    expect(onChange).toHaveBeenLastCalledWith({ kind: ['library'] });
+
+    await user.click(screen.getByRole('button', { name: 'Reset' }));
+    expect(onChange).toHaveBeenLastCalledWith({ kind: [] });
+    expect(screen.queryByRole('button', { name: 'Reset' })).not.toBeInTheDocument();
   });
 
-  it('treats a held value as an active filter: filtered empty state, Reset clears every filter', async () => {
+  it('treats a checked option as an active filter: filtered empty state, Reset clears filters and search', async () => {
     const user = userEvent.setup();
     const onChange = jest.fn();
-    render(<FilteredTable initial={{ search: 'zzz', kind: ['tool'] }} onChange={onChange} />);
+    render(<FilteredTable initial={{ kind: ['tool'] }} initialSearch='zzz' onChange={onChange} />);
 
     expect(screen.getByText('No matches')).toBeInTheDocument();
     // The toolbar stays so the user can recover.
-    expect(screen.getByPlaceholderText('Search packages')).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('Search packages')).toHaveValue('zzz');
 
     await user.click(screen.getByRole('button', { name: 'Reset filters' }));
-    expect(onChange).toHaveBeenLastCalledWith({ search: '', kind: [] });
+    expect(onChange).toHaveBeenLastCalledWith({ kind: [] });
     // Nothing left to clear and no rows: true empty, no toolbar.
     expect(screen.getByText('Nothing here')).toBeInTheDocument();
     expect(screen.queryByPlaceholderText('Search packages')).not.toBeInTheDocument();
+  });
+
+  it('prefers a caller-composed panel over the generated one', () => {
+    render(
+      <LwDataView
+        aria-label='Custom panel table'
+        columns={[{ key: 'name', header: 'Name' }]}
+        items={[{ id: 'a', name: 'A' }]}
+        filters={{ items: filterItems, values: {}, onChange: jest.fn() }}
+        panel={<p>Custom panel</p>}
+        isPanelExpanded
+      />,
+    );
+    expect(screen.getByText('Custom panel')).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Kind' })).not.toBeInTheDocument();
   });
 
   it('shows the error state with its copy when isError is set', () => {

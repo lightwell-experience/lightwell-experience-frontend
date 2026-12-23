@@ -26,7 +26,8 @@ const initialFilters: CoverageReportPackageFilters = {
 
 /**
  * Coverage table state, lifted so the page-level export reuses the applied filters.
- * The table renders the filter controls (`LwDataView` `filters`); this owns their values,
+ * The table renders the search box and filter panel (`LwDataView` `search` / `filters`);
+ * this owns their values,
  * the debounced copy the queries use, and the page reset a filter change brings.
  */
 export const usePackageCoverageTable = (ecosystems: EcosystemInfo[]) => {
@@ -52,9 +53,11 @@ export const usePackageCoverageTable = (ecosystems: EcosystemInfo[]) => {
 
   const debouncedFilters = useDebounce(filters, hasActiveFilters ? 500 : 0);
 
+  // Merges: the search box and the filter panel each report only their own part,
+  // and a reset reports both in turn.
   const onFiltersChange = useCallback(
-    (next: CoverageReportPackageFilters) => {
-      setFilters(next);
+    (changed: Partial<CoverageReportPackageFilters>) => {
+      setFilters((current) => ({ ...current, ...changed }));
       setPage(1);
     },
     [setPage],

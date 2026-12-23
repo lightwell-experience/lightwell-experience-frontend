@@ -63,15 +63,18 @@ import { LwEmptyState } from '../../primitives/empty-state/empty-state';
 import { LwErrorState } from '../../primitives/error-state/error-state';
 import {
   LwDataViewToolbar,
-  clearedFilterValues,
-  hasActiveFilterValues,
-  renderDataViewFilters,
-  type LwDataViewFiltersConfig,
   type LwDataViewSearchProps,
   type LwDataViewPaginationProps,
   type LwDataViewPanelToggleProps,
 } from './data-view-toolbar/data-view-toolbar';
 import { DataViewInternalContext } from './data-view-context';
+import {
+  LwDataViewFilterPanel,
+  LwDataViewFilterPanelHead,
+  clearedFilterValues,
+  countActiveFilterValues,
+  type LwDataViewFiltersConfig,
+} from './data-view-filters';
 import {
   buildItemRows,
   createDataViewExpansion,
@@ -352,11 +355,14 @@ type LwDataViewOwnedProps = {
    */
   search?: LwDataViewSearchProps;
   /**
-   * Filters for the built-in toolbar (D50): a stable catalog (`items`) plus
-   * controlled `values` / `onChange`. The toolbar renders PF `DataViewFilters`
-   * with its chips and "Clear filters"; any non-empty value counts as an active
-   * filter for the empty state, and its "Reset filters" button clears them, so
-   * the page passes neither `emptyState.hasActiveFilters` nor `onClearFilters`.
+   * Filters (D50): a stable catalog of checkbox facets (`items`) plus controlled
+   * `values` / `onChange`. Renders the filter panel (the `panel` drawer: a
+   * "Filters (n)" head, a checkbox group per facet, Reset) and the toolbar's
+   * panel toggle, so the page passes neither `panel` nor `panelToggle`. Any
+   * checked option counts as an active filter for the empty state, and its
+   * "Reset filters" button clears them, so the page passes neither
+   * `emptyState.hasActiveFilters` nor `onClearFilters`. Free text is `search`.
+   * A caller-composed `panel` takes precedence over the generated one.
    * The page keeps the state (it drives the query) and resets its page on change.
    */
   filters?: LwDataViewFiltersConfig;
@@ -823,22 +829,24 @@ export function LwDataView({
   }, [isDefaultExpanded]);
   const toggleInternalExpanded = useCallback(() => setInternalExpanded((prev) => !prev), []);
 
-  const callerIsExpanded = panelToggle?.isExpanded ?? isPanelExpanded;
+  // Filters bring their panel, and so the toolbar toggle that opens it.
+  const effectivePanelToggle = panelToggle ?? (filters ? {} : undefined);
+  const callerIsExpanded = effectivePanelToggle?.isExpanded ?? isPanelExpanded;
   const isPanelControlled = callerIsExpanded !== undefined;
   const resolvedIsPanelExpanded = isPanelControlled ? callerIsExpanded! : internalExpanded;
   const resolvedOnPanelClose =
-    panelToggle?.onToggle ??
+    effectivePanelToggle?.onToggle ??
     onPanelClose ??
     (isPanelControlled ? undefined : toggleInternalExpanded);
 
   // Concrete panelToggle handed to the built-in toolbar — resolves the
   // optional `isExpanded`/`onToggle` above into values the toggle button
   // can actually render/call, whether the call site took control or not.
-  const resolvedPanelToggle = panelToggle
+  const resolvedPanelToggle = effectivePanelToggle
     ? {
         isExpanded: resolvedIsPanelExpanded,
-        onToggle: panelToggle.onToggle ?? toggleInternalExpanded,
-        label: panelToggle.label,
+        onToggle: effectivePanelToggle.onToggle ?? toggleInternalExpanded,
+        label: effectivePanelToggle.label,
       }
     : undefined;
 
@@ -857,14 +865,15 @@ export function LwDataView({
   // `pagination.itemCount` means results exist beyond this (empty) page, so
   // the pagination controls must stay reachable. Placeholder rows are never
   // the real data, so they are not true empty either.
-  // Filters (D50): a held value is an active filter. Clearing remounts the
-  // controls so PF's attribute menu returns to the first filter as well.
-  const [filtersResetKey, setFiltersResetKey] = useState(0);
-  const hasFilterValues = filters ? hasActiveFilterValues(filters) : false;
+  // Filters (D50): a checked option is an active filter. Clearing also empties
+  // the `search` box: the reset must undo everything that narrowed the rows, or
+  // it can leave zero.
+  const activeFilterCount = filters ? countActiveFilterValues(filters) : 0;
+  const hasFilterValues = activeFilterCount > 0;
   const clearFilters = filters
     ? () => {
         filters.onChange(clearedFilterValues(filters));
-        setFiltersResetKey((key) => key + 1);
+        if (search?.value) (search.onClear ?? (() => search.onChange('')))();
       }
     : undefined;
   const hasActiveFilters = (emptyState?.hasActiveFilters ?? false) || hasFilterValues;
@@ -1042,7 +1051,7 @@ export function LwDataView({
   // Rendered when the caller passes any of search / pagination / panelToggle.
   // Hidden during loading — the assembly manages visibility so callers don't
   // need to gate it manually.
-  const hasBuiltInToolbar = !!(search || filters || shownPagination || panelToggle);
+  const hasBuiltInToolbar = !!(search || shownPagination || effectivePanelToggle);
   // Toolbar chrome keys the table background in `'auto'`. Derived from what the
   // caller configured, not from what is on screen, so the surface doesn't flip
   // while the toolbar hides during loading.
@@ -1058,12 +1067,6 @@ export function LwDataView({
     hasBuiltInToolbar && !isToolbarHiddenWhileLoading && !isTrueEmpty ? (
       <LwDataViewToolbar
         search={search}
-        filters={
-          filters ? (
-            <Fragment key={filtersResetKey}>{renderDataViewFilters(filters)}</Fragment>
-          ) : undefined
-        }
-        clearAllFilters={clearFilters}
         pagination={shownPagination}
         paginationItemProps={builtInPaginationItemProps}
         panelToggle={resolvedPanelToggle}
@@ -1141,14 +1144,23 @@ export function LwDataView({
     </OuterScrollContainer>
   );
 
+  const resolvedPanel =
+    panel ??
+    (filters && clearFilters ? (
+      <LwDataViewFilterPanel filters={filters} onReset={clearFilters} />
+    ) : undefined);
+  const resolvedPanelHead =
+    panel || !filters
+      ? panelHead
+      : (panelHead ?? <LwDataViewFilterPanelHead count={activeFilterCount} />);
   const tableSurface =
-    panel && !isTrueEmpty ? (
+    resolvedPanel && !isTrueEmpty ? (
       <LwDrawer
         responsive={{ inline: inlineAt }}
         isExpanded={resolvedIsPanelExpanded}
         position='start'
-        panelContent={panel}
-        panelHead={panelHead}
+        panelContent={resolvedPanel}
+        panelHead={resolvedPanelHead}
         onPanelClose={resolvedOnPanelClose}
         panelProps={panelProps}
       >

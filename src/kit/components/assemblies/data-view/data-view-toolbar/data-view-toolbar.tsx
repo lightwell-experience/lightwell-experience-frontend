@@ -12,9 +12,6 @@ import {
   DataViewToolbar,
   type DataViewToolbarProps,
 } from '@patternfly/react-data-view/dist/dynamic/DataViewToolbar';
-import { DataViewFilters } from '@patternfly/react-data-view/dist/dynamic/DataViewFilters';
-import { DataViewTextFilter } from '@patternfly/react-data-view/dist/dynamic/DataViewTextFilter';
-import { DataViewCheckboxFilter } from '@patternfly/react-data-view/dist/dynamic/DataViewCheckboxFilter';
 
 import { getLwDataViewToolbarDefaults, mergeComponentProps } from '../../../components.config';
 import { LwButton } from '../../../primitives/button/button';
@@ -30,82 +27,6 @@ export type LwDataViewSearchProps = {
   placeholder?: string;
   ariaLabel?: string;
 };
-
-/** A filter's value: text for `text` filters, the checked option values for `checkbox`. */
-export type LwDataViewFilterValue = string | string[] | undefined;
-export type LwDataViewFilterValues = Record<string, LwDataViewFilterValue>;
-
-export type LwDataViewFilterOption = { label: ReactNode; value: string };
-
-/** One entry of a filter catalog: the attribute menu lists `title`; `id` keys its value. */
-export type LwDataViewFilter =
-  | { id: string; type: 'text'; title: string; placeholder?: string }
-  | {
-      id: string;
-      type: 'checkbox';
-      title: string;
-      placeholder?: string;
-      options: LwDataViewFilterOption[];
-    };
-
-/**
- * Filters config (D50) — the page passes a catalog and controlled values; the
- * toolbar renders PF `DataViewFilters` (attribute menu, chips, "Clear filters").
- * Pass `items` as a stable catalog (module constant or `useMemo`).
- */
-export type LwDataViewFiltersConfig = {
-  items: LwDataViewFilter[];
-  values: LwDataViewFilterValues;
-  /**
-   * Called with the complete next values: one filter changed, or every catalog
-   * filter emptied by "Clear filters" / "Reset filters". Method syntax on purpose,
-   * so a page's handler typed to its own filter shape is accepted.
-   */
-  onChange(values: LwDataViewFilterValues): void;
-};
-
-const isFilterValueActive = (value: LwDataViewFilterValue) =>
-  Array.isArray(value) ? value.length > 0 : !!value;
-
-/** Whether any catalog filter holds a value. */
-export const hasActiveFilterValues = ({ items, values }: LwDataViewFiltersConfig) =>
-  items.some(({ id }) => isFilterValueActive(values[id]));
-
-/** Every catalog filter emptied: `''` for text, `[]` for checkbox. */
-export const clearedFilterValues = ({ items, values }: LwDataViewFiltersConfig) => ({
-  ...values,
-  ...Object.fromEntries(items.map(({ id, type }) => [id, type === 'text' ? '' : []])),
-});
-
-/** PF filter controls for a catalog. Children must be the PF filters themselves:
- * `DataViewFilters` reads `filterId` / `title` off its direct children. */
-export function renderDataViewFilters({ items, values, onChange }: LwDataViewFiltersConfig) {
-  return (
-    <DataViewFilters
-      values={values}
-      onChange={(_key, changed: LwDataViewFilterValues) => onChange({ ...values, ...changed })}
-    >
-      {items.map((filter) =>
-        filter.type === 'text' ? (
-          <DataViewTextFilter
-            key={filter.id}
-            filterId={filter.id}
-            title={filter.title}
-            placeholder={filter.placeholder}
-          />
-        ) : (
-          <DataViewCheckboxFilter
-            key={filter.id}
-            filterId={filter.id}
-            title={filter.title}
-            placeholder={filter.placeholder}
-            options={filter.options}
-          />
-        ),
-      )}
-    </DataViewFilters>
-  );
-}
 
 /** Pagination props — toolbar owns Pagination rendering. Consumer passes data.
  *

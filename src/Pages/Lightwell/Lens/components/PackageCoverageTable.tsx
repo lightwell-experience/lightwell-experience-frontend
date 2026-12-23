@@ -97,28 +97,14 @@ const PackageCoverageTable = ({
 
   const filterItems = useMemo<LwDataViewFilter[]>(
     () => [
-      { id: 'search', type: 'text', title: 'Package', placeholder: 'Search packages...' },
-      {
-        id: 'match_view',
-        type: 'checkbox',
-        title: 'Match',
-        placeholder: 'Filter by match',
-        options: matchFilterOptions,
-      },
-      {
-        id: 'ecosystem',
-        type: 'checkbox',
-        title: 'Ecosystem',
-        placeholder: 'Filter by ecosystem',
-        options: ecosystemFilterOptions,
-      },
+      { id: 'match_view', type: 'checkbox', title: 'Match', options: matchFilterOptions },
+      { id: 'ecosystem', type: 'checkbox', title: 'Ecosystem', options: ecosystemFilterOptions },
       ...(showCveColumns
         ? [
             {
               id: 'cve_severities',
               type: 'checkbox' as const,
               title: 'CVE severity',
-              placeholder: 'Filter by CVE severity',
               options: cveSeverityFilterOptions,
             },
           ]
@@ -126,6 +112,12 @@ const PackageCoverageTable = ({
     ],
     [ecosystemFilterOptions, showCveColumns],
   );
+
+  const filterValues = {
+    match_view: filters.match_view,
+    ecosystem: filters.ecosystem,
+    cve_severities: filters.cve_severities,
+  };
 
   return (
     <PartialMatchDrawer selected={selectedPartial} onClose={() => setSelectedPartial(null)}>
@@ -150,7 +142,13 @@ const PackageCoverageTable = ({
           bodyText:
             'There was an error retrieving data. Check your connection and reload the page.',
         }}
-        filters={{ items: filterItems, values: filters, onChange: onFiltersChange }}
+        search={{
+          value: filters.search ?? '',
+          onChange: (search) => onFiltersChange({ search }),
+          placeholder: 'Search packages...',
+          ariaLabel: 'Search packages',
+        }}
+        filters={{ items: filterItems, values: filterValues, onChange: onFiltersChange }}
         // Server-paginated: controlled so a page change refetches.
         pagination={{ ...paginationProps, itemCount: count }}
         emptyState={{

@@ -1,16 +1,15 @@
 # AI Assistant Skills
 
 Tool-neutral home for agent skills. Files here are picked up by Cursor and
-Claude Code via symlinks in `.cursor/skills/` and `.claude/skills/` — same
-pattern as [`docs/rules/`](../rules/README.md), one level up (skills vs.
-always-on rules).
+Claude Code via symlinks in `.cursor/skills/` and `.claude/skills/`.
 
 ## Current Skills
 
 - **[kit/](kit/SKILL.md)**: operating perspective for
   Lightwell UI — return-as-spec, Rule 0, config cascade, three-tier kit,
-  assembly completeness. Gated via `.cursor/rules/kit-lightwell-skill-gate.mdc`
-  for `src/kit/**`, `src/Pages/Lightwell/**`, `styles/lightwell-*`.
+  assembly completeness. Gated by the "Where guidance lives" table in
+  [`AGENTS.md`](../../AGENTS.md) for `src/kit/`, `src/Pages/Lightwell/`,
+  `styles/lightwell-*`.
 - **tenant-ui-config.yaml** / **tenant-ui-config.example.yaml**: tenant
   binding consumed by `kit` (not itself a skill — kept alongside
   so the skill's relative references resolve identically regardless of which
@@ -31,7 +30,7 @@ Keep every cross-reference inside a skill **relative** (`../foo.md`, not
 `.cursor/skills/foo.md`) — the symlink preserves directory depth, so relative
 links resolve the same whether the reader entered through `docs/skills/`,
 `.cursor/skills/`, or `.claude/skills/`. Only in-repo documentation that
-points *at* a skill from outside it (READMEs, ROADMAPs, rule gates) may use
+points _at_ a skill from outside it (READMEs, ROADMAPs, rule gates) may use
 either path; the canonical one is `docs/skills/...`.
 
 ## Why not inline into always-on instructions (AGENTS.md / CLAUDE.md)?

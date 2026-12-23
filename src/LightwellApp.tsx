@@ -29,6 +29,7 @@ import CoverageReport from 'Pages/Lightwell/Lens/CoverageReport';
 import ManifestUpload from 'Pages/Lightwell/Lens/ManifestUpload';
 import TermsGuard from 'Pages/Lightwell/components/TermsGuard';
 import Submissions from 'Pages/Lightwell/Submissions/Submissions';
+import KitDemo from 'Pages/Lightwell/KitDemo/KitDemo';
 import { LwErrorState } from 'kit/components/primitives';
 import { LwPageHeader } from 'kit/components/assemblies';
 
@@ -159,6 +160,8 @@ export default function LightwellApp() {
           <Route path='lens/:reportUUID' element={<CoverageReport />} />
         </>
       ) : null}
+      {/* Kit demo walkthrough — the kit skill's smoke route. */}
+      <Route path='demo-proof' element={<KitDemo />} />
       <Route path=':repoName/:group/:packageName' element={<PackageDetails />} />
       <Route path=':repoName/:packageName' element={<PackageDetails />} />
       <Route path=':repoName' element={<PackagesTable />} />

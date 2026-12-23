@@ -189,7 +189,10 @@ export type LwStatus =
   | 'patchMatch'
   | 'minorMatch'
   | 'majorMatch'
-  | 'noMatch';
+  | 'noMatch'
+  // Package detail: newest release; the version on screen
+  | 'latest'
+  | 'selected';
 
 /** What `status` accepts: a status, or a raw data value that normalizes to one. */
 export type LwStatusValue = LwStatus | (string & {});
@@ -645,6 +648,10 @@ export const componentsConfig: LwComponentsConfig = {
         text: 'var(--pf-t--global--text--color--nonstatus--on-gray--default)',
       },
     },
+
+    // Package detail: the newest release of a version; the version the page is showing.
+    latest: { label: 'Latest', color: 'blue' },
+    selected: { label: 'Selected', color: 'blue' },
   },
   emptyState: {
     // Root-only harness — no Lightwell-specific EmptyState defaults yet.

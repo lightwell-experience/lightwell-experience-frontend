@@ -1,14 +1,14 @@
-import { Button, Flex, Label, SearchInput } from '@patternfly/react-core';
+import { Flex } from '@patternfly/react-core';
 import { SkeletonTableBody } from '@patternfly/react-component-groups';
 import { Table, Tbody, Td, Th, Thead, Tr } from '@patternfly/react-table';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 
+import { LwButton, LwLabel, LwSearchInput } from 'kit/components/primitives';
 import LightwellEmptyState from '../../components/LightwellEmptyState';
 import { useAdvisoryDrawerParams } from '../hooks/useAdvisoryDrawerParams';
 import type { PackageAdvisoryRemediation } from '../types';
 import AdvisoryFilterDropdown from '../components/AdvisoryFilterDropdown';
-import CopyLabel from '../components/CopyLabel';
 import PackageVersionTitle from '../components/PackageVersionTitle';
 import { ADVISORY_SEVERITIES, SEVERITY_LABEL_COLORS } from '../utils/severity';
 import { sortVersionsDesc } from '../utils/versions';
@@ -69,7 +69,7 @@ const PackageRemediationsTab = ({
     <Flex direction={{ default: 'column' }} gap={{ default: 'gapMd' }}>
       <PackageVersionTitle name={name} version={version} descriptor='Remediations' />
       <Flex gap={{ default: 'gapSm' }} flexWrap={{ default: 'wrap' }}>
-        <SearchInput
+        <LwSearchInput
           aria-label='Search CVEs or releases'
           placeholder='Search CVEs or releases'
           style={{ width: '222px' }}
@@ -152,7 +152,7 @@ const PackageRemediationsTab = ({
               <Tr key={`${build.advisoryName}-${build.lightwellRelease}`}>
                 <Td dataLabel='Name'>
                   <Flex gap={{ default: 'gapSm' }} alignItems={{ default: 'alignItemsCenter' }}>
-                    <Button
+                    <LwButton
                       variant='link'
                       isInline
                       component={(props) => (
@@ -164,14 +164,14 @@ const PackageRemediationsTab = ({
                       )}
                     >
                       {build.advisoryName}
-                    </Button>
-                    <Label
+                    </LwButton>
+                    <LwLabel
                       isCompact
                       variant='outline'
                       color={SEVERITY_LABEL_COLORS[build.severity]}
                     >
                       {build.severity}
-                    </Label>
+                    </LwLabel>
                   </Flex>
                 </Td>
                 <Td dataLabel='Available in'>
@@ -180,14 +180,10 @@ const PackageRemediationsTab = ({
                     alignItems={{ default: 'alignItemsCenter' }}
                     justifyContent={{ default: 'justifyContentFlexEnd' }}
                   >
-                    {build.isLatest ? (
-                      <Label isCompact color='blue'>
-                        Latest
-                      </Label>
-                    ) : null}
-                    <CopyLabel copyText={formatCopyText(build.lightwellRelease)}>
+                    {build.isLatest ? <LwLabel isCompact status='latest' /> : null}
+                    <LwLabel isCompact copy={formatCopyText(build.lightwellRelease)}>
                       {build.lightwellRelease}
-                    </CopyLabel>
+                    </LwLabel>
                   </Flex>
                 </Td>
               </Tr>

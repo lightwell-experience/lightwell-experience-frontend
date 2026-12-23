@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 
 import PackageRemediationsTab from './PackageRemediationsTab';
@@ -83,4 +84,28 @@ it('disables filters while displaying placeholder remediations', () => {
   expect(screen.getByRole('textbox', { name: 'Search CVEs or releases' })).toBeDisabled();
   expect(screen.getByRole('button', { name: 'Release filter' })).toBeDisabled();
   expect(screen.getByRole('button', { name: 'Severity filter' })).toBeDisabled();
+});
+
+it('copies the install coordinate from the release label', async () => {
+  const user = userEvent.setup();
+  render(
+    <MemoryRouter initialEntries={['/lightwell/java-remediated/org.json.test/json-test']}>
+      <PackageRemediationsTab
+        name='json-test'
+        version='3.14.0'
+        remediations={remediations}
+        isLoading={false}
+        isFetching={false}
+        isPlaceholderData={false}
+        formatCopyText={(version) => `org.json.test:json-test:${version}`}
+      />
+    </MemoryRouter>,
+  );
+
+  // userEvent.setup() stubs the clipboard.
+  await user.click(screen.getByRole('button', { name: '3.14.0.rhlw-00003' }));
+
+  await expect(navigator.clipboard.readText()).resolves.toBe(
+    'org.json.test:json-test:3.14.0.rhlw-00003',
+  );
 });

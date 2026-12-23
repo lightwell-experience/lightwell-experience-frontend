@@ -1,4 +1,6 @@
-import { Flex, FlexItem, Title } from '@patternfly/react-core';
+import { Flex, FlexItem } from '@patternfly/react-core';
+
+import { LwTitle } from 'kit/components/primitives';
 
 type PackageVersionTitleProps = {
   name: string;
@@ -7,14 +9,14 @@ type PackageVersionTitleProps = {
 };
 
 const PackageVersionTitle = ({ name, version, descriptor }: PackageVersionTitleProps) => (
-  <Title headingLevel='h2' size='xl'>
+  <LwTitle headingLevel='h2' size='xl'>
     <Flex gap={{ default: 'gapSm' }}>
       <FlexItem>
         {descriptor} for: {name}
       </FlexItem>
       <code className='pf-v6-u-font-family-monospace pf-v6-u-font-size-lg'>{version}</code>
     </Flex>
-  </Title>
+  </LwTitle>
 );
 
 export default PackageVersionTitle;

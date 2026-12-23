@@ -7,14 +7,14 @@ import {
   DrawerPanelDescription,
   Flex,
   FlexItem,
-  Label,
   Title,
 } from '@patternfly/react-core';
 import type { PropsWithChildren } from 'react';
 
+import { LwLabel } from 'kit/components/primitives';
 import type { AdvisoryDetails } from '../types';
 import { pluralize } from '../utils/format';
-import { SEVERITY_LABEL_COLORS, type AdvisorySeverity } from '../utils/severity';
+import type { AdvisorySeverity } from '../utils/severity';
 
 const ADVISORY_DRAWER_TITLE_ID = 'lightwell-vulnerability-drawer-title';
 
@@ -64,9 +64,7 @@ const AdvisoryDetailsPanel = ({
           </FlexItem>
           {severity ? (
             <FlexItem>
-              <Label variant='outline' isCompact color={SEVERITY_LABEL_COLORS[severity]}>
-                {severity}
-              </Label>
+              <LwLabel isCompact status={severity} />
             </FlexItem>
           ) : null}
         </Flex>

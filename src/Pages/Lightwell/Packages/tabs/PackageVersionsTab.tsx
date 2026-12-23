@@ -1,9 +1,11 @@
-import { Button, Flex, Label, Title } from '@patternfly/react-core';
-import { Table, TableVariant, Tbody, Td, Th, Thead, Tr } from '@patternfly/react-table';
+import { Flex } from '@patternfly/react-core';
 import { useMemo } from 'react';
 
+import { LwDataView, type LwDataViewItem } from 'kit/components/assemblies';
+import { LwTitle } from 'kit/components/primitives';
 import { RepositoryPackageReleaseInfo } from '../../../../services/Content/ContentApi';
 import { formatReleaseDate } from '../utils/format';
+import { VERSION_COLUMNS } from './packageDetailColumns';
 
 type PackageVersionsTabProps = {
   currentVersion: string;
@@ -12,57 +14,47 @@ type PackageVersionsTabProps = {
   onVersionSelect: (version: string) => void;
 };
 
+/** One version as a data-view record; `id` is the version itself. */
+const toVersionRecord = (
+  version: string,
+  currentVersion: string,
+  releaseDates: Map<string, string>,
+): LwDataViewItem => ({
+  id: version,
+  version,
+  selection: version === currentVersion ? 'selected' : undefined,
+  date: releaseDates.get(version),
+});
+
 const PackageVersionsTab = ({
   currentVersion,
   versions,
   latestReleases,
   onVersionSelect,
 }: PackageVersionsTabProps) => {
-  const releaseDateMap = useMemo(() => {
-    const map: Record<string, string> = {};
-    latestReleases.forEach((r) => {
-      map[r.version] = formatReleaseDate(r.created_at);
-    });
-    return map;
-  }, [latestReleases]);
+  const items = useMemo(() => {
+    const releaseDates = new Map(
+      latestReleases.map((release) => [release.version, formatReleaseDate(release.created_at)]),
+    );
+    return versions.map((version) => toVersionRecord(version, currentVersion, releaseDates));
+  }, [versions, currentVersion, latestReleases]);
 
   return (
     <Flex direction={{ default: 'column' }} gap={{ default: 'gapMd' }}>
-      <Title headingLevel='h2' size='lg'>
+      <LwTitle headingLevel='h2' size='lg'>
         Available versions
-      </Title>
-      <Table aria-label='Available versions' variant={TableVariant.compact}>
-        <Thead>
-          <Tr>
-            <Th>Version</Th>
-            <Th width={15}>Date</Th>
-          </Tr>
-        </Thead>
-        <Tbody>
-          {versions.map((version) => {
-            const isSelected = version === currentVersion;
-            return (
-              <Tr key={version}>
-                <Td dataLabel='Version'>
-                  {isSelected ? (
-                    <Flex gap={{ default: 'gapSm' }} alignItems={{ default: 'alignItemsCenter' }}>
-                      <span style={{ fontWeight: 'bold' }}>{version}</span>
-                      <Label isCompact color='blue'>
-                        Selected
-                      </Label>
-                    </Flex>
-                  ) : (
-                    <Button variant='link' isInline onClick={() => onVersionSelect(version)}>
-                      {version}
-                    </Button>
-                  )}
-                </Td>
-                <Td dataLabel='Date'>{releaseDateMap[version] ?? '—'}</Td>
-              </Tr>
-            );
-          })}
-        </Tbody>
-      </Table>
+      </LwTitle>
+      <LwDataView
+        aria-label='Available versions'
+        ouiaId='lightwell-package-versions-table'
+        // The tab sits inside the package detail card.
+        isCardless
+        columns={VERSION_COLUMNS}
+        items={items}
+        isItemSelectable={(item) => item.id !== currentVersion}
+        onItemSelect={(item) => onVersionSelect(item.id)}
+        emptyState={{ noData: { titleText: 'No versions available' } }}
+      />
     </Flex>
   );
 };

@@ -19,6 +19,7 @@ export type {
   LwDataViewColumnHelp,
   LwDataViewControl,
   LwDataViewControlCell,
+  LwDataViewIndicator,
   LwDataViewValueCell,
 } from './data-view-cells';
 
@@ -29,3 +30,9 @@ export type {
   LwDataViewPaginationProps,
   LwDataViewPanelToggleProps,
 } from './data-view-toolbar/data-view-toolbar';
+export type {
+  LwDataViewFilter,
+  LwDataViewFilterOption,
+  LwDataViewFilterValues,
+  LwDataViewFiltersConfig,
+} from './data-view-filters';

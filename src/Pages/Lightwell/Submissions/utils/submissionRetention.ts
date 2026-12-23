@@ -13,15 +13,6 @@ const SUBMIT_WINDOW_DAYS = 45;
 const PURGE_GRACE_DAYS = 7;
 const STORAGE_RETENTION_DAYS = 90;
 
-/** Status → PF Label color. Stale and deleted are terminal states with no action left. */
-export const submissionStatusColor: Record<SubmissionStatus, 'blue' | 'green' | 'grey'> = {
-  pending: 'blue',
-  submitted: 'green',
-  processed: 'grey',
-  stale: 'grey',
-  deleted: 'grey',
-};
-
 const inDays = (days: number) => `in ${days} ${days === 1 ? 'day' : 'days'}`;
 
 /**

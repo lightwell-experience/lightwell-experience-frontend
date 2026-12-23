@@ -175,7 +175,6 @@ export function PackageDetails({
       <LwDataView
         wrapperClassName='beacon-package-status-table'
         isCardless
-        isCompact
         isResident={false}
         isLoading={isLoading}
         isPlaceholderData={isPlaceholderData}

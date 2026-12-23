@@ -80,3 +80,13 @@
     align-self: start;
   }
 }
+
+/* `isLoading`: one skeleton line per text row, about as wide as a typical title and
+ * description, never wider than the slot. */
+.lw-c-page-title-stack__title-skeleton {
+  inline-size: min(20rem, 100%);
+}
+
+.lw-c-page-title-stack__description-skeleton {
+  inline-size: min(36rem, 100%);
+}

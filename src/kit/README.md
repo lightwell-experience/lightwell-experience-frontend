@@ -25,16 +25,21 @@ src/kit/
         ROADMAP.md                    Family inventory / shared config / sequencing
         data-view.tsx                 LwDataView (flat at family root — see ROADMAP § rehome)
         data-view-toolbar/            LwDataViewToolbar (README + unit roadmap)
+      loaded/                         LwLoaded — loading surface; chrome stays mounted
       …                               (LwButtonGroup, …)
-    components.config.ts              Prop / behavior defaults for both tiers
+    components.config.ts              Prop / behavior defaults for both tiers + registries
+                                      (status, ecosystem, data-view columns)
     components.config.css             Domain presentational baseline
+  hooks/                              Kit hooks (useLwBreakpoint)
   docs/
     patternfly-gaps.md                Intentional PF gap fills
-  lightwell.config.ts                 Tenant root config — cascade top
+  lightwell.config.ts                 Tenant root config — cascade top (props)
+  lightwell.config.css                Tenant presentational baseline — cascade top (CSS)
+  patternfly-base-overrides.css       PF base fixes shared by every kit surface
 ```
 
 Assemblies require **README + roadmap before code** (family + unit roadmaps must
-not overlap). See `.cursor/skills/kit`.
+not overlap). See [`docs/skills/kit`](../../docs/skills/kit/SKILL.md).
 
 ## Importing
 
@@ -52,7 +57,7 @@ import {
 } from 'kit/components/assemblies';
 
 // Kit primitives (barrel)
-import { LwButton, LwCard, LwMenu, LwPopover } from 'kit/components/primitives';
+import { LwButton, LwCard, LwLabel, LwLabelGroup, LwMenu } from 'kit/components/primitives';
 
 // Config utilities
 import { mergeComponentProps } from 'kit/components/components.config';
@@ -71,9 +76,10 @@ src/kit/lightwell.config.ts           ← tenant identity (cssPrefix, exportPref
 **Presentational (CSS) — no YAML:**
 
 ```
-components/components.config.css      ← domain baseline (generic padding, font-size, …)
-  └── assemblies/page/page.config.css ← page-family overrides (header/hero spacers)
-        └── unit co-located *.css     ← unit-only rules
+lightwell.config.css                        ← tenant baseline (shared chromatic scales)
+  └── components/components.config.css      ← domain baseline (generic padding, font-size, …)
+        └── assemblies/page/page.config.css ← page-family overrides (header/hero spacers)
+              └── unit co-located *.css     ← unit-only rules
 ```
 
 ## Logic passthrough
@@ -116,5 +122,9 @@ Intentional fills for missing PF APIs (e.g. MenuToggle `size="lg"`) are tracked 
 
 ## Skills
 
-`.cursor/skills/kit` — operating perspective, Rule 0, config cascade,
-logic passthrough, page-header (hero surface), naming conventions.
+[`docs/skills/kit`](../../docs/skills/kit/SKILL.md) (symlinked into `.claude/skills/` and
+`.cursor/skills/`) — operating perspective, Rule 0, config cascade, logic passthrough,
+page-header (hero surface), naming conventions. Worked examples of both ways Kit gets used:
+[build new](../../docs/skills/kit/examples/build-new.md) and
+[migrate](../../docs/skills/kit/examples/migrate-repositories-data-view.md). Smoke route:
+`/lightwell/demo-proof` ([Kit demo](../Pages/Lightwell/KitDemo/KitDemo.tsx)).

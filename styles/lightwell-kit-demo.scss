@@ -1,0 +1,103 @@
+// Kit demo (/lightwell/demo-proof) — page layout for the walkthrough.
+// Page scss (not under src/kit, so not auto-scoped). Classes are page-unique
+// (`lw-kit-demo-*`); PF v6 tokens only. Breakpoint rem from the
+// src/kit/components/components.config.css map.
+
+.lw-kit-demo-rail {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pf-t--global--spacer--sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lw-kit-demo-rail__index {
+  margin-inline-end: var(--pf-t--global--spacer--xs);
+  opacity: 0.6;
+}
+
+.lw-kit-demo-step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pf-t--global--spacer--md);
+}
+
+.lw-kit-demo-step__panes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--pf-t--global--spacer--lg);
+  align-items: start;
+}
+
+/* lg */
+@media (max-width: 62rem) {
+  .lw-kit-demo-step__panes {
+    grid-template-columns: 1fr;
+  }
+}
+
+// The prompt pane is the input: an accent edge marks it; the header text carries the rest.
+.lw-kit-demo-prompt {
+  border-inline-start: var(--pf-t--global--border--width--extra-strong) solid
+    var(--pf-t--global--color--brand--default);
+}
+
+.lw-kit-demo-prompt__ask {
+  font-size: var(--pf-t--global--font--size--body--lg);
+}
+
+.lw-kit-demo-labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pf-t--global--spacer--xs);
+}
+
+.lw-kit-demo-files {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pf-t--global--spacer--md);
+}
+
+.lw-kit-demo-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pf-t--global--spacer--md);
+}
+
+// Kit files appearing one by one (Lens file-loading treatment).
+.lw-kit-demo-tree {
+  margin-block-start: var(--pf-t--global--spacer--md);
+  font-family: var(--pf-t--global--font--family--mono);
+  font-size: var(--pf-t--global--font--size--body--sm);
+}
+
+.lw-kit-demo-tree__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pf-t--global--spacer--xs);
+  margin: 0 0 var(--pf-t--global--spacer--sm);
+  padding: 0;
+  list-style: none;
+}
+
+.lw-kit-demo-tree__row {
+  display: flex;
+  align-items: center;
+  gap: var(--pf-t--global--spacer--sm);
+  padding-inline-start: calc(var(--lw-kit-demo-tree-depth, 0) * var(--pf-t--global--spacer--md));
+  animation: lw-kit-demo-tree-in 0.18s ease-out;
+}
+
+@keyframes lw-kit-demo-tree-in {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}

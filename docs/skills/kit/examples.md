@@ -2,6 +2,12 @@
 
 Companion to [perspective.md](perspective.md) (why) and [SKILL.md](SKILL.md) (how).
 
+**Worked examples (build / migrate):**
+- [examples/build-new.md](examples/build-new.md) — new list page from kit roots; new
+  primitive (`LwLabelGroup`)
+- [examples/migrate-repositories-data-view.md](examples/migrate-repositories-data-view.md) —
+  Repositories table → `LwDataView` (before → after)
+
 **Saved plans / maps:**
 - [examples/beacon-header-kit-roots.md](examples/beacon-header-kit-roots.md) —
   Beacon page-header red flags → kit roots
@@ -38,22 +44,20 @@ item arrays in `constants.ts`.
 If the latter, you are outside the perspective — see
 [perspective.md § When you are outside](perspective.md#when-you-are-outside-the-perspective).
 
-Demo proof page — each layer pays once:
+Kit demo page — each layer pays once:
 
 | Layer | Pays once | Demo instance |
 | ----- | --------- | ------------- |
-| PF table shell | One harness | `LwDataView` (scroll, toolbar, manage columns, pagination) |
-| Demo wiring | One config | `DemoVulnerabilityDataView` + `data-view-config.ts` |
-| Domain columns | One catalog + row builder | `VULNERABILITY_COLUMN_CATALOG`, `buildVulnerabilityRows` |
-| Page | Outline only | `Demo.tsx` — customer select + conditional table slot |
+| Status look | One registry entry | `componentsConfig.status` (`validated`, `remediated`, …) |
+| PF host | One primitive | `LwLabel` (PF `Label`), `LwLabelGroup` (PF `LabelGroup` + popover overflow) |
+| Step content | Domain hydration (`.tsx`) | `KitDemo/steps/steps.tsx`, `statusLabels.tsx` |
+| Page | Outline only | `KitDemo.tsx`: `LwPageHeader` + rail + step view + `LwButtonGroup` nav |
 
-**Wrong perspective:** `Demo.tsx` inlines `DataView` + `ColumnManagementModal` +
-sticky CSS because "it's just the demo." That demo becomes the tax every
-production page pays later.
+**Wrong perspective:** the demo inlines PF chrome or demo-only CSS because "it's just the
+demo." That demo becomes the tax every production page pays later.
 
-**Right perspective:** demo proves the same stack production will use — page/domain
-→ kit assembly → primitive/PF. Demo-only files hold **demo config** (ouia ids,
-storage keys), not a second PF integration.
+**Right perspective:** demo proves the same stack production uses — page/domain → kit
+→ PF. Only the "old way" step uses raw PF, on purpose, as the before.
 
 **Logic passthrough (page chrome):**
 
@@ -125,71 +129,50 @@ When a variant earns a name, use an explicit class or prop — do not hide it in
 `:has` / `:nth-child` stacks. See
 [perspective.md § Base support](perspective.md#base-support-not-exotic-selectors).
 
-**Semantic map (future `LwLabel` primitive):**
+**Semantic map (`LwLabel` + the status registry):**
 
 ```tsx
-// components.config.ts or LwLabel primitive — once
-const severityToLabel = {
-  critical: { color: 'red', … },
-  payAttention: { color: 'orange', … },
-};
+// components.config.ts — once
+status: {
+  remediated: { label: 'Remediated', color: 'orange', variant: 'outline' },
+  predisclosure: { label: 'Predisclosure', color: 'orange' },
+},
 
-// domain / page — many times, zero PF tokens
-<LwLabel severity="payAttention">{text}</LwLabel>
+// domain / page — many times, zero PF tokens; the raw data value resolves
+<LwLabel status={repository.security_level} />
 ```
 
 PF v7 renames `color` → callers unchanged; primitive updated once.
 
 ---
 
-## Lightwell Demo
+## Kit demo (`/lightwell/demo-proof`)
 
-Proof page stack (page/domain → kit assembly → PF):
+The kit skill's smoke route: a click-through walkthrough of `/kit` building a unit.
+Source: [KitDemo/](../../../src/Pages/Lightwell/KitDemo/KitDemo.tsx).
 
 ```
-Demo.tsx                    ← async outline only
+KitDemo.tsx                 ← page outline: header, step rail, step view, nav
         ↓
-TableVulnerabilities        ← domain: body states + pagination props
+steps/steps.tsx             ← domain hydration: prompt, result JSX, code snippets per step
         ↓
-DemoVulnerabilityDataView   ← demo config (ouia, manageColumns, sticky)
+LwLabelGroup / LwLabel      ← kit primitives (PF LabelGroup / Label)
         ↓
-LwDataView                  ← kit assembly: columnCatalog + manageColumns + PF
+componentsConfig.status     ← one registry: status → color, variant, text
 ```
 
-**Page outline** (`Demo.tsx`) — customer select + one conditional slot for the table:
+| Step | Shows | Kit idea |
+| ---- | ----- | -------- |
+| The old way | Raw PF `Label`s, colors and words typed by hand (and drifting) | the before |
+| Build the labels | `LwLabel status` + registry entries | reusable |
+| Add our statuses | Two more registry entries; no page change | extend |
+| A group | `LwLabelGroup numLabels` — PF lays out and collapses | subtract PF |
+| A new ability | `overflowVariant="popover"` | fill the gap once |
 
-```tsx
-{selectedCustomerId && !isLoading ? (
-  <TableVulnerabilities data={…} pagination={…} />
-) : !selectedCustomerId && !isLoadingCustomers ? (
-  <EmptyState … />
-) : (
-  <LoadingSkeleton />
-)}
-```
-
-**Domain wiring** owns empty/error chrome; **does not** fetch:
-
-```tsx
-export function TableVulnerabilities({ data, isLoading, isError, … }) {
-  const bodyStates = useMemo(() => ({ empty: <LwEmptyState …>, error: <LwErrorState …> }), […]);
-  return (
-    <DemoVulnerabilityDataView
-      vulnerabilities={data?.vulnerabilities ?? []}
-      activeState={…}
-      bodyStates={bodyStates}
-      pagination={{ …pagination, itemCount }}
-    />
-  );
-}
-```
-
-**Domain catalog** (shared utils, not page JSX):
-
-```tsx
-export const VULNERABILITY_COLUMN_CATALOG: LwDataViewColumnCatalogItem[] = […];
-export function buildVulnerabilityRows(vulnerabilities: Vulnerability[]): LwDataViewKeyedRow[] { … }
-```
+Step snippets quote the live kit files; update them when the registry or `LwLabelGroup`
+changes. Worked traces of the two ways Kit gets used:
+[build-new.md](examples/build-new.md) and
+[migrate-repositories-data-view.md](examples/migrate-repositories-data-view.md).
 
 ---
 

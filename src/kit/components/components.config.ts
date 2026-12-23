@@ -16,6 +16,7 @@ import {
   type FlexProps,
   type HeroProps,
   type IconComponentProps,
+  type LabelGroupProps,
   type LabelProps,
   type ListProps,
   type PopoverProps,
@@ -151,6 +152,11 @@ export type LwListConfig = Partial<LwListPassthroughProps>;
 
 /** Defaults for `LwLabel` — Label host; call-site wins via merge. */
 export type LwLabelConfig = Partial<LabelProps>;
+
+// ─── Primitive: LwLabelGroup (PF LabelGroup) ──────────────────────────────────
+
+/** Defaults for `LwLabelGroup` — LabelGroup host; call-site wins via merge. */
+export type LwLabelGroupConfig = Partial<Omit<LabelGroupProps, 'children' | 'ref'>>;
 
 // ─── Shared: status ───────────────────────────────────────────────────────────
 
@@ -466,6 +472,7 @@ export interface LwComponentsConfig {
   tooltip: LwTooltipConfig;
   list: LwListConfig;
   label: LwLabelConfig;
+  labelGroup: LwLabelGroupConfig;
   status: LwStatusConfig;
   ecosystem: LwEcosystemConfig;
   columns: Record<LwDataViewColumnName, LwDataViewColumnDefinition>;
@@ -532,6 +539,9 @@ export const componentsConfig: LwComponentsConfig = {
   },
   label: {
     // No Lightwell-specific Label defaults yet — PF default pattern only (filled, grey).
+  },
+  labelGroup: {
+    // No Lightwell-specific LabelGroup defaults yet — PF default pattern only.
   },
   // The ecosystem registry — raw ecosystem / content type → icon.
   ecosystem: {
@@ -687,6 +697,10 @@ export function getLwListDefaults(): LwListConfig {
 
 export function getLwLabelDefaults(): LwLabelConfig {
   return { ...componentsConfig.label };
+}
+
+export function getLwLabelGroupDefaults(): LwLabelGroupConfig {
+  return { ...componentsConfig.labelGroup };
 }
 
 /**

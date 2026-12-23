@@ -29,6 +29,8 @@ this lens. When the skill and existing code disagree, the skill wins.
 | [examples.md](examples.md) | **Traces** — Demo stack, anti-patterns, refactor steps |
 | [examples/beacon-header-kit-roots.md](examples/beacon-header-kit-roots.md) | Saved plan — kit roots in chrome (circle help, EmptyState/Skeleton) |
 | [examples/dissolution-map.md](examples/dissolution-map.md) | Non-destructive migrate → dissolve inventory |
+| [examples/migrate-repositories-data-view.md](examples/migrate-repositories-data-view.md) | Worked example — **migrate** existing UI (Repositories → `LwDataView`) |
+| [examples/build-new.md](examples/build-new.md) | Worked example — **build new** UI (list page from kit roots; new primitive) |
 
 **Tenant config:** [tenant-ui-config.yaml](../tenant-ui-config.yaml) — if
 `exportPrefix` is unset, stop and define it before shared kit work.
@@ -269,7 +271,7 @@ Before a new file, wrapper, hook, or DTO:
 | Loading UI | shared status assembly; conditional in return |
 | New table shell | extend kit assembly `LwDataView` |
 | New columns | domain catalog + keyed rows; shell owns `manageColumns` |
-| `color="orange"` in page | `severity` on `LwLabel`; map in primitive harness |
+| `color="orange"` in page | `status` on `LwLabel`; look lives in the `componentsConfig.status` registry |
 | Dropdown / MenuToggle tree copied in a page | extract or reuse primitive `LwMenu`; domain keeps handlers |
 | Export / kebab / actions menu with product fetch | `LwMenu` + domain shell — do not kit-ify fetch/PDF |
 | Lightwell props on one PF host (`isBusy`, `items`) | Stay **primitive** — do not promote for kit invention alone |
@@ -309,17 +311,15 @@ Single return. Flags and hydration **above**; structure **below**.
 ```tsx
 return (
   <>
-    <LwPageHeader title={staticContent.demoProof.titleText} … />
+    <LwPageHeader title='Repositories' description='…' />
     {/* or <LwPageHeader hero …> when the page needs PF Hero surface */}
-    <PageSection>
-      {!isLoadingCustomers ? <DemoCustomerIdSelect … /> : null}
-      {selectedCustomerId && !isLoading ? (
-        <TableVulnerabilities … />
-      ) : !selectedCustomerId && !isLoadingCustomers ? (
-        <EmptyState … />
-      ) : (
-        <LoadingSkeleton />
-      )}
+    <PageSection hasBodyWrapper={false}>
+      <LwDataView
+        columns={columns}
+        items={items}
+        isLoading={isLoading}
+        emptyState={{ noData: membersOnlyEmptyState }}
+      />
     </PageSection>
   </>
 );
@@ -534,7 +534,7 @@ Extended: [examples.md](examples.md).
 | ---- | --------- |
 | Compile | `yarn build` |
 | Tests | `yarn test` on touched paths |
-| Smoke | `/lightwell/demo-proof` (Demo); prod route for prod work |
+| Smoke | `/lightwell/demo-proof` (Kit demo); prod route for prod work |
 
 Structure review without smoke is incomplete.
 
@@ -578,7 +578,9 @@ Structure review without smoke is incomplete.
 | [examples.md](examples.md) | Code traces |
 | [examples/beacon-header-kit-roots.md](examples/beacon-header-kit-roots.md) | Saved plan — Beacon header → kit roots |
 | [examples/dissolution-map.md](examples/dissolution-map.md) | Non-destructive migrate → dissolve inventory |
-| [ARCHITECTURE.md § Lightwell](../../../ARCHITECTURE.md#lightwell-components) | Repo contract |
+| [examples/migrate-repositories-data-view.md](examples/migrate-repositories-data-view.md) | Worked example — migrate (Repositories → `LwDataView`) |
+| [examples/build-new.md](examples/build-new.md) | Worked example — build new (list page; `LwLabelGroup`) |
+| [AGENTS.md](../../../AGENTS.md) | Repo contract — architecture, commands, where guidance lives |
 | [src/kit/README.md](../../../src/kit/README.md) | Kit structure + cascade |
 | [src/kit/components/primitives](../../../src/kit/components/primitives) | Kit primitives |
 | [src/kit/components/assemblies](../../../src/kit/components/assemblies) | Kit assemblies |
@@ -589,3 +591,4 @@ Structure review without smoke is incomplete.
 | [assemblies/metrics/stat-item/](../../../src/kit/components/assemblies/metrics/stat-item) | `LwStatItem` README (metrics family; not a primitive) |
 | [assemblies/metrics/stepper/](../../../src/kit/components/assemblies/metrics/stepper) | `LwMetricsStepper` README + unit roadmap |
 | [assemblies/data-view/](../../../src/kit/components/assemblies/data-view) | `LwDataView` family — ROADMAP + table/toolbar README, unit roadmaps |
+| [Kit demo](../../../src/Pages/Lightwell/KitDemo/KitDemo.tsx) | `/lightwell/demo-proof` — smoke route; walkthrough in [examples.md](examples.md#kit-demo-lightwelldemo-proof) |

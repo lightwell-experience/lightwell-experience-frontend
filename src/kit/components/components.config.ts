@@ -1,5 +1,7 @@
 import type { ComponentType, CSSProperties, HTMLAttributes } from 'react';
 import type { LwDataViewTh } from './assemblies/data-view/data-view-cells';
+import ExclamationCircleIcon from '@patternfly/react-icons/dist/esm/icons/exclamation-circle-icon';
+import ExclamationTriangleIcon from '@patternfly/react-icons/dist/esm/icons/exclamation-triangle-icon';
 import InfoCircleIcon from '@patternfly/react-icons/dist/esm/icons/info-circle-icon';
 import RhUiSeverityCriticalFillIcon from '@patternfly/react-icons/dist/esm/icons/rh-ui-severity-critical-fill-icon';
 import RhUiSeverityImportantFillIcon from '@patternfly/react-icons/dist/esm/icons/rh-ui-severity-important-fill-icon';
@@ -14,6 +16,8 @@ import { t_global_icon_color_severity_critical_default } from '@patternfly/react
 import { t_global_icon_color_severity_important_default } from '@patternfly/react-tokens/dist/esm/t_global_icon_color_severity_important_default';
 import { t_global_icon_color_severity_minor_default } from '@patternfly/react-tokens/dist/esm/t_global_icon_color_severity_minor_default';
 import { t_global_icon_color_severity_moderate_default } from '@patternfly/react-tokens/dist/esm/t_global_icon_color_severity_moderate_default';
+import { t_global_icon_color_status_danger_default } from '@patternfly/react-tokens/dist/esm/t_global_icon_color_status_danger_default';
+import { t_global_icon_color_status_warning_default } from '@patternfly/react-tokens/dist/esm/t_global_icon_color_status_warning_default';
 import CodeIcon from '@patternfly/react-icons/dist/esm/icons/code-icon';
 import JavaIcon from '@patternfly/react-icons/dist/esm/icons/java-icon';
 import JsIcon from '@patternfly/react-icons/dist/esm/icons/js-icon';
@@ -189,7 +193,21 @@ export type LwStatus =
   | 'patchMatch'
   | 'minorMatch'
   | 'majorMatch'
-  | 'noMatch';
+  | 'noMatch'
+  // Clearinghouse submission lifecycle
+  | 'pending'
+  | 'submitted'
+  | 'processed'
+  | 'stale'
+  | 'deleted'
+  // Submission retention warning levels (glyph beside the created date)
+  | 'retentionWarning'
+  | 'retentionCritical'
+  // Submitted package URL validity; invalid ones by reason
+  | 'valid'
+  | 'invalid'
+  | 'notAPurl'
+  | 'missingVersion';
 
 /** What `status` accepts: a status, or a raw data value that normalizes to one. */
 export type LwStatusValue = LwStatus | (string & {});
@@ -645,6 +663,31 @@ export const componentsConfig: LwComponentsConfig = {
         text: 'var(--pf-t--global--text--color--nonstatus--on-gray--default)',
       },
     },
+
+    // Stale and deleted are terminal: nothing left to do, so they read like processed.
+    pending: { label: 'Pending', color: 'blue' },
+    submitted: { label: 'Submitted', color: 'green' },
+    processed: { label: 'Processed', color: 'grey' },
+    stale: { label: 'Stale', color: 'grey' },
+    deleted: { label: 'Deleted', color: 'grey' },
+
+    retentionWarning: {
+      label: 'Retention warning',
+      color: 'orange',
+      icon: ExclamationTriangleIcon,
+      paint: { icon: t_global_icon_color_status_warning_default.var },
+    },
+    retentionCritical: {
+      label: 'Retention critical',
+      color: 'red',
+      icon: ExclamationCircleIcon,
+      paint: { icon: t_global_icon_color_status_danger_default.var },
+    },
+
+    valid: { label: 'Valid', color: 'green' },
+    invalid: { label: 'Invalid', color: 'yellow', icon: ExclamationTriangleIcon },
+    notAPurl: { label: 'Not a purl', color: 'yellow', icon: ExclamationTriangleIcon },
+    missingVersion: { label: 'Missing version', color: 'yellow', icon: ExclamationTriangleIcon },
   },
   emptyState: {
     // Root-only harness — no Lightwell-specific EmptyState defaults yet.

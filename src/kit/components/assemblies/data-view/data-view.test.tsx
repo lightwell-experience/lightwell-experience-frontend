@@ -2436,3 +2436,112 @@ describe('filter panel, error state and status counts (D50, LWLP-6224)', () => {
     expect(await screen.findByRole('tooltip')).toHaveTextContent('Critical');
   });
 });
+
+describe('row actions and indicators (D52, LWLP-6225)', () => {
+  const TrashGlyph = () => <svg data-ouia-component-id='trash-glyph' />;
+  const actionColumns = (control: { isDisabled?: boolean } = {}) =>
+    [
+      { key: 'name', header: 'Name' },
+      {
+        key: 'delete',
+        header: '',
+        cell: {
+          control: {
+            kind: 'icon',
+            icon: TrashGlyph,
+            label: 'deleteLabel',
+            opens: 'dialog',
+            disabled: 'locked',
+            ...control,
+          },
+        },
+        props: { screenReaderText: 'Delete' },
+      },
+    ] satisfies LwDataViewTh[];
+  const records = [
+    { id: 'a', name: 'Alpha', deleteLabel: 'Delete Alpha' },
+    { id: 'b', name: 'Bravo' },
+    { id: 'c', name: 'Charlie', deleteLabel: 'Delete Charlie', locked: true },
+  ];
+
+  it('icon control: an icon-only plain button per row that offers it, reporting its key', async () => {
+    const user = userEvent.setup();
+    const onItemSelect = jest.fn();
+    render(
+      <LwDataView
+        aria-label='Actions'
+        columns={actionColumns()}
+        items={records}
+        onItemSelect={onItemSelect}
+      />,
+    );
+
+    expect(screen.getByRole('columnheader', { name: 'Delete' })).toBeInTheDocument();
+    const alpha = screen.getByRole('button', { name: 'Delete Alpha' });
+    expect(alpha).toHaveClass('pf-m-plain');
+    expect(alpha).toHaveAttribute('aria-haspopup', 'dialog');
+    expect(within(alpha).getByTestId('trash-glyph')).toBeInTheDocument();
+    // No label → no button, and no dash either.
+    const bravoRow = screen.getByRole('row', { name: /Bravo/ });
+    expect(within(bravoRow).queryByRole('button')).not.toBeInTheDocument();
+    expect(within(bravoRow).queryByText('—')).not.toBeInTheDocument();
+    // Per-row disabled.
+    expect(screen.getByRole('button', { name: 'Delete Charlie' })).toBeDisabled();
+
+    await user.click(alpha);
+    expect(onItemSelect).toHaveBeenCalledWith(records[0], 'delete');
+  });
+
+  it('icon control: column-wide disabled', () => {
+    render(
+      <LwDataView
+        aria-label='Actions'
+        columns={actionColumns({ isDisabled: true })}
+        items={records}
+        onItemSelect={jest.fn()}
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'Delete Alpha' })).toBeDisabled();
+  });
+
+  it('indicator: the status glyph after a timestamp, named by the record, its tooltip on hover', async () => {
+    const user = userEvent.setup();
+    const { container } = render(
+      <LwDataView
+        aria-label='Indicators'
+        columns={[
+          {
+            key: 'created',
+            header: 'Created',
+            cell: { type: 'timestamp', detail: 'createdBy', indicator: 'warning' },
+          },
+        ]}
+        items={[
+          {
+            id: 'a',
+            created: '2026-10-20T10:00:00Z',
+            createdBy: 'by someone',
+            warning: {
+              status: 'retentionCritical',
+              label: 'Becomes stale in 1 day',
+              tooltip: 'Submit within 1 day.',
+            },
+          },
+          { id: 'b', created: '2026-10-21T10:00:00Z' },
+        ]}
+      />,
+    );
+
+    const indicator = screen.getByRole('button', { name: 'Becomes stale in 1 day' });
+    const cell = indicator.closest('td');
+    expect(cell).toContainElement(container.querySelector('time'));
+    expect(cell).toHaveTextContent('by someone');
+    expect(indicator.querySelector('svg')).toHaveStyle({
+      color: 'var(--pf-t--global--icon--color--status--danger--default)',
+    });
+    expect(screen.getAllByRole('button')).toHaveLength(1);
+
+    await user.hover(indicator);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Submit within 1 day.');
+  });
+});

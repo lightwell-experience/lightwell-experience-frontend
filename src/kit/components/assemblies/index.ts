@@ -74,6 +74,7 @@ export type {
   LwDataViewColumnHelp,
   LwDataViewControl,
   LwDataViewControlCell,
+  LwDataViewIndicator,
   LwDataViewValueCell,
   LwDataViewTd,
   LwDataViewTr,

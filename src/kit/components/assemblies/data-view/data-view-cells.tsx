@@ -43,6 +43,13 @@ export type LwDataViewListEntry = string | { text: string; copy?: string };
 /** Popover content a record supplies for a column's status label (`popover` field). */
 export type LwDataViewStatusPopover = Omit<LwPopoverProps, 'hasTrigger'>;
 
+/**
+ * A status glyph a record puts after a cell's value (`indicator` field, D52): the status
+ * registry's icon in its `paint.icon` colour, `label` as the accessible name, `tooltip`
+ * (default: `label`) on hover / focus. E.g. a retention warning beside a created date.
+ */
+export type LwDataViewIndicator = { status: string; label: string; tooltip?: ReactNode };
+
 /** A record: display values keyed by column `key`, plus a stable `id`. */
 export type LwDataViewItem = { id: string } & Record<string, unknown>;
 
@@ -66,7 +73,8 @@ export type LwDataViewColumnHelp = string | { term: string; description: string 
  * (default text). The other string fields name more record fields: `detail` (secondary
  * line), `status` (label after the value), `icon` (raw
  * ecosystem value; its registry icon shows before the value), `popover` (content for the
- * status label), `label` (accessible name for a `link`).
+ * status label), `indicator` (an `LwDataViewIndicator`: status glyph with a tooltip after
+ * the value), `label` (accessible name for a `link`).
  */
 export type LwDataViewValueCell = {
   type?: LwDataViewCellType;
@@ -74,6 +82,7 @@ export type LwDataViewValueCell = {
   status?: string;
   icon?: string;
   popover?: string;
+  indicator?: string;
   /** A control under the value and its detail, in the same cell. */
   action?: LwDataViewAction;
   control?: undefined;
@@ -89,6 +98,9 @@ export type LwDataViewValueCell = {
  *   something requires `label` (the record field with the accessible name).
  * - `button` — a small secondary `LwButton`; its text is the record's `label` field;
  *   activates `onItemSelect(item, key)`; `opens` sets its ARIA.
+ * - `icon` — an icon-only plain `LwButton` (PF's row-action pattern, e.g. download /
+ *   delete); the record's `label` field is its accessible name, and a row without one
+ *   shows no button; activates `onItemSelect(item, key)`.
  * - `switch` — record value `true` / `false` (empty → `—`, no switch); `onItemToggle`.
  */
 export type LwDataViewControl =
@@ -106,6 +118,18 @@ export type LwDataViewControl =
       opens?: 'drawer' | 'dialog';
       /** Glyph before the text — an icon component (e.g. PF `CodeIcon`). */
       icon?: ComponentType;
+    }
+  | {
+      kind: 'icon';
+      /** Record field: the button's accessible name ("Delete report.json"); empty → no button. */
+      label: string;
+      /** The glyph (e.g. PF `TrashIcon`). */
+      icon: ComponentType;
+      opens?: 'drawer' | 'dialog';
+      /** Literal: every row's button is disabled (e.g. while a delete is in flight). */
+      isDisabled?: boolean;
+      /** Record field: `true` disables this row's button. */
+      disabled?: string;
     }
   | {
       kind: 'switch';
@@ -231,6 +255,7 @@ type CellDecoration = {
   status?: unknown;
   icon?: unknown;
   popover?: unknown;
+  indicator?: unknown;
 };
 
 /** The value, its secondary line (clamped, full text in a tooltip) and its action, stacked. */
@@ -427,7 +452,7 @@ function renderValue(
 function renderValueBody(
   type: LwDataViewCellType | undefined,
   value: unknown,
-  { action, detail, status, icon, popover }: CellDecoration,
+  { action, detail, status, icon, popover, indicator }: CellDecoration,
 ): ReactNode {
   switch (type) {
     case 'number':
@@ -437,7 +462,7 @@ function renderValueBody(
         action,
       );
     case 'timestamp':
-      return withDetail(renderTimestamp(value), detail, action);
+      return decorate(renderTimestamp(value), { action, detail, status, icon, popover, indicator });
     case 'statusCounts':
       return withDetail(renderStatusCounts(value), detail, action);
     case 'statusLabel':
@@ -452,21 +477,50 @@ function renderValueBody(
             action,
           );
     default:
-      return decorate(text(value), { action, detail, status, icon, popover });
+      return decorate(text(value), { action, detail, status, icon, popover, indicator });
   }
+}
+
+const isIndicator = (value: unknown): value is LwDataViewIndicator =>
+  value != null &&
+  typeof value === 'object' &&
+  typeof (value as LwDataViewIndicator).status === 'string' &&
+  typeof (value as LwDataViewIndicator).label === 'string';
+
+/**
+ * An `indicator`: the status's registry glyph in a plain circle button (`LwTooltip`'s
+ * default trigger), named by `label`, explained by `tooltip` (D52).
+ */
+function renderIndicator({ status, label, tooltip }: LwDataViewIndicator): ReactNode {
+  const look = toLwStatus(status);
+  const { icon: Glyph, paint } = look ? componentsConfig.status[look] : {};
+  return (
+    <LwTooltip
+      content={tooltip ?? label}
+      triggerProps={{
+        'aria-label': label,
+        children: Glyph ? (
+          <LwIcon>
+            <Glyph style={paint?.icon ? { color: paint.icon } : undefined} />
+          </LwIcon>
+        ) : undefined,
+      }}
+    />
+  );
 }
 
 /**
  * The value with its decorations: registry icon before it, status label (with the
- * record's popover) after it, `detail` as a secondary line under the row.
+ * record's popover) and indicator glyph after it, `detail` as a secondary line under the row.
  */
 function decorate(
   main: ReactNode,
-  { action, detail, status, icon, popover }: CellDecoration,
+  { action, detail, status, icon, popover, indicator }: CellDecoration,
 ): ReactNode {
   const Glyph = isEmpty(icon) ? undefined : getLwEcosystemIcon(String(icon));
+  const hasIndicator = isIndicator(indicator);
   const inline =
-    Glyph || !isEmpty(status) ? (
+    Glyph || !isEmpty(status) || hasIndicator ? (
       <span className='lw-c-data-view__cell-inline'>
         {Glyph ? (
           <LwIcon size='xl' className='lw-c-data-view__cell-icon'>
@@ -480,6 +534,7 @@ function decorate(
             popover={popover as LwDataViewStatusPopover | undefined}
           />
         )}
+        {hasIndicator ? renderIndicator(indicator) : null}
       </span>
     ) : (
       main
@@ -506,6 +561,7 @@ function renderCell<T extends LwDataViewItem>(
     status: field(cell.status),
     icon: field(cell.icon),
     popover: field(cell.popover),
+    indicator: field(cell.indicator),
   };
 
   if (cell.type === 'list') {
@@ -561,6 +617,25 @@ function renderControl<T extends LwDataViewItem>(
         isChecked={value === true}
         isDisabled={control.isDisabled === true || isRowDisabled || !select.onItemToggle}
         onChange={(_event, checked) => select.onItemToggle?.(item, checked, key)}
+      />
+    );
+  }
+
+  if (control.kind === 'icon') {
+    // A row action this row doesn't offer: no button, and no dash in an actions column.
+    if (isEmpty(label) || !select.onItemSelect || !(select.isItemSelectable?.(item) ?? true)) {
+      return null;
+    }
+    const Glyph = control.icon;
+    const isRowDisabled = control.disabled != null && item[control.disabled] === true;
+    return (
+      <LwButton
+        variant='plain'
+        aria-label={ariaLabel}
+        icon={<Glyph />}
+        isDisabled={control.isDisabled === true || isRowDisabled}
+        {...linkAriaOf(control.opens, select.selectedItemId === item.id)}
+        onClick={() => select.onItemSelect?.(item, key)}
       />
     );
   }

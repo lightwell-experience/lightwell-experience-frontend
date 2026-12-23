@@ -19,6 +19,7 @@ export type {
   LwDataViewColumnHelp,
   LwDataViewControl,
   LwDataViewControlCell,
+  LwDataViewIndicator,
   LwDataViewValueCell,
 } from './data-view-cells';
 

@@ -1,29 +1,6 @@
-import { useEffect, useState } from 'react';
-import {
-  Flex,
-  FlexItem,
-  Label,
-  LabelColor,
-  Pagination,
-  ToolbarItem,
-  ToolbarItemVariant,
-  Tooltip,
-} from '@patternfly/react-core';
-import { SkeletonTableBody, ErrorState } from '@patternfly/react-component-groups';
-import { DataView } from '@patternfly/react-data-view/dist/dynamic/DataView';
-import {
-  DataViewTable,
-  DataViewTh,
-  DataViewTrObject,
-} from '@patternfly/react-data-view/dist/dynamic/DataViewTable';
-import { DataViewToolbar } from '@patternfly/react-data-view/dist/dynamic/DataViewToolbar';
-import { DataViewFilters } from '@patternfly/react-data-view/dist/dynamic/DataViewFilters';
-import { DataViewTextFilter } from '@patternfly/react-data-view/dist/dynamic/DataViewTextFilter';
-import { DataViewCheckboxFilter } from '@patternfly/react-data-view/dist/dynamic/DataViewCheckboxFilter';
+import { useEffect, useMemo, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import EmptyTableDataView from 'components/EmptyTableDataView/EmptyTableDataView';
-import { LwButton } from 'kit/components/primitives';
-import useTableActiveState from 'Hooks/tables/useTableActiveState';
+import { LwDataView, type LwDataViewFilter } from 'kit/components/assemblies';
 import { LIGHTWELL_LENS_USE_MOCK } from 'Pages/Lightwell/constants';
 import {
   getMockCoveragePackagesList,
@@ -36,63 +13,9 @@ import {
   usePackageCoverageTable,
 } from '../hooks/usePackageCoverageTable';
 import type { CoverageReportPackage } from 'services/Lightwell/CoverageReportsApi';
-import { matchLabelStyle } from '../charts/chartTheme';
-import { COVERAGE_DISPLAY_MATCH_LABEL, getCoverageDisplayMatch } from '../utils/matchSegments';
 import type { EcosystemInfo } from '../utils/ecosystem';
+import { getPackageCoverageColumns, toPackageCoverageItem } from '../utils/packageCoverageColumns';
 import PartialMatchDrawer from './PartialMatchDrawer';
-import {
-  CVE_SEVERITIES,
-  formatCvssRange,
-  getTotalCveCount,
-  renderCveSeverityIcon,
-} from '../utils/cveSeverity';
-
-type ColumnWidth = 10 | 15 | 20 | 25;
-type ColumnDef = { name: string; width: ColumnWidth };
-
-const BASE_COLUMNS: ColumnDef[] = [
-  { name: 'Package', width: 20 },
-  { name: 'Version', width: 15 },
-  { name: 'Ecosystem', width: 20 },
-  { name: 'Match', width: 15 },
-];
-
-// Appended only when the report has CVE data; see showCveColumns.
-const CVE_COLUMNS: ColumnDef[] = [
-  { name: 'CVE Fixes (net delta)', width: 15 },
-  { name: 'CVSS Scores', width: 15 },
-];
-
-const renderCveFixesCell = (pkg: CoverageReportPackage) => {
-  if (getTotalCveCount(pkg.cve_count) === 0) {
-    return '—';
-  }
-
-  return (
-    <Flex
-      alignItems={{ default: 'alignItemsCenter' }}
-      gap={{ default: 'gapMd' }}
-      flexWrap={{ default: 'nowrap' }}
-    >
-      {CVE_SEVERITIES.filter((meta) => pkg.cve_count[meta.key] > 0).map((meta) => (
-        <FlexItem key={meta.key}>
-          <Tooltip content={meta.label} position='top'>
-            <Flex
-              alignItems={{ default: 'alignItemsCenter' }}
-              gap={{ default: 'gapXs' }}
-              flexWrap={{ default: 'nowrap' }}
-            >
-              {renderCveSeverityIcon(meta)}
-              <span>{pkg.cve_count[meta.key]}</span>
-            </Flex>
-          </Tooltip>
-        </FlexItem>
-      ))}
-    </Flex>
-  );
-};
-
-const renderCvssScoresCell = (pkg: CoverageReportPackage) => formatCvssRange(pkg.cve_range);
 
 type PackageCoverageTableProps = {
   uuid: string;
@@ -116,23 +39,11 @@ const PackageCoverageTable = ({
   const useMock = LIGHTWELL_LENS_USE_MOCK;
   // Partial-match details drawer: the package whose row name was clicked.
   const [selectedPartial, setSelectedPartial] = useState<CoverageReportPackage | null>(null);
-  const ecosystemNames = ecosystems.map(({ name }) => name);
-  const ecosystemSupportByName = new Map(
-    ecosystems.map(({ name, supported }) => [name, supported]),
-  );
 
-  const {
-    filters,
-    debouncedFilters,
-    isFiltered,
-    clearAllFiltersAndResetPage,
-    filtersActiveAttributeResetKey,
-    handleFilterChange,
-    paginationProps,
-    ecosystemFilterOptions,
-  } = table;
-
+  const { filters, debouncedFilters, onFiltersChange, paginationProps, ecosystemFilterOptions } =
+    table;
   const { page, perPage } = paginationProps;
+  const ecosystemNames = useMemo(() => ecosystems.map(({ name }) => name), [ecosystems]);
 
   const mockPackagesQuery = useQuery({
     queryKey: [MOCK_COVERAGE_PACKAGES_QUERY_KEY, page, perPage, debouncedFilters, ecosystemNames],
@@ -152,7 +63,6 @@ const PackageCoverageTable = ({
 
   const {
     isLoading,
-    isFetching,
     isError,
     isPlaceholderData,
     data = { data: [], meta: { count: 0, limit: 20, offset: 0 } },
@@ -176,170 +86,82 @@ const PackageCoverageTable = ({
     onPackageCountChange(count);
   }, [onPackageCountChange, isLoading, isError, isPlaceholderData, count]);
 
-  const pagination = { ...paginationProps, itemCount: count };
-  const activeState = useTableActiveState({
-    isLoading,
-    count,
-    isFetching,
-    isError,
-  });
+  const columns = useMemo(() => getPackageCoverageColumns(showCveColumns), [showCveColumns]);
 
-  const columns = showCveColumns ? [...BASE_COLUMNS, ...CVE_COLUMNS] : BASE_COLUMNS;
+  const items = useMemo(() => {
+    const isSupported = new Map(ecosystems.map(({ name, supported }) => [name, supported]));
+    return packages.map((pkg) =>
+      toPackageCoverageItem(pkg, isSupported.get(pkg.ecosystem) ?? true),
+    );
+  }, [packages, ecosystems]);
 
-  const dataViewColumns: DataViewTh[] = columns.map(({ name, width }) => ({
-    cell: name,
-    props: { width },
-  }));
-
-  const dataViewRows: DataViewTrObject[] = packages.map((pkg: CoverageReportPackage) => {
-    const displayMatch = getCoverageDisplayMatch(pkg);
-    const text = COVERAGE_DISPLAY_MATCH_LABEL[displayMatch];
-    const supported = ecosystemSupportByName.get(pkg.ecosystem)!;
-    return {
-      id: `${pkg.ecosystem}-${pkg.name}-${pkg.version}`,
-      row: [
-        {
-          cell:
-            pkg.match_status === 'partial' ? (
-              <LwButton
-                variant='link'
-                isInline
-                onClick={() => setSelectedPartial(pkg)}
-                ouiaId={`lightwell-partial-match-trigger-${pkg.ecosystem}-${pkg.name}`}
-              >
-                {pkg.name}
-              </LwButton>
-            ) : (
-              pkg.name
-            ),
-        },
-        { cell: pkg.version || '—' },
-        {
-          cell: (
-            <Flex
-              alignItems={{ default: 'alignItemsCenter' }}
-              gap={{ default: 'gapSm' }}
-              flexWrap={{ default: 'nowrap' }}
-              style={{ minWidth: 0 }}
-            >
-              <span>{pkg.ecosystem}</span>
-              {supported ? null : (
-                <Label variant='outline' color={LabelColor.grey} isCompact>
-                  Unsupported
-                </Label>
-              )}
-            </Flex>
-          ),
-        },
-        {
-          cell: (
-            <Label isCompact style={matchLabelStyle(displayMatch)}>
-              {text}
-            </Label>
-          ),
-        },
-        ...(showCveColumns
-          ? [{ cell: renderCveFixesCell(pkg) }, { cell: renderCvssScoresCell(pkg) }]
-          : []),
-      ],
-    };
-  });
-
-  const ouiaId = 'lightwell-package-coverage-table';
-
-  const topPagination = (
-    <Pagination
-      id='lightwell-package-coverage-top-pagination'
-      widgetId='lightwellPackageCoverageTopPaginationWidgetId'
-      {...pagination}
-      isCompact
-    />
-  );
-
-  const bottomPagination = (
-    <Pagination
-      id='lightwell-package-coverage-bottom-pagination'
-      widgetId='lightwellPackageCoverageBottomPaginationWidgetId'
-      {...pagination}
-      variant='bottom'
-    />
+  const filterItems = useMemo<LwDataViewFilter[]>(
+    () => [
+      { id: 'search', type: 'text', title: 'Package', placeholder: 'Search packages...' },
+      {
+        id: 'match_view',
+        type: 'checkbox',
+        title: 'Match',
+        placeholder: 'Filter by match',
+        options: matchFilterOptions,
+      },
+      {
+        id: 'ecosystem',
+        type: 'checkbox',
+        title: 'Ecosystem',
+        placeholder: 'Filter by ecosystem',
+        options: ecosystemFilterOptions,
+      },
+      ...(showCveColumns
+        ? [
+            {
+              id: 'cve_severities',
+              type: 'checkbox' as const,
+              title: 'CVE severity',
+              placeholder: 'Filter by CVE severity',
+              options: cveSeverityFilterOptions,
+            },
+          ]
+        : []),
+    ],
+    [ecosystemFilterOptions, showCveColumns],
   );
 
   return (
     <PartialMatchDrawer selected={selectedPartial} onClose={() => setSelectedPartial(null)}>
-      <DataView data-ouia-component-id={ouiaId} activeState={activeState}>
-        <DataViewToolbar
-          ouiaId='lightwell-package-coverage-toolbar'
-          clearAllFilters={clearAllFiltersAndResetPage}
-          filters={
-            <DataViewFilters onChange={handleFilterChange} values={filters}>
-              <DataViewTextFilter
-                key={`search-${filtersActiveAttributeResetKey}`}
-                filterId='search'
-                ouiaId='lightwell-package-coverage-filter-search'
-                title='Package'
-                placeholder='Search packages...'
-              />
-              <DataViewCheckboxFilter
-                filterId='match_view'
-                ouiaId='lightwell-package-coverage-filter-match'
-                title='Match'
-                placeholder='Filter by match'
-                options={matchFilterOptions}
-              />
-              <DataViewCheckboxFilter
-                filterId='ecosystem'
-                ouiaId='lightwell-package-coverage-filter-ecosystem'
-                title='Ecosystem'
-                placeholder='Filter by ecosystem'
-                options={ecosystemFilterOptions}
-              />
-              {showCveColumns ? (
-                <DataViewCheckboxFilter
-                  filterId='cve_severities'
-                  ouiaId='lightwell-package-coverage-filter-cve-severity'
-                  title='CVE severity'
-                  placeholder='Filter by CVE severity'
-                  options={cveSeverityFilterOptions}
-                />
-              ) : null}
-            </DataViewFilters>
-          }
-        >
-          <ToolbarItem variant={ToolbarItemVariant.pagination} align={{ default: 'alignEnd' }}>
-            {topPagination}
-          </ToolbarItem>
-        </DataViewToolbar>
-        <DataViewTable
-          aria-label='Package coverage table'
-          ouiaId={ouiaId}
-          variant='compact'
-          columns={dataViewColumns}
-          rows={dataViewRows}
-          bodyStates={{
-            empty: (
-              <EmptyTableDataView
-                ouiaId={ouiaId}
-                variant={isFiltered ? 'filtered' : 'zero'}
-                itemName='packages'
-                zeroBody='No packages were found in this manifest.'
-                colSpan={columns.length}
-                onClearFilters={clearAllFiltersAndResetPage}
-              />
-            ),
-            loading: <SkeletonTableBody rowsCount={perPage} columnsCount={columns.length} />,
-            error: (
-              <ErrorState
-                titleText='Unable to load packages'
-                bodyText='There was an error retrieving data. Check your connection and reload the page.'
-                // Pass fragment to avoid rendering the default footer with a CTA button
-                customFooter={<></>}
-              />
-            ),
-          }}
-        />
-        <DataViewToolbar pagination={bottomPagination} />
-      </DataView>
+      <LwDataView
+        aria-label='Package coverage table'
+        ouiaId='lightwell-package-coverage-table'
+        containerOuiaId='lightwell-package-coverage'
+        columns={columns}
+        items={items}
+        isItemSelectable={(item) => (item.pkg as CoverageReportPackage).match_status === 'partial'}
+        onItemSelect={(item) => setSelectedPartial(item.pkg as CoverageReportPackage)}
+        selectedItemId={
+          selectedPartial
+            ? `${selectedPartial.ecosystem}-${selectedPartial.name}-${selectedPartial.version}`
+            : undefined
+        }
+        isLoading={isLoading}
+        isPlaceholderData={isPlaceholderData}
+        isError={isError}
+        errorState={{
+          titleText: 'Unable to load packages',
+          bodyText:
+            'There was an error retrieving data. Check your connection and reload the page.',
+        }}
+        filters={{ items: filterItems, values: filters, onChange: onFiltersChange }}
+        // Server-paginated: controlled so a page change refetches.
+        pagination={{ ...paginationProps, itemCount: count }}
+        emptyState={{
+          titleText: 'No packages match the filter criteria',
+          bodyText: 'Clear all filters to show more results.',
+          noData: {
+            titleText: 'No packages',
+            bodyText: 'No packages were found in this manifest.',
+          },
+        }}
+      />
     </PartialMatchDrawer>
   );
 };

@@ -26,6 +26,10 @@ export { LwDataViewToolbar } from './data-view-toolbar/data-view-toolbar';
 export type {
   LwDataViewToolbarProps,
   LwDataViewSearchProps,
+  LwDataViewFilter,
+  LwDataViewFilterOption,
+  LwDataViewFilterValues,
+  LwDataViewFiltersConfig,
   LwDataViewPaginationProps,
   LwDataViewPanelToggleProps,
 } from './data-view-toolbar/data-view-toolbar';

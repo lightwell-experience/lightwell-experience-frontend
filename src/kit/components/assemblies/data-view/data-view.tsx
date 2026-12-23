@@ -60,8 +60,13 @@ import { LwButton } from '../../primitives/button/button';
 import { LwCard } from '../../primitives/card/card';
 import { LwDrawer, type LwDrawerResponsiveConfig } from '../../primitives/drawer/drawer';
 import { LwEmptyState } from '../../primitives/empty-state/empty-state';
+import { LwErrorState } from '../../primitives/error-state/error-state';
 import {
   LwDataViewToolbar,
+  clearedFilterValues,
+  hasActiveFilterValues,
+  renderDataViewFilters,
+  type LwDataViewFiltersConfig,
   type LwDataViewSearchProps,
   type LwDataViewPaginationProps,
   type LwDataViewPanelToggleProps,
@@ -256,6 +261,14 @@ type LwDataViewOwnedProps = {
    */
   isPlaceholderData?: boolean;
   /**
+   * `true` when the data failed to load: the table shows `LwErrorState` with
+   * `errorState` copy (or `bodyStates[DataViewState.error]`). Wins over
+   * `isLoading`; explicit `activeState` still wins over both.
+   */
+  isError?: boolean;
+  /** Copy for the `isError` state. Defaults: "Unable to load data" and a retry hint. */
+  errorState?: { titleText?: string; bodyText?: string };
+  /**
    * Explicit loading/error/empty state override. Prefer `isLoading` for the common
    * case — the assembly derives `loading` and `empty` states automatically from
    * `isLoading` and `rows`. Use this only when finer control is needed (e.g., error
@@ -338,6 +351,15 @@ type LwDataViewOwnedProps = {
    * Toolbar is hidden during `activeState === DataViewState.loading`.
    */
   search?: LwDataViewSearchProps;
+  /**
+   * Filters for the built-in toolbar (D50): a stable catalog (`items`) plus
+   * controlled `values` / `onChange`. The toolbar renders PF `DataViewFilters`
+   * with its chips and "Clear filters"; any non-empty value counts as an active
+   * filter for the empty state, and its "Reset filters" button clears them, so
+   * the page passes neither `emptyState.hasActiveFilters` nor `onClearFilters`.
+   * The page keeps the state (it drives the query) and resets its page on change.
+   */
+  filters?: LwDataViewFiltersConfig;
   /**
    * Pagination for the built-in top toolbar. Omit `page`/`perPage`/`onSetPage`/
    * `onPerPageSelect` for uncontrolled behavior — `LwDataView` owns page state
@@ -551,6 +573,8 @@ function stripRowSortValues(row: LwDataViewTr): DataViewTr {
 export function LwDataView({
   isLoading,
   isPlaceholderData,
+  isError,
+  errorState,
   activeState,
   columns: columnsProp,
   rows: rowsProp,
@@ -565,6 +589,7 @@ export function LwDataView({
   onSortChange,
   sort,
   search,
+  filters,
   pagination,
   isResident,
   panelToggle,
@@ -645,7 +670,7 @@ export function LwDataView({
     if (rowCount === 0) return DataViewState.empty;
     return undefined;
   })();
-  const resolvedActiveState = activeState ?? derivedActiveState;
+  const resolvedActiveState = activeState ?? (isError ? DataViewState.error : derivedActiveState);
 
   // ─── Sort state (internal) ────────────────────────────────────────────────
   // Sort is off by default — call sites opt in per-column via
@@ -832,8 +857,18 @@ export function LwDataView({
   // `pagination.itemCount` means results exist beyond this (empty) page, so
   // the pagination controls must stay reachable. Placeholder rows are never
   // the real data, so they are not true empty either.
-  const hasActiveFilters = emptyState?.hasActiveFilters ?? false;
-  const onClearFilters = emptyState?.onClearFilters;
+  // Filters (D50): a held value is an active filter. Clearing remounts the
+  // controls so PF's attribute menu returns to the first filter as well.
+  const [filtersResetKey, setFiltersResetKey] = useState(0);
+  const hasFilterValues = filters ? hasActiveFilterValues(filters) : false;
+  const clearFilters = filters
+    ? () => {
+        filters.onChange(clearedFilterValues(filters));
+        setFiltersResetKey((key) => key + 1);
+      }
+    : undefined;
+  const hasActiveFilters = (emptyState?.hasActiveFilters ?? false) || hasFilterValues;
+  const onClearFilters = emptyState?.onClearFilters ?? clearFilters;
   const isTrueEmpty =
     useExternalEmptyState &&
     !isPlaceholderData &&
@@ -956,6 +991,17 @@ export function LwDataView({
 
   const mergedBodyStates: Partial<Record<DataViewState, ReactNode>> = {
     [DataViewState.loading]: callerLoadingBody ?? defaultLoadingBody,
+    [DataViewState.error]: (
+      <LwErrorState
+        titleText={errorState?.titleText ?? 'Unable to load data'}
+        bodyText={
+          errorState?.bodyText ??
+          'There was an error retrieving data. Check your connection and try again.'
+        }
+        // No default footer: its call to action leaves the page.
+        customFooter={<></>}
+      />
+    ),
     ...otherBodyStates,
     ...(callerEmptyBody ? { [DataViewState.empty]: callerEmptyBody } : {}),
   };
@@ -996,7 +1042,7 @@ export function LwDataView({
   // Rendered when the caller passes any of search / pagination / panelToggle.
   // Hidden during loading — the assembly manages visibility so callers don't
   // need to gate it manually.
-  const hasBuiltInToolbar = !!(search || shownPagination || panelToggle);
+  const hasBuiltInToolbar = !!(search || filters || shownPagination || panelToggle);
   // Toolbar chrome keys the table background in `'auto'`. Derived from what the
   // caller configured, not from what is on screen, so the surface doesn't flip
   // while the toolbar hides during loading.
@@ -1007,11 +1053,17 @@ export function LwDataView({
 
   // Hidden while loading, except while the user has search text: a search that
   // refetches must not take the box away mid-typing (same rule as true empty).
-  const isToolbarHiddenWhileLoading = isLoadingState && !search?.value;
+  const isToolbarHiddenWhileLoading = isLoadingState && !search?.value && !hasFilterValues;
   const builtInToolbarNode =
     hasBuiltInToolbar && !isToolbarHiddenWhileLoading && !isTrueEmpty ? (
       <LwDataViewToolbar
         search={search}
+        filters={
+          filters ? (
+            <Fragment key={filtersResetKey}>{renderDataViewFilters(filters)}</Fragment>
+          ) : undefined
+        }
+        clearAllFilters={clearFilters}
         pagination={shownPagination}
         paginationItemProps={builtInPaginationItemProps}
         panelToggle={resolvedPanelToggle}

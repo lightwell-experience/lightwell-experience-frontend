@@ -148,6 +148,20 @@
   white-space: nowrap;
 }
 
+/* `statusCounts` cells: one glyph + count per status, in a row. */
+.lw-c-data-view__status-counts {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pf-t--global--spacer--md);
+  white-space: nowrap;
+}
+
+.lw-c-data-view__status-count {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pf-t--global--spacer--xs);
+}
+
 /* `list` cells: first entry and the row's toggle on one line, the rest stacked
  * under it when the row is expanded. */
 .lw-c-data-view__list {

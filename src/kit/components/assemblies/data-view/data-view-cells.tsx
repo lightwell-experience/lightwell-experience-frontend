@@ -19,6 +19,7 @@ import {
   getLwDataViewDefaults,
   getLwEcosystemIcon,
   toLwStatus,
+  type LwStatus,
 } from 'kit/components/components.config';
 import { LwButton } from 'kit/components/primitives/button/button';
 import { LwIcon } from 'kit/components/primitives/icon/icon';
@@ -28,7 +29,8 @@ import { LwSkeleton } from 'kit/components/primitives/skeleton/skeleton';
 import { LwSwitch } from 'kit/components/primitives/switch/switch';
 import { LwTooltip } from 'kit/components/primitives/tooltip/tooltip';
 
-export type LwDataViewCellType = 'text' | 'number' | 'statusLabel' | 'link' | 'list' | 'timestamp';
+export type LwDataViewCellType =
+  'text' | 'number' | 'statusLabel' | 'statusCounts' | 'link' | 'list' | 'timestamp';
 
 dayjs.extend(relativeTime);
 
@@ -255,6 +257,7 @@ const STACKING_TYPES = new Set<LwDataViewCellType | undefined>([
   'text',
   'number',
   'statusLabel',
+  'statusCounts',
   'timestamp',
 ]);
 
@@ -368,6 +371,47 @@ function renderTimestamp(value: unknown): ReactNode {
   );
 }
 
+/** A `statusCounts` value's non-zero entries, in status-registry order. */
+const statusCountEntries = (value: unknown): [LwStatus, number][] =>
+  value != null && typeof value === 'object'
+    ? Object.entries(value as Record<string, unknown>)
+        .map(([key, count]) => [toLwStatus(key), count] as const)
+        .filter((entry): entry is [LwStatus, number] => entry[0] != null && Number(entry[1]) > 0)
+        .sort(([a], [b]) => STATUS_ORDER.indexOf(a) - STATUS_ORDER.indexOf(b))
+    : [];
+
+/**
+ * A `statusCounts` cell: one status glyph and count per non-zero entry (e.g. CVE fixes by
+ * severity), the status label in a tooltip. Value: `{ [status]: count }`.
+ */
+function renderStatusCounts(value: unknown): ReactNode {
+  const entries = statusCountEntries(value);
+  if (entries.length === 0) return EMPTY;
+  return (
+    <span className='lw-c-data-view__status-counts'>
+      {entries.map(([status, count]) => {
+        const { icon: Glyph, label, paint } = componentsConfig.status[status];
+        return (
+          <LwTooltip key={status} content={label ?? status}>
+            <span
+              className='lw-c-data-view__status-count'
+              tabIndex={0}
+              aria-label={`${label ?? status}: ${count}`}
+            >
+              {Glyph ? (
+                <LwIcon size='sm'>
+                  <Glyph style={paint?.icon ? { color: paint.icon } : undefined} />
+                </LwIcon>
+              ) : null}
+              {count.toLocaleString()}
+            </span>
+          </LwTooltip>
+        );
+      })}
+    </span>
+  );
+}
+
 /** One value rendered by its cell type (everything but `link`, which needs a record). */
 function renderValue(
   type: LwDataViewCellType | undefined,
@@ -394,6 +438,8 @@ function renderValueBody(
       );
     case 'timestamp':
       return withDetail(renderTimestamp(value), detail, action);
+    case 'statusCounts':
+      return withDetail(renderStatusCounts(value), detail, action);
     case 'statusLabel':
       return isEmpty(value)
         ? EMPTY
@@ -556,6 +602,9 @@ export function sortValueOf(column: LwDataViewTh, item: LwDataViewItem): string 
   const value = column.key != null ? item[column.key] : undefined;
   const type = valueCellOf(column)?.type;
   if (type === 'statusLabel') return statusRank(value);
+  if (type === 'statusCounts') {
+    return statusCountEntries(value).reduce((total, [, count]) => total + count, 0);
+  }
   if (type === 'list') {
     const [first] = listEntries(value);
     return first ? entryText(first) : '';

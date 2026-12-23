@@ -1,6 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import { useDataViewFilters } from '@patternfly/react-data-view/dist/dynamic/Hooks';
-import type { DataViewFilterOption } from '@patternfly/react-data-view/dist/dynamic/DataViewFilters';
+import type { LwDataViewFilterOption } from 'kit/components/assemblies';
 import useDebounce from 'Hooks/useDebounce';
 import { usePaginationLocalStorage } from 'Hooks/tables/usePaginationLocalStorage';
 import { lightwellCoveragePkgsPerPageKey } from 'Pages/Lightwell/constants';
@@ -9,11 +8,11 @@ import { CVE_SEVERITIES } from '../utils/cveSeverity';
 import { EcosystemInfo } from '../utils/ecosystem';
 import { COVERAGE_DISPLAY_MATCH_LABEL, COVERAGE_DISPLAY_MATCHES } from '../utils/matchSegments';
 
-export const cveSeverityFilterOptions: DataViewFilterOption[] = CVE_SEVERITIES.map(
+export const cveSeverityFilterOptions: LwDataViewFilterOption[] = CVE_SEVERITIES.map(
   ({ key, label }) => ({ label, value: key }),
 );
 
-export const matchFilterOptions: DataViewFilterOption[] = COVERAGE_DISPLAY_MATCHES.map((id) => ({
+export const matchFilterOptions: LwDataViewFilterOption[] = COVERAGE_DISPLAY_MATCHES.map((id) => ({
   label: COVERAGE_DISPLAY_MATCH_LABEL[id],
   value: id,
 }));
@@ -25,6 +24,11 @@ const initialFilters: CoverageReportPackageFilters = {
   cve_severities: [],
 };
 
+/**
+ * Coverage table state, lifted so the page-level export reuses the applied filters.
+ * The table renders the filter controls (`LwDataView` `filters`); this owns their values,
+ * the debounced copy the queries use, and the page reset a filter change brings.
+ */
 export const usePackageCoverageTable = (ecosystems: EcosystemInfo[]) => {
   const { page, perPage, onPerPageSelect, onSetPage, setPage } = usePaginationLocalStorage({
     key: lightwellCoveragePkgsPerPageKey,
@@ -37,10 +41,7 @@ export const usePackageCoverageTable = (ecosystems: EcosystemInfo[]) => {
     onPerPageSelect,
   };
 
-  const { filters, onSetFilters, clearAllFilters } =
-    useDataViewFilters<CoverageReportPackageFilters>({
-      initialFilters,
-    });
+  const [filters, setFilters] = useState<CoverageReportPackageFilters>(initialFilters);
 
   const hasActiveFilters =
     !!filters.search ||
@@ -51,25 +52,15 @@ export const usePackageCoverageTable = (ecosystems: EcosystemInfo[]) => {
 
   const debouncedFilters = useDebounce(filters, hasActiveFilters ? 500 : 0);
 
-  const isFiltered = hasActiveFilters;
-
-  const [filtersActiveAttributeResetKey, setFiltersActiveAttributeResetKey] = useState(0);
-
-  const clearAllFiltersAndResetPage = useCallback(() => {
-    clearAllFilters();
-    setFiltersActiveAttributeResetKey((current) => current + 1);
-    setPage(1);
-  }, [clearAllFilters, setPage]);
-
-  const handleFilterChange = useCallback(
-    (_key: string, newValues: Partial<CoverageReportPackageFilters>) => {
-      onSetFilters(newValues);
+  const onFiltersChange = useCallback(
+    (next: CoverageReportPackageFilters) => {
+      setFilters(next);
       setPage(1);
     },
-    [onSetFilters, setPage],
+    [setPage],
   );
 
-  const ecosystemFilterOptions: DataViewFilterOption[] = useMemo(
+  const ecosystemFilterOptions: LwDataViewFilterOption[] = useMemo(
     () => ecosystems.map((ecosystem) => ({ label: ecosystem.name, value: ecosystem.name })),
     [ecosystems],
   );
@@ -77,10 +68,7 @@ export const usePackageCoverageTable = (ecosystems: EcosystemInfo[]) => {
   return {
     filters,
     debouncedFilters,
-    isFiltered,
-    clearAllFiltersAndResetPage,
-    filtersActiveAttributeResetKey,
-    handleFilterChange,
+    onFiltersChange,
     paginationProps,
     ecosystemFilterOptions,
   };

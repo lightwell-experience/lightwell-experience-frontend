@@ -1,6 +1,6 @@
 import { Label, type LabelProps } from '@patternfly/react-core';
 import { CopyIcon } from '@patternfly/react-icons/dist/esm/icons/copy-icon';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 
 import {
   getLwLabelDefaults,
@@ -16,13 +16,18 @@ import './label.css';
 /** Shared status (`status` in `components.config.ts`) → PF Label `color` / `variant` / `icon` / text. */
 function getStatusProps(
   status: LwStatusValue,
-): Pick<LabelProps, 'color' | 'variant' | 'icon' | 'children'> {
-  const { icon: Icon, label, color, variant } = getLwStatus(status);
+): Pick<LabelProps, 'color' | 'variant' | 'icon' | 'children' | 'style'> {
+  const { icon: Icon, label, color, variant, paint } = getLwStatus(status);
+  const style = {
+    ...(paint?.background ? { '--pf-v6-c-label--BackgroundColor': paint.background } : {}),
+    ...(paint?.text ? { '--pf-v6-c-label--Color': paint.text } : {}),
+  } as CSSProperties;
   return {
     ...(color ? { color } : {}),
     ...(variant ? { variant } : {}),
     ...(label ? { children: label } : {}),
     ...(Icon ? { icon: <Icon /> } : {}),
+    ...(Object.keys(style).length ? { style } : {}),
   };
 }
 

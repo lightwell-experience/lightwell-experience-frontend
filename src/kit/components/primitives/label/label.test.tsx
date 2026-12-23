@@ -119,3 +119,14 @@ describe('copy', () => {
     expect(first).not.toHaveAttribute('aria-describedby');
   });
 });
+
+describe('status paint', () => {
+  it('paints a status with shared colours (label background and text) and its default text', () => {
+    render(<LwLabel status='exactMatch' />);
+    const label = screen.getByText('Exact match').closest('.pf-v6-c-label') as HTMLElement;
+    expect(label.style.getPropertyValue('--pf-v6-c-label--BackgroundColor')).toContain(
+      '--pf-t--global--color--nonstatus--green--300',
+    );
+    expect(label.style.getPropertyValue('--pf-v6-c-label--Color')).toContain('on-green');
+  });
+});

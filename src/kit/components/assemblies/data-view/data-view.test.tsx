@@ -2276,3 +2276,135 @@ describe('repository view additions: controlled sort, list and timestamp cells (
     expect(document.querySelector('.pf-v6-c-tooltip')).not.toBeInTheDocument();
   });
 });
+
+describe('filters, error state and status counts (D50, LWLP-6224)', () => {
+  const filterItems = [
+    { id: 'search', type: 'text' as const, title: 'Package', placeholder: 'Search packages' },
+    {
+      id: 'kind',
+      type: 'checkbox' as const,
+      title: 'Kind',
+      placeholder: 'Filter by kind',
+      options: [
+        { label: 'Library', value: 'library' },
+        { label: 'Tool', value: 'tool' },
+      ],
+    },
+  ];
+
+  const FilteredTable = ({
+    initial,
+    count = 0,
+    onChange,
+  }: {
+    initial: Record<string, string | string[]>;
+    count?: number;
+    onChange?: (values: Record<string, unknown>) => void;
+  }) => {
+    const [values, setValues] = useState<Record<string, string | string[]>>(initial);
+    return (
+      <LwDataView
+        aria-label='Filtered table'
+        columns={[{ key: 'name', header: 'Name' }]}
+        items={Array.from({ length: count }, (_, index) => ({
+          id: `${index}`,
+          name: `Item ${index}`,
+        }))}
+        filters={{
+          items: filterItems,
+          values,
+          onChange: (next) => {
+            onChange?.(next);
+            setValues(next as Record<string, string | string[]>);
+          },
+        }}
+        emptyState={{
+          titleText: 'No matches',
+          noData: { titleText: 'Nothing here' },
+        }}
+      />
+    );
+  };
+
+  it('renders the catalog as PF filters in the built-in toolbar', async () => {
+    const user = userEvent.setup();
+    render(<FilteredTable initial={{ search: '', kind: [] }} count={2} />);
+
+    expect(screen.getByPlaceholderText('Search packages')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Package' }));
+    const menu = screen.getByRole('menu');
+    expect(within(menu).getByRole('menuitem', { name: 'Package' })).toBeInTheDocument();
+    expect(within(menu).getByRole('menuitem', { name: 'Kind' })).toBeInTheDocument();
+  });
+
+  it('reports the complete next values when one filter changes', async () => {
+    const user = userEvent.setup();
+    const onChange = jest.fn();
+    render(
+      <FilteredTable initial={{ search: '', kind: ['tool'] }} count={2} onChange={onChange} />,
+    );
+
+    await user.type(screen.getByPlaceholderText('Search packages'), 'a');
+    expect(onChange).toHaveBeenLastCalledWith({ search: 'a', kind: ['tool'] });
+  });
+
+  it('treats a held value as an active filter: filtered empty state, Reset clears every filter', async () => {
+    const user = userEvent.setup();
+    const onChange = jest.fn();
+    render(<FilteredTable initial={{ search: 'zzz', kind: ['tool'] }} onChange={onChange} />);
+
+    expect(screen.getByText('No matches')).toBeInTheDocument();
+    // The toolbar stays so the user can recover.
+    expect(screen.getByPlaceholderText('Search packages')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Reset filters' }));
+    expect(onChange).toHaveBeenLastCalledWith({ search: '', kind: [] });
+    // Nothing left to clear and no rows: true empty, no toolbar.
+    expect(screen.getByText('Nothing here')).toBeInTheDocument();
+    expect(screen.queryByPlaceholderText('Search packages')).not.toBeInTheDocument();
+  });
+
+  it('shows the error state with its copy when isError is set', () => {
+    render(
+      <LwDataView
+        aria-label='Failing table'
+        columns={[{ key: 'name', header: 'Name' }]}
+        items={[]}
+        isLoading
+        isError
+        errorState={{ titleText: 'Unable to load packages' }}
+      />,
+    );
+
+    expect(screen.getByText('Unable to load packages')).toBeInTheDocument();
+    expect(
+      screen.getByText('There was an error retrieving data. Check your connection and try again.'),
+    ).toBeInTheDocument();
+  });
+
+  it('statusCounts: a glyph and count per non-zero status, in registry order, label in a tooltip', async () => {
+    const user = userEvent.setup();
+    render(
+      <LwDataView
+        aria-label='Counts table'
+        columns={[{ key: 'fixes', header: 'Fixes', cell: { type: 'statusCounts' } }]}
+        items={[
+          { id: 'a', fixes: { low: 3, critical: 1, moderate: 0 } },
+          { id: 'b', fixes: { critical: 0 } },
+        ]}
+      />,
+    );
+
+    const counts = screen.getAllByLabelText(/^(Critical|Low): \d+$/);
+    expect(counts.map((node) => node.getAttribute('aria-label'))).toEqual([
+      'Critical: 1',
+      'Low: 3',
+    ]);
+    // All zero → empty value.
+    const [, secondRow] = screen.getAllByRole('row').slice(1);
+    expect(within(secondRow).getByText('—')).toBeInTheDocument();
+
+    await user.hover(counts[0]);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Critical');
+  });
+});

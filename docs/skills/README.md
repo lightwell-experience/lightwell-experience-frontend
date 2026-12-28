@@ -11,6 +11,9 @@ always-on rules).
   Lightwell UI — return-as-spec, Rule 0, config cascade, three-tier kit,
   assembly completeness. Gated via `.cursor/rules/kit-lightwell-skill-gate.mdc`
   for `src/kit/**`, `src/Pages/Lightwell/**`, `styles/lightwell-*`.
+- **[review-pull-request/](review-pull-request/SKILL.md)**: review a GitHub
+  pull request from a fresh checkout, including whether each commit is one
+  logical change. Invoked on request; not loaded automatically.
 - **tenant-ui-config.yaml** / **tenant-ui-config.example.yaml**: tenant
   binding consumed by `kit` (not itself a skill — kept alongside
   so the skill's relative references resolve identically regardless of which

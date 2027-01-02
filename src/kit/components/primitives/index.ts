@@ -35,6 +35,9 @@ export { LwLabel } from './label/label';
 export type { LwLabelProps } from './label/label';
 export type { LwStatus, LwStatusValue } from 'kit/components/components.config';
 
+export { LwLabelGroup } from './label-group/label-group';
+export type { LwLabelGroupProps } from './label-group/label-group';
+
 export { LwList } from './list/list';
 export type { LwListProps, LwListItem } from './list/list';
 

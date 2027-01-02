@@ -21,3 +21,9 @@
 .chr-c-link-service-toggle {
   margin-right: 0;
 }
+
+// Demo-data banner (LightwellDemoLayout) — sits in page__main above the page header.
+.lightwell-demo-banner {
+  margin-inline: var(--pf-t--global--spacer--lg);
+  margin-block-start: var(--pf-t--global--spacer--lg);
+}

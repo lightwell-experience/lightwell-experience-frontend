@@ -1,7 +1,7 @@
 import { createContext, useContext } from 'react';
 import { Outlet } from 'react-router-dom';
-import { Alert } from '@patternfly/react-core';
-import spacing from '@patternfly/react-styles/css/utilities/Spacing/spacing';
+
+import { LwAlert } from 'kit/components/primitives';
 
 const LightwellDemoContext = createContext(false);
 
@@ -9,10 +9,9 @@ export const useLightwellDemo = () => useContext(LightwellDemoContext);
 
 export const LightwellDemoLayout = () => (
   <LightwellDemoContext.Provider value={true}>
-    <Alert
+    <LwAlert
       variant='info'
-      isInline
-      className={`${spacing.mxLg} ${spacing.mtLg}`}
+      className='lightwell-demo-banner'
       title='This is a demo site. The data shown here is for demonstration purposes only.'
     />
     <Outlet />

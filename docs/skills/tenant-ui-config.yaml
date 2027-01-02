@@ -1,4 +1,4 @@
-# Tenant UI namespace — content-sources-frontend / Lightwell
+# Tenant UI namespace — lightwell-experience-frontend / Lightwell
 # Consumed by the kit skill (perspective + Rule 0; replaces visible-scaffolding + outline-first-ui).
 # Canonical home: docs/skills/ — symlinked into .cursor/skills/ and .claude/skills/, see docs/skills/README.md.
 

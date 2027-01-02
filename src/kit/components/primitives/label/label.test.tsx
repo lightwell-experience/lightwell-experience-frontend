@@ -1,4 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import InfoCircleIcon from '@patternfly/react-icons/dist/esm/icons/info-circle-icon';
 
 import type { LwStatus } from 'kit/components/components.config';
@@ -79,4 +80,42 @@ it('becomes a button that opens its popover when popover content is provided', a
 
   expect(await screen.findByText('Popover title')).toBeInTheDocument();
   expect(screen.getByText('Popover body')).toBeInTheDocument();
+});
+
+describe('copy', () => {
+  it('copies on click and shows "Copied", with no tooltip before hover or focus', async () => {
+    const user = userEvent.setup();
+    render(<LwLabel copy='pip install lightwell==1.0'>1.0</LwLabel>);
+
+    expect(document.querySelector('.pf-v6-c-tooltip')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '1.0' }));
+
+    await expect(navigator.clipboard.readText()).resolves.toBe('pip install lightwell==1.0');
+    expect(await screen.findByText('Copied')).toBeInTheDocument();
+  });
+
+  it('describes the focused copy button, and dismisses when focus moves on', async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <LwLabel copy='a==1'>1</LwLabel>
+        <LwLabel copy='a==2'>2</LwLabel>
+      </>,
+    );
+    const first = screen.getByRole('button', { name: '1' });
+
+    await user.tab();
+    expect(first).toHaveFocus();
+    const tooltip = await screen.findByRole('tooltip');
+    expect(tooltip).toHaveTextContent('Copy');
+    expect(first).toHaveAttribute('aria-describedby', tooltip.id);
+
+    await user.tab();
+    const second = screen.getByRole('button', { name: '2' });
+    expect(second).toHaveFocus();
+    // The first label's tooltip closes; only the second one's remains.
+    await waitFor(() => expect(screen.getAllByRole('tooltip')).toHaveLength(1));
+    expect(second).toHaveAttribute('aria-describedby', screen.getByRole('tooltip').id);
+    expect(first).not.toHaveAttribute('aria-describedby');
+  });
 });

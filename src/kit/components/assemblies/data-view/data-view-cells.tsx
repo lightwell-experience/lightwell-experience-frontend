@@ -10,7 +10,9 @@ import {
 } from '@patternfly/react-core';
 import RhUiQuestionMarkCircleIcon from '@patternfly/react-icons/dist/esm/icons/rh-ui-question-mark-circle-icon';
 import type { TdProps, ThProps } from '@patternfly/react-table';
-import type { ComponentType, ReactNode } from 'react';
+import dayjs from 'dayjs';
+import relativeTime from 'dayjs/plugin/relativeTime';
+import { useSyncExternalStore, type ComponentType, type ReactNode } from 'react';
 
 import {
   componentsConfig,
@@ -26,7 +28,15 @@ import { LwSkeleton } from 'kit/components/primitives/skeleton/skeleton';
 import { LwSwitch } from 'kit/components/primitives/switch/switch';
 import { LwTooltip } from 'kit/components/primitives/tooltip/tooltip';
 
-export type LwDataViewCellType = 'text' | 'number' | 'statusLabel' | 'link';
+export type LwDataViewCellType = 'text' | 'number' | 'statusLabel' | 'link' | 'list' | 'timestamp';
+
+dayjs.extend(relativeTime);
+
+/**
+ * One entry of a `list` cell: plain text, or text with the value a click copies
+ * (rendered as a copy label, `LwLabel copy`).
+ */
+export type LwDataViewListEntry = string | { text: string; copy?: string };
 
 /** Popover content a record supplies for a column's status label (`popover` field). */
 export type LwDataViewStatusPopover = Omit<LwPopoverProps, 'hasTrigger'>;
@@ -151,6 +161,8 @@ export type LwDataViewTh = {
      * leave the header unsortable. Stripped before PF sees the column definition.
      */
     isSortable?: boolean;
+    /** First-click direction for this sortable column (PF `defaultDirection`); default `'asc'`. */
+    defaultSortDirection?: 'asc' | 'desc';
   };
 };
 
@@ -165,7 +177,36 @@ export type LwDataViewItemSelect<T extends LwDataViewItem> = {
   selectedItemId?: string;
   /** `switch` controls: the record, the new state and the column `key`. */
   onItemToggle?: (item: T, checked: boolean, key: string) => void;
+  /** `list` cells: which rows show every entry (kit-owned; cells subscribe per row). */
+  expansion: LwDataViewExpansion;
 };
+
+/**
+ * Rows whose `list` cells show every entry. A store, not React state on the table:
+ * each list cell subscribes to its own row, so a toggle re-renders that row's list
+ * cells only — the rows (and every PF `Td`) stay as they are.
+ */
+export type LwDataViewExpansion = {
+  has: (id: string) => boolean;
+  toggle: (id: string) => void;
+  subscribe: (listener: () => void) => () => void;
+};
+
+export function createDataViewExpansion(): LwDataViewExpansion {
+  const expanded = new Set<string>();
+  const listeners = new Set<() => void>();
+  return {
+    has: (id) => expanded.has(id),
+    toggle: (id) => {
+      if (!expanded.delete(id)) expanded.add(id);
+      listeners.forEach((listener) => listener());
+    },
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+}
 
 const EMPTY = '—';
 const STATUS_ORDER = Object.keys(componentsConfig.status);
@@ -214,7 +255,118 @@ const STACKING_TYPES = new Set<LwDataViewCellType | undefined>([
   'text',
   'number',
   'statusLabel',
+  'timestamp',
 ]);
+
+const listEntries = (value: unknown): LwDataViewListEntry[] =>
+  (Array.isArray(value) ? value : isEmpty(value) ? [] : [value]).filter(
+    (entry): entry is LwDataViewListEntry =>
+      typeof entry === 'string' || (typeof entry === 'object' && entry != null && 'text' in entry),
+  );
+
+const entryText = (entry: LwDataViewListEntry): string =>
+  typeof entry === 'string' ? entry : entry.text;
+
+const renderEntry = (entry: LwDataViewListEntry): ReactNode =>
+  typeof entry !== 'string' && entry.copy != null ? (
+    <LwLabel copy={entry.copy}>{entry.text}</LwLabel>
+  ) : (
+    entryText(entry)
+  );
+
+/**
+ * A `list` cell: the first entry, then the rest when the row is expanded. Every list
+ * cell in a row shares the row's expanded state; the toggle sits in the row's first
+ * list cell with more than one entry (`hasToggle`), so one control opens them all.
+ */
+function renderList<T extends LwDataViewItem>(
+  value: unknown,
+  item: T,
+  select: LwDataViewItemSelect<T>,
+  hasToggle: boolean,
+): ReactNode {
+  const entries = listEntries(value);
+  if (entries.length === 0) return EMPTY;
+  if (entries.length === 1) return renderEntry(entries[0]);
+  return (
+    <ListCell entries={entries} id={item.id} expansion={select.expansion} hasToggle={hasToggle} />
+  );
+}
+
+function ListCell({
+  entries,
+  id,
+  expansion,
+  hasToggle,
+}: {
+  entries: LwDataViewListEntry[];
+  id: string;
+  expansion: LwDataViewExpansion;
+  hasToggle: boolean;
+}) {
+  const isExpanded = useSyncExternalStore(expansion.subscribe, () => expansion.has(id));
+  const [first, ...rest] = entries;
+  return (
+    <span className='lw-c-data-view__list'>
+      <span className='lw-c-data-view__list-head'>
+        {renderEntry(first)}
+        {hasToggle ? (
+          <LwButton
+            variant='link'
+            isInline
+            aria-expanded={isExpanded}
+            onClick={() => expansion.toggle(id)}
+          >
+            {isExpanded ? 'hide' : `${rest.length} more`}
+          </LwButton>
+        ) : null}
+      </span>
+      {isExpanded
+        ? rest.map((entry, index) => (
+            <span key={`${entryText(entry)}-${index}`}>{renderEntry(entry)}</span>
+          ))
+        : null}
+    </span>
+  );
+}
+
+/** Index of the row's first `list` column with more than one entry (it holds the toggle). */
+const listToggleIndex = (columns: LwDataViewTh[], item: LwDataViewItem): number =>
+  columns.findIndex(
+    (column) =>
+      valueCellOf(column)?.type === 'list' &&
+      column.key != null &&
+      listEntries(item[column.key]).length > 1,
+  );
+
+// One formatter for every row: `toLocaleString` with options builds a new
+// `Intl.DateTimeFormat` per call, the most expensive step of a timestamp cell.
+const UTC_FORMAT = new Intl.DateTimeFormat(undefined, {
+  dateStyle: 'medium',
+  timeStyle: 'short',
+  timeZone: 'UTC',
+});
+
+/**
+ * A `timestamp` cell: relative time ("3 days ago") in PF Timestamp markup, the exact
+ * time (UTC) in a tooltip. PF's own `Timestamp tooltip` mounts a Popper per row; the
+ * markup is PF's, the tooltip is `LwTooltip`, which mounts on first hover / focus.
+ */
+function renderTimestamp(value: unknown): ReactNode {
+  if (isEmpty(value)) return EMPTY;
+  const date = new Date(value as string | number | Date);
+  if (Number.isNaN(date.getTime())) return text(value);
+  const exact = `${UTC_FORMAT.format(date)} UTC`;
+  return (
+    <LwTooltip content={exact}>
+      <span className='pf-v6-c-timestamp pf-m-help-text' tabIndex={0}>
+        <time className='pf-v6-c-timestamp__text' dateTime={date.toISOString()}>
+          {dayjs(date).fromNow()}
+        </time>
+      </span>
+    </LwTooltip>
+  );
+}
 
 /** One value rendered by its cell type (everything but `link`, which needs a record). */
 function renderValue(
@@ -240,6 +392,8 @@ function renderValueBody(
         detail,
         action,
       );
+    case 'timestamp':
+      return withDetail(renderTimestamp(value), detail, action);
     case 'statusLabel':
       return isEmpty(value)
         ? EMPTY
@@ -277,7 +431,6 @@ function decorate(
         {isEmpty(status) ? null : (
           <LwLabel
             status={String(status)}
-            isCompact
             popover={popover as LwDataViewStatusPopover | undefined}
           />
         )}
@@ -292,6 +445,7 @@ function renderCell<T extends LwDataViewItem>(
   column: LwDataViewTh,
   item: T,
   select: LwDataViewItemSelect<T>,
+  hasListToggle = false,
 ): ReactNode {
   const key = column.key ?? '';
   if (column.cell?.control) return renderControl(column.cell.control, item, key, select);
@@ -308,6 +462,9 @@ function renderCell<T extends LwDataViewItem>(
     popover: field(cell.popover),
   };
 
+  if (cell.type === 'list') {
+    return decorate(renderList(value, item, select, hasListToggle), decoration);
+  }
   if (cell.type !== 'link') return renderValue(cell.type, value, decoration);
 
   const label = field(cell.label);
@@ -371,7 +528,6 @@ function renderControl<T extends LwDataViewItem>(
     return (
       <LwButton
         variant='secondary'
-        size='sm'
         icon={Glyph ? <Glyph /> : undefined}
         {...aria}
         onClick={() => select.onItemSelect?.(item, key)}
@@ -400,6 +556,10 @@ export function sortValueOf(column: LwDataViewTh, item: LwDataViewItem): string 
   const value = column.key != null ? item[column.key] : undefined;
   const type = valueCellOf(column)?.type;
   if (type === 'statusLabel') return statusRank(value);
+  if (type === 'list') {
+    const [first] = listEntries(value);
+    return first ? entryText(first) : '';
+  }
   if (typeof value === 'number') return value;
   if (typeof value === 'boolean') return Number(value);
   return isEmpty(value) ? '' : String(value);
@@ -458,17 +618,21 @@ export function buildItemRows<T extends LwDataViewItem>(
   sticky: (StickyProps | undefined)[],
   select: LwDataViewItemSelect<T>,
 ) {
-  return items.map((item) => ({
-    id: item.id,
-    row: columns.map((column, index) => ({
-      cell: renderCell(column, item, select),
-      props: {
-        dataLabel: typeof column.header === 'string' ? column.header : undefined,
-        modifier: modifierOf(column),
-        ...sticky[index],
-      },
-    })),
-  }));
+  const hasList = columns.some((column) => valueCellOf(column)?.type === 'list');
+  return items.map((item) => {
+    const toggleAt = hasList ? listToggleIndex(columns, item) : -1;
+    return {
+      id: item.id,
+      row: columns.map((column, index) => ({
+        cell: renderCell(column, item, select, index === toggleAt),
+        props: {
+          dataLabel: typeof column.header === 'string' ? column.header : undefined,
+          modifier: modifierOf(column),
+          ...sticky[index],
+        },
+      })),
+    };
+  });
 }
 
 const helpContent = (help: LwDataViewColumnHelp): ReactNode =>

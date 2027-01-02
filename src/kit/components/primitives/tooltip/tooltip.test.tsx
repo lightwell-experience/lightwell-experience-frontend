@@ -1,5 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { Label } from '@patternfly/react-core';
 
 import { LwTooltip } from './tooltip';
 
@@ -89,6 +90,39 @@ describe('deferred mount', () => {
 
     await user.hover(screen.getByText('Detail'));
     expect(onMouseEnter).toHaveBeenCalledTimes(1);
+  });
+
+  it('defers a component trigger, found by id, with no wrapper node', async () => {
+    const user = userEvent.setup();
+    const { container } = render(
+      <LwTooltip content='Label tip'>
+        <Label>Version</Label>
+      </LwTooltip>,
+    );
+    const label = container.firstElementChild as HTMLElement;
+
+    expect(label).toHaveClass('pf-v6-c-label');
+    expect(screen.queryByText('Label tip')).not.toBeInTheDocument();
+
+    await user.hover(screen.getByText('Version'));
+    const tooltip = await screen.findByRole('tooltip');
+    expect(tooltip).toHaveTextContent('Label tip');
+    expect(label).toHaveAttribute('aria-describedby', tooltip.id);
+  });
+
+  it('falls back to an immediate PF tooltip when a component drops the id', async () => {
+    const user = userEvent.setup();
+    const NoId = ({ children }: { id?: string; children: string }) => (
+      <span tabIndex={0}>{children}</span>
+    );
+    render(
+      <LwTooltip content='Fallback tip'>
+        <NoId>Opaque</NoId>
+      </LwTooltip>,
+    );
+
+    await user.hover(screen.getByText('Opaque'));
+    expect(await screen.findByText('Fallback tip')).toBeInTheDocument();
   });
 
   it('mounts PF immediately when the caller controls visibility', () => {

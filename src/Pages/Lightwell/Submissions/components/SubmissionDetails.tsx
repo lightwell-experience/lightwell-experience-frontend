@@ -9,7 +9,6 @@ import {
   Flex,
   FlexItem,
   Icon,
-  Label,
   Skeleton,
   Spinner,
   Stack,
@@ -21,9 +20,8 @@ import { DownloadIcon } from '@patternfly/react-icons/dist/esm/icons/download-ic
 import { PlusCircleIcon } from '@patternfly/react-icons/dist/esm/icons/plus-circle-icon';
 import { TrashIcon } from '@patternfly/react-icons/dist/esm/icons/trash-icon';
 import { createUseStyles } from 'react-jss';
-import { capitalize } from 'lodash';
 
-import { LwAlert, LwButton, LwTabs } from 'kit/components/primitives';
+import { LwAlert, LwButton, LwLabel, LwTabs } from 'kit/components/primitives';
 import type { ClearinghouseSubmissionFile } from 'services/Lightwell/ClearinghouseApi';
 
 import { formatDateDDMMMYYYY } from '../../../../helpers';
@@ -36,11 +34,7 @@ import SubmissionPackageSummary, { pluralizePackages } from './SubmissionPackage
 import SubmissionPackagesTable from './SubmissionPackagesTable';
 import SubmissionFindingsSummary from './SubmissionFindingsSummary';
 import ReproducerScanStatus from './ReproducerScanStatus';
-import {
-  retentionAlertCopy,
-  retentionInfoText,
-  submissionStatusColor,
-} from '../utils/submissionRetention';
+import { retentionAlertCopy, retentionInfoText } from '../utils/submissionRetention';
 
 export type SubmissionDetailsProps = {
   /** The submission to render; the component fetches it itself. */
@@ -416,9 +410,7 @@ const SubmissionDetails = ({
                 <Content component='small'>Status:</Content>
               </FlexItem>
               <FlexItem>
-                <Label isCompact color={submissionStatusColor[submission.status]}>
-                  {capitalize(submission.status)}
-                </Label>
+                <LwLabel isCompact status={submission.status} />
               </FlexItem>
               {packageSummary ? (
                 <FlexItem>
@@ -526,7 +518,6 @@ const SubmissionDetails = ({
                         ) : null}
                         <SubmissionPackagesTable
                           key={invalidFilterKey}
-                          resetKey={currentTab}
                           initialValidity={invalidFilterKey ? ['invalid'] : undefined}
                           uuid={uuid}
                           ecosystems={packageSummary.ecosystems.map(({ ecosystem }) => ecosystem)}

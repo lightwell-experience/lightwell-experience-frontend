@@ -10,13 +10,16 @@ import {
 } from '@patternfly/react-core';
 import RhUiQuestionMarkCircleIcon from '@patternfly/react-icons/dist/esm/icons/rh-ui-question-mark-circle-icon';
 import type { TdProps, ThProps } from '@patternfly/react-table';
-import type { ComponentType, ReactNode } from 'react';
+import dayjs from 'dayjs';
+import relativeTime from 'dayjs/plugin/relativeTime';
+import { useSyncExternalStore, type ComponentType, type ReactNode } from 'react';
 
 import {
   componentsConfig,
   getLwDataViewDefaults,
   getLwEcosystemIcon,
   toLwStatus,
+  type LwStatus,
 } from 'kit/components/components.config';
 import { LwButton } from 'kit/components/primitives/button/button';
 import { LwIcon } from 'kit/components/primitives/icon/icon';
@@ -26,10 +29,26 @@ import { LwSkeleton } from 'kit/components/primitives/skeleton/skeleton';
 import { LwSwitch } from 'kit/components/primitives/switch/switch';
 import { LwTooltip } from 'kit/components/primitives/tooltip/tooltip';
 
-export type LwDataViewCellType = 'text' | 'number' | 'statusLabel' | 'link';
+export type LwDataViewCellType =
+  'text' | 'number' | 'statusLabel' | 'statusCounts' | 'link' | 'list' | 'timestamp';
+
+dayjs.extend(relativeTime);
+
+/**
+ * One entry of a `list` cell: plain text, or text with the value a click copies
+ * (rendered as a copy label, `LwLabel copy`).
+ */
+export type LwDataViewListEntry = string | { text: string; copy?: string };
 
 /** Popover content a record supplies for a column's status label (`popover` field). */
 export type LwDataViewStatusPopover = Omit<LwPopoverProps, 'hasTrigger'>;
+
+/**
+ * A status glyph a record puts after a cell's value (`indicator` field, D52): the status
+ * registry's icon in its `paint.icon` colour, `label` as the accessible name, `tooltip`
+ * (default: `label`) on hover / focus. E.g. a retention warning beside a created date.
+ */
+export type LwDataViewIndicator = { status: string; label: string; tooltip?: ReactNode };
 
 /** A record: display values keyed by column `key`, plus a stable `id`. */
 export type LwDataViewItem = { id: string } & Record<string, unknown>;
@@ -54,7 +73,8 @@ export type LwDataViewColumnHelp = string | { term: string; description: string 
  * (default text). The other string fields name more record fields: `detail` (secondary
  * line), `status` (label after the value), `icon` (raw
  * ecosystem value; its registry icon shows before the value), `popover` (content for the
- * status label), `label` (accessible name for a `link`).
+ * status label), `indicator` (an `LwDataViewIndicator`: status glyph with a tooltip after
+ * the value), `label` (accessible name for a `link`).
  */
 export type LwDataViewValueCell = {
   type?: LwDataViewCellType;
@@ -62,6 +82,7 @@ export type LwDataViewValueCell = {
   status?: string;
   icon?: string;
   popover?: string;
+  indicator?: string;
   /** A control under the value and its detail, in the same cell. */
   action?: LwDataViewAction;
   control?: undefined;
@@ -77,6 +98,9 @@ export type LwDataViewValueCell = {
  *   something requires `label` (the record field with the accessible name).
  * - `button` — a small secondary `LwButton`; its text is the record's `label` field;
  *   activates `onItemSelect(item, key)`; `opens` sets its ARIA.
+ * - `icon` — an icon-only plain `LwButton` (PF's row-action pattern, e.g. download /
+ *   delete); the record's `label` field is its accessible name, and a row without one
+ *   shows no button; activates `onItemSelect(item, key)`.
  * - `switch` — record value `true` / `false` (empty → `—`, no switch); `onItemToggle`.
  */
 export type LwDataViewControl =
@@ -94,6 +118,18 @@ export type LwDataViewControl =
       opens?: 'drawer' | 'dialog';
       /** Glyph before the text — an icon component (e.g. PF `CodeIcon`). */
       icon?: ComponentType;
+    }
+  | {
+      kind: 'icon';
+      /** Record field: the button's accessible name ("Delete report.json"); empty → no button. */
+      label: string;
+      /** The glyph (e.g. PF `TrashIcon`). */
+      icon: ComponentType;
+      opens?: 'drawer' | 'dialog';
+      /** Literal: every row's button is disabled (e.g. while a delete is in flight). */
+      isDisabled?: boolean;
+      /** Record field: `true` disables this row's button. */
+      disabled?: string;
     }
   | {
       kind: 'switch';
@@ -151,6 +187,8 @@ export type LwDataViewTh = {
      * leave the header unsortable. Stripped before PF sees the column definition.
      */
     isSortable?: boolean;
+    /** First-click direction for this sortable column (PF `defaultDirection`); default `'asc'`. */
+    defaultSortDirection?: 'asc' | 'desc';
   };
 };
 
@@ -165,7 +203,36 @@ export type LwDataViewItemSelect<T extends LwDataViewItem> = {
   selectedItemId?: string;
   /** `switch` controls: the record, the new state and the column `key`. */
   onItemToggle?: (item: T, checked: boolean, key: string) => void;
+  /** `list` cells: which rows show every entry (kit-owned; cells subscribe per row). */
+  expansion: LwDataViewExpansion;
 };
+
+/**
+ * Rows whose `list` cells show every entry. A store, not React state on the table:
+ * each list cell subscribes to its own row, so a toggle re-renders that row's list
+ * cells only — the rows (and every PF `Td`) stay as they are.
+ */
+export type LwDataViewExpansion = {
+  has: (id: string) => boolean;
+  toggle: (id: string) => void;
+  subscribe: (listener: () => void) => () => void;
+};
+
+export function createDataViewExpansion(): LwDataViewExpansion {
+  const expanded = new Set<string>();
+  const listeners = new Set<() => void>();
+  return {
+    has: (id) => expanded.has(id),
+    toggle: (id) => {
+      if (!expanded.delete(id)) expanded.add(id);
+      listeners.forEach((listener) => listener());
+    },
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+}
 
 const EMPTY = '—';
 const STATUS_ORDER = Object.keys(componentsConfig.status);
@@ -188,6 +255,7 @@ type CellDecoration = {
   status?: unknown;
   icon?: unknown;
   popover?: unknown;
+  indicator?: unknown;
 };
 
 /** The value, its secondary line (clamped, full text in a tooltip) and its action, stacked. */
@@ -214,7 +282,160 @@ const STACKING_TYPES = new Set<LwDataViewCellType | undefined>([
   'text',
   'number',
   'statusLabel',
+  'statusCounts',
+  'timestamp',
 ]);
+
+const listEntries = (value: unknown): LwDataViewListEntry[] =>
+  (Array.isArray(value) ? value : isEmpty(value) ? [] : [value]).filter(
+    (entry): entry is LwDataViewListEntry =>
+      typeof entry === 'string' || (typeof entry === 'object' && entry != null && 'text' in entry),
+  );
+
+const entryText = (entry: LwDataViewListEntry): string =>
+  typeof entry === 'string' ? entry : entry.text;
+
+const renderEntry = (entry: LwDataViewListEntry): ReactNode =>
+  typeof entry !== 'string' && entry.copy != null ? (
+    <LwLabel copy={entry.copy}>{entry.text}</LwLabel>
+  ) : (
+    entryText(entry)
+  );
+
+/**
+ * A `list` cell: the first entry, then the rest when the row is expanded. Every list
+ * cell in a row shares the row's expanded state; the toggle sits in the row's first
+ * list cell with more than one entry (`hasToggle`), so one control opens them all.
+ */
+function renderList<T extends LwDataViewItem>(
+  value: unknown,
+  item: T,
+  select: LwDataViewItemSelect<T>,
+  hasToggle: boolean,
+): ReactNode {
+  const entries = listEntries(value);
+  if (entries.length === 0) return EMPTY;
+  if (entries.length === 1) return renderEntry(entries[0]);
+  return (
+    <ListCell entries={entries} id={item.id} expansion={select.expansion} hasToggle={hasToggle} />
+  );
+}
+
+function ListCell({
+  entries,
+  id,
+  expansion,
+  hasToggle,
+}: {
+  entries: LwDataViewListEntry[];
+  id: string;
+  expansion: LwDataViewExpansion;
+  hasToggle: boolean;
+}) {
+  const isExpanded = useSyncExternalStore(expansion.subscribe, () => expansion.has(id));
+  const [first, ...rest] = entries;
+  return (
+    <span className='lw-c-data-view__list'>
+      <span className='lw-c-data-view__list-head'>
+        {renderEntry(first)}
+        {hasToggle ? (
+          <LwButton
+            variant='link'
+            isInline
+            aria-expanded={isExpanded}
+            onClick={() => expansion.toggle(id)}
+          >
+            {isExpanded ? 'hide' : `${rest.length} more`}
+          </LwButton>
+        ) : null}
+      </span>
+      {isExpanded
+        ? rest.map((entry, index) => (
+            <span key={`${entryText(entry)}-${index}`}>{renderEntry(entry)}</span>
+          ))
+        : null}
+    </span>
+  );
+}
+
+/** Index of the row's first `list` column with more than one entry (it holds the toggle). */
+const listToggleIndex = (columns: LwDataViewTh[], item: LwDataViewItem): number =>
+  columns.findIndex(
+    (column) =>
+      valueCellOf(column)?.type === 'list' &&
+      column.key != null &&
+      listEntries(item[column.key]).length > 1,
+  );
+
+// One formatter for every row: `toLocaleString` with options builds a new
+// `Intl.DateTimeFormat` per call, the most expensive step of a timestamp cell.
+const UTC_FORMAT = new Intl.DateTimeFormat(undefined, {
+  dateStyle: 'medium',
+  timeStyle: 'short',
+  timeZone: 'UTC',
+});
+
+/**
+ * A `timestamp` cell: relative time ("3 days ago") in PF Timestamp markup, the exact
+ * time (UTC) in a tooltip. PF's own `Timestamp tooltip` mounts a Popper per row; the
+ * markup is PF's, the tooltip is `LwTooltip`, which mounts on first hover / focus.
+ */
+function renderTimestamp(value: unknown): ReactNode {
+  if (isEmpty(value)) return EMPTY;
+  const date = new Date(value as string | number | Date);
+  if (Number.isNaN(date.getTime())) return text(value);
+  const exact = `${UTC_FORMAT.format(date)} UTC`;
+  return (
+    <LwTooltip content={exact}>
+      <span className='pf-v6-c-timestamp pf-m-help-text' tabIndex={0}>
+        <time className='pf-v6-c-timestamp__text' dateTime={date.toISOString()}>
+          {dayjs(date).fromNow()}
+        </time>
+      </span>
+    </LwTooltip>
+  );
+}
+
+/** A `statusCounts` value's non-zero entries, in status-registry order. */
+const statusCountEntries = (value: unknown): [LwStatus, number][] =>
+  value != null && typeof value === 'object'
+    ? Object.entries(value as Record<string, unknown>)
+        .map(([key, count]) => [toLwStatus(key), count] as const)
+        .filter((entry): entry is [LwStatus, number] => entry[0] != null && Number(entry[1]) > 0)
+        .sort(([a], [b]) => STATUS_ORDER.indexOf(a) - STATUS_ORDER.indexOf(b))
+    : [];
+
+/**
+ * A `statusCounts` cell: one status glyph and count per non-zero entry (e.g. CVE fixes by
+ * severity), the status label in a tooltip. Value: `{ [status]: count }`.
+ */
+function renderStatusCounts(value: unknown): ReactNode {
+  const entries = statusCountEntries(value);
+  if (entries.length === 0) return EMPTY;
+  return (
+    <span className='lw-c-data-view__status-counts'>
+      {entries.map(([status, count]) => {
+        const { icon: Glyph, label, paint } = componentsConfig.status[status];
+        return (
+          <LwTooltip key={status} content={label ?? status}>
+            <span
+              className='lw-c-data-view__status-count'
+              tabIndex={0}
+              aria-label={`${label ?? status}: ${count}`}
+            >
+              {Glyph ? (
+                <LwIcon size='sm'>
+                  <Glyph style={paint?.icon ? { color: paint.icon } : undefined} />
+                </LwIcon>
+              ) : null}
+              {count.toLocaleString()}
+            </span>
+          </LwTooltip>
+        );
+      })}
+    </span>
+  );
+}
 
 /** One value rendered by its cell type (everything but `link`, which needs a record). */
 function renderValue(
@@ -231,7 +452,7 @@ function renderValue(
 function renderValueBody(
   type: LwDataViewCellType | undefined,
   value: unknown,
-  { action, detail, status, icon, popover }: CellDecoration,
+  { action, detail, status, icon, popover, indicator }: CellDecoration,
 ): ReactNode {
   switch (type) {
     case 'number':
@@ -240,6 +461,10 @@ function renderValueBody(
         detail,
         action,
       );
+    case 'timestamp':
+      return decorate(renderTimestamp(value), { action, detail, status, icon, popover, indicator });
+    case 'statusCounts':
+      return withDetail(renderStatusCounts(value), detail, action);
     case 'statusLabel':
       return isEmpty(value)
         ? EMPTY
@@ -252,21 +477,50 @@ function renderValueBody(
             action,
           );
     default:
-      return decorate(text(value), { action, detail, status, icon, popover });
+      return decorate(text(value), { action, detail, status, icon, popover, indicator });
   }
+}
+
+const isIndicator = (value: unknown): value is LwDataViewIndicator =>
+  value != null &&
+  typeof value === 'object' &&
+  typeof (value as LwDataViewIndicator).status === 'string' &&
+  typeof (value as LwDataViewIndicator).label === 'string';
+
+/**
+ * An `indicator`: the status's registry glyph in a plain circle button (`LwTooltip`'s
+ * default trigger), named by `label`, explained by `tooltip` (D52).
+ */
+function renderIndicator({ status, label, tooltip }: LwDataViewIndicator): ReactNode {
+  const look = toLwStatus(status);
+  const { icon: Glyph, paint } = look ? componentsConfig.status[look] : {};
+  return (
+    <LwTooltip
+      content={tooltip ?? label}
+      triggerProps={{
+        'aria-label': label,
+        children: Glyph ? (
+          <LwIcon>
+            <Glyph style={paint?.icon ? { color: paint.icon } : undefined} />
+          </LwIcon>
+        ) : undefined,
+      }}
+    />
+  );
 }
 
 /**
  * The value with its decorations: registry icon before it, status label (with the
- * record's popover) after it, `detail` as a secondary line under the row.
+ * record's popover) and indicator glyph after it, `detail` as a secondary line under the row.
  */
 function decorate(
   main: ReactNode,
-  { action, detail, status, icon, popover }: CellDecoration,
+  { action, detail, status, icon, popover, indicator }: CellDecoration,
 ): ReactNode {
   const Glyph = isEmpty(icon) ? undefined : getLwEcosystemIcon(String(icon));
+  const hasIndicator = isIndicator(indicator);
   const inline =
-    Glyph || !isEmpty(status) ? (
+    Glyph || !isEmpty(status) || hasIndicator ? (
       <span className='lw-c-data-view__cell-inline'>
         {Glyph ? (
           <LwIcon size='xl' className='lw-c-data-view__cell-icon'>
@@ -277,10 +531,10 @@ function decorate(
         {isEmpty(status) ? null : (
           <LwLabel
             status={String(status)}
-            isCompact
             popover={popover as LwDataViewStatusPopover | undefined}
           />
         )}
+        {hasIndicator ? renderIndicator(indicator) : null}
       </span>
     ) : (
       main
@@ -292,6 +546,7 @@ function renderCell<T extends LwDataViewItem>(
   column: LwDataViewTh,
   item: T,
   select: LwDataViewItemSelect<T>,
+  hasListToggle = false,
 ): ReactNode {
   const key = column.key ?? '';
   if (column.cell?.control) return renderControl(column.cell.control, item, key, select);
@@ -306,8 +561,12 @@ function renderCell<T extends LwDataViewItem>(
     status: field(cell.status),
     icon: field(cell.icon),
     popover: field(cell.popover),
+    indicator: field(cell.indicator),
   };
 
+  if (cell.type === 'list') {
+    return decorate(renderList(value, item, select, hasListToggle), decoration);
+  }
   if (cell.type !== 'link') return renderValue(cell.type, value, decoration);
 
   const label = field(cell.label);
@@ -362,6 +621,25 @@ function renderControl<T extends LwDataViewItem>(
     );
   }
 
+  if (control.kind === 'icon') {
+    // A row action this row doesn't offer: no button, and no dash in an actions column.
+    if (isEmpty(label) || !select.onItemSelect || !(select.isItemSelectable?.(item) ?? true)) {
+      return null;
+    }
+    const Glyph = control.icon;
+    const isRowDisabled = control.disabled != null && item[control.disabled] === true;
+    return (
+      <LwButton
+        variant='plain'
+        aria-label={ariaLabel}
+        icon={<Glyph />}
+        isDisabled={control.isDisabled === true || isRowDisabled}
+        {...linkAriaOf(control.opens, select.selectedItemId === item.id)}
+        onClick={() => select.onItemSelect?.(item, key)}
+      />
+    );
+  }
+
   if (!select.onItemSelect || !(select.isItemSelectable?.(item) ?? true)) return EMPTY;
   const aria = linkAriaOf(control.opens, select.selectedItemId === item.id);
 
@@ -371,7 +649,6 @@ function renderControl<T extends LwDataViewItem>(
     return (
       <LwButton
         variant='secondary'
-        size='sm'
         icon={Glyph ? <Glyph /> : undefined}
         {...aria}
         onClick={() => select.onItemSelect?.(item, key)}
@@ -400,6 +677,13 @@ export function sortValueOf(column: LwDataViewTh, item: LwDataViewItem): string 
   const value = column.key != null ? item[column.key] : undefined;
   const type = valueCellOf(column)?.type;
   if (type === 'statusLabel') return statusRank(value);
+  if (type === 'statusCounts') {
+    return statusCountEntries(value).reduce((total, [, count]) => total + count, 0);
+  }
+  if (type === 'list') {
+    const [first] = listEntries(value);
+    return first ? entryText(first) : '';
+  }
   if (typeof value === 'number') return value;
   if (typeof value === 'boolean') return Number(value);
   return isEmpty(value) ? '' : String(value);
@@ -458,17 +742,21 @@ export function buildItemRows<T extends LwDataViewItem>(
   sticky: (StickyProps | undefined)[],
   select: LwDataViewItemSelect<T>,
 ) {
-  return items.map((item) => ({
-    id: item.id,
-    row: columns.map((column, index) => ({
-      cell: renderCell(column, item, select),
-      props: {
-        dataLabel: typeof column.header === 'string' ? column.header : undefined,
-        modifier: modifierOf(column),
-        ...sticky[index],
-      },
-    })),
-  }));
+  const hasList = columns.some((column) => valueCellOf(column)?.type === 'list');
+  return items.map((item) => {
+    const toggleAt = hasList ? listToggleIndex(columns, item) : -1;
+    return {
+      id: item.id,
+      row: columns.map((column, index) => ({
+        cell: renderCell(column, item, select, index === toggleAt),
+        props: {
+          dataLabel: typeof column.header === 'string' ? column.header : undefined,
+          modifier: modifierOf(column),
+          ...sticky[index],
+        },
+      })),
+    };
+  });
 }
 
 const helpContent = (help: LwDataViewColumnHelp): ReactNode =>

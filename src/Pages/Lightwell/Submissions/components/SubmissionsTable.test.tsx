@@ -68,6 +68,16 @@ const submission = {
 // A processed submission as a read (STAM) user sees it: downloadable, not deletable.
 const downloadableSubmission = { ...submission, status: 'processed', can_download: true };
 
+/** The cell under a column header, in the row holding `rowName`. */
+const cellOf = (rowName: string | RegExp, header: string) => {
+  const headers = screen.getAllByRole('columnheader').map((th) => th.textContent);
+  const row = screen.getByRole('row', { name: rowName });
+  return within(row).getAllByRole('cell')[headers.indexOf(header)];
+};
+
+/** The `datetime` of a timestamp cell (relative text, exact time in a tooltip). */
+const timeOf = (cell: HTMLElement) => cell.querySelector('time')?.getAttribute('dateTime');
+
 const buildQuery = (overrides = {}) => ({
   data: { data: [submission], meta: { count: 1, limit: 20, offset: 0 } },
   isLoading: false,
@@ -91,20 +101,30 @@ describe('SubmissionsTable', () => {
     expect(screen.getByText('Submissions')).toBeInTheDocument();
   });
 
-  it('renders a row per submission with filename, status, created date and author', () => {
+  it('renders a row per submission with filename, status, created time and author', () => {
     renderWithRouter();
 
     expect(screen.getByText('RHOSE-4.9.json')).toBeInTheDocument();
-    expect(screen.getByText(/pending/i)).toBeInTheDocument();
-    expect(screen.getByText('20 Oct 2026')).toBeInTheDocument();
-    expect(screen.getByText(/author@example.com/)).toBeInTheDocument();
+    expect(cellOf(/RHOSE-4.9.json/, 'Status')).toHaveTextContent('Pending');
+    const created = cellOf(/RHOSE-4.9.json/, 'Created');
+    expect(timeOf(created)).toBe('2026-10-20T10:00:00.000Z');
+    expect(created).toHaveTextContent('by author@example.com');
+  });
+
+  it('shows the exact created time in a tooltip', async () => {
+    const user = userEvent.setup();
+    renderWithRouter();
+
+    await user.hover(cellOf(/RHOSE-4.9.json/, 'Created').querySelector('time')!);
+
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(/Oct 20, 2026.*UTC/);
   });
 
   it('omits "by <name>" in a row when the author is the current user, keeping the date', () => {
     mockCurrentUsername = 'author@example.com';
     renderWithRouter();
 
-    expect(screen.getByText('20 Oct 2026')).toBeInTheDocument();
+    expect(timeOf(cellOf(/RHOSE-4.9.json/, 'Created'))).toBe('2026-10-20T10:00:00.000Z');
     expect(screen.queryByText(/by author@example.com/)).not.toBeInTheDocument();
   });
 
@@ -126,9 +146,9 @@ describe('SubmissionsTable', () => {
     );
     renderWithRouter();
 
-    expect(screen.getByRole('columnheader', { name: 'Processed' })).toBeInTheDocument();
-    expect(screen.getByText('22 Oct 2026')).toBeInTheDocument();
-    expect(screen.getByText(/tam@example.com/)).toBeInTheDocument();
+    const processed = cellOf(/RHOSE-4.9.json/, 'Processed');
+    expect(timeOf(processed)).toBe('2026-10-22T09:30:00.000Z');
+    expect(processed).toHaveTextContent('by tam@example.com');
   });
 
   it('shows the submitted date and submitter for a submitted submission', () => {
@@ -149,9 +169,9 @@ describe('SubmissionsTable', () => {
     );
     renderWithRouter();
 
-    expect(screen.getByRole('columnheader', { name: 'Submitted' })).toBeInTheDocument();
-    expect(screen.getByText('21 Oct 2026')).toBeInTheDocument();
-    expect(screen.getByText(/submitter@example.com/)).toBeInTheDocument();
+    const submitted = cellOf(/RHOSE-4.9.json/, 'Submitted');
+    expect(timeOf(submitted)).toBe('2026-10-21T08:15:00.000Z');
+    expect(submitted).toHaveTextContent('by submitter@example.com');
   });
 
   it('shows a CID column for users with the read feature', () => {
@@ -200,19 +220,20 @@ describe('SubmissionsTable', () => {
     renderWithRouter();
 
     // The pending submission has no submitted/processed info, so those cells are dashes.
-    expect(screen.getAllByText('—').length).toBeGreaterThanOrEqual(1);
+    expect(cellOf(/RHOSE-4.9.json/, 'Submitted')).toHaveTextContent(/^—$/);
+    expect(cellOf(/RHOSE-4.9.json/, 'Processed')).toHaveTextContent(/^—$/);
   });
 
-  it('renders a short one-sentence empty state when there are no submissions', () => {
+  it('renders an empty state when there are no submissions, keeping the heading', () => {
     mockedList.mockReturnValue(buildQuery({ data: { data: [], meta: { count: 0 } } }));
     renderWithRouter();
 
+    expect(screen.getByText('Submissions')).toBeInTheDocument();
+    expect(screen.getByText('No submissions yet')).toBeInTheDocument();
     expect(
-      screen.getByText(
-        'No submissions yet. Submit a vulnerability findings JSON payload to see it listed here.',
-      ),
+      screen.getByText('Submit a vulnerability findings JSON payload to see it listed here.'),
     ).toBeInTheDocument();
-    expect(screen.queryByText('RHOSE-4.9.json')).not.toBeInTheDocument();
+    expect(screen.queryByRole('grid')).not.toBeInTheDocument();
   });
 
   it('does not show the empty state when the current page is empty but the total count is positive', () => {
@@ -222,12 +243,8 @@ describe('SubmissionsTable', () => {
     mockedList.mockReturnValue(buildQuery({ data: { data: [], meta: { count: 25 } } }));
     renderWithRouter();
 
-    expect(
-      screen.queryByText(
-        'No submissions yet. Submit a vulnerability findings JSON payload to see it listed here.',
-      ),
-    ).not.toBeInTheDocument();
-    expect(screen.getByRole('navigation', { name: /pagination/i })).toBeInTheDocument();
+    expect(screen.queryByText('No submissions yet')).not.toBeInTheDocument();
+    expect(screen.getAllByRole('navigation', { name: /pagination/i }).length).toBeGreaterThan(0);
   });
 
   it('shows a reader-oriented empty state for read-only users', () => {
@@ -236,9 +253,7 @@ describe('SubmissionsTable', () => {
     renderWithRouter();
 
     expect(
-      screen.getByText(
-        "No submissions yet. Submissions from customers will appear here once they're received.",
-      ),
+      screen.getByText("Submissions from customers will appear here once they're received."),
     ).toBeInTheDocument();
   });
 
@@ -248,9 +263,16 @@ describe('SubmissionsTable', () => {
 
     expect(screen.queryByText('Detail for sub-1')).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('link', { name: 'RHOSE-4.9.json' }));
+    const name = screen.getByRole('button', { name: 'RHOSE-4.9.json' });
+    expect(name).toHaveAttribute('aria-expanded', 'false');
+
+    await user.click(name);
 
     expect(await screen.findByText('Detail for sub-1')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'RHOSE-4.9.json', hidden: true })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
   });
 
   it('opens the drawer on load when the submission URL param is already set', () => {
@@ -259,14 +281,32 @@ describe('SubmissionsTable', () => {
     expect(screen.getByText('Detail for sub-1')).toBeInTheDocument();
   });
 
-  it('renders a skeleton while loading', () => {
-    mockedList.mockReturnValue(buildQuery({ isLoading: true, data: undefined }));
-    renderWithRouter();
+  it('swaps the open submission when another row is clicked', async () => {
+    mockedList.mockReturnValue(
+      buildQuery({
+        data: {
+          data: [submission, { ...submission, uuid: 'sub-2', name: 'other.json' }],
+          meta: { count: 2 },
+        },
+      }),
+    );
+    const user = userEvent.setup();
+    renderWithRouter('/?submission=sub-1');
 
-    expect(screen.getByTestId('beacon-submissions-skeleton')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'other.json', hidden: true }));
+
+    expect(await screen.findByText('Detail for sub-2')).toBeInTheDocument();
   });
 
-  it('renders an inline error alert on fetch failure without throwing', () => {
+  it('renders skeleton rows while loading', () => {
+    mockedList.mockReturnValue(buildQuery({ isLoading: true, data: undefined }));
+    const { container } = renderWithRouter();
+
+    expect(container.querySelector('.pf-v6-c-skeleton')).toBeInTheDocument();
+    expect(screen.queryByText('No submissions yet')).not.toBeInTheDocument();
+  });
+
+  it('renders an error state on fetch failure without throwing', () => {
     mockedList.mockReturnValue(
       buildQuery({ isError: true, error: new Error('boom'), data: undefined }),
     );
@@ -305,7 +345,8 @@ describe('SubmissionsTable', () => {
     mockCurrentUsername = 'author@example.com';
     renderWithRouter();
 
-    expect(screen.queryByRole('columnheader', { name: 'Actions' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: 'Download' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: 'Delete' })).not.toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: /Download RHOSE-4.9.json/i }),
     ).not.toBeInTheDocument();
@@ -340,6 +381,42 @@ describe('SubmissionsTable', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Delete all' }));
 
     expect(mockDeleteMutate).toHaveBeenCalledWith('sub-1', expect.any(Object));
+  });
+
+  it('disables delete while a delete is in flight', () => {
+    mockedDelete.mockReturnValue({ mutate: mockDeleteMutate, isPending: true });
+    mockedList.mockReturnValue(
+      buildQuery({ data: { data: [{ ...submission, can_delete: true }], meta: { count: 1 } } }),
+    );
+    renderWithRouter();
+
+    expect(screen.getByRole('button', { name: 'Delete RHOSE-4.9.json' })).toBeDisabled();
+  });
+
+  it('shows an action column only when a row offers it, with nothing in rows that do not', () => {
+    mockedList.mockReturnValue(
+      buildQuery({
+        data: {
+          data: [downloadableSubmission, { ...submission, uuid: 'sub-2', name: 'other.json' }],
+          meta: { count: 2 },
+        },
+      }),
+    );
+    renderWithRouter();
+
+    expect(screen.getByRole('columnheader', { name: 'Download' })).toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: 'Delete' })).not.toBeInTheDocument();
+    expect(cellOf(/other.json/, 'Download')).toBeEmptyDOMElement();
+  });
+
+  it('pages through submissions on the server', async () => {
+    mockedList.mockReturnValue(buildQuery({ data: { data: [submission], meta: { count: 45 } } }));
+    const user = userEvent.setup();
+    renderWithRouter();
+
+    expect(mockedList).toHaveBeenLastCalledWith(1, 20);
+    await user.click(screen.getAllByRole('button', { name: 'Go to next page' })[0]);
+    expect(mockedList).toHaveBeenLastCalledWith(2, 20);
   });
 });
 
@@ -397,10 +474,14 @@ describe('SubmissionsTable retention', () => {
 
     const warning = screen.getByRole('button', { name: 'Becomes stale in 12 days' });
     const critical = screen.getByRole('button', { name: 'Becomes stale in 1 day' });
-    expect(warning.querySelector('.pf-v6-c-icon__content')).toHaveClass('pf-m-warning');
-    expect(critical.querySelector('.pf-v6-c-icon__content')).toHaveClass('pf-m-danger');
+    expect(warning.querySelector('svg')).toHaveStyle({
+      color: 'var(--pf-t--global--icon--color--status--warning--default)',
+    });
+    expect(critical.querySelector('svg')).toHaveStyle({
+      color: 'var(--pf-t--global--icon--color--status--danger--default)',
+    });
     expect(warning.closest('td')).toHaveAttribute('data-label', 'Created');
-    expect(warning.closest('td')).toHaveTextContent('20 Oct 2026');
+    expect(timeOf(warning.closest('td')!)).toBe('2026-10-20T10:00:00.000Z');
   });
 
   it('explains the warning in a tooltip', async () => {
@@ -428,7 +509,9 @@ describe('SubmissionsTable retention', () => {
     withRows({ ...submission, retention: retention() }, { ...submission, uuid: 'sub-2' });
     renderWithRouter();
 
-    expect(screen.queryByTestId('submission-retention-warning')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /stale|deleted|deletion/i }),
+    ).not.toBeInTheDocument();
   });
 
   it('labels stale and deleted submissions', () => {

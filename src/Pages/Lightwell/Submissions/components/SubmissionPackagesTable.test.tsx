@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import SubmissionPackagesTable, { toApiFilters } from './SubmissionPackagesTable';
@@ -77,19 +77,69 @@ describe('SubmissionPackagesTable', () => {
     expect(screen.getByText('Not a purl')).toBeInTheDocument();
   });
 
-  it('shows the raw packageurl when it does not parse', () => {
+  it('shows the raw packageurl as the name when it does not parse', () => {
     render(<SubmissionPackagesTable uuid='sub-1' ecosystems={['Unknown']} />);
 
-    expect(screen.getByText('foo-bar@1.2').tagName).toBe('CODE');
+    const row = screen.getByRole('row', { name: /foo-bar@1.2/ });
+    expect(within(row).getAllByRole('cell')[0]).toHaveTextContent('foo-bar@1.2');
   });
 
-  it('shows the invalid detail on hover', async () => {
-    const user = userEvent.setup();
+  it('shows the invalid detail under the status label, and a dash for a missing version', () => {
     render(<SubmissionPackagesTable uuid='sub-1' ecosystems={['npm']} />);
 
-    await user.hover(screen.getByText('Missing version'));
+    const row = screen.getByRole('row', { name: /lodash/ });
+    const [, version, , status] = within(row).getAllByRole('cell');
+    expect(version).toHaveTextContent(/^—$/);
+    expect(status).toHaveTextContent('Missing version');
+    expect(status).toHaveTextContent('packageurl has no version');
+  });
 
-    expect(await screen.findByText('packageurl has no version')).toBeInTheDocument();
+  const openFilterPanel = async (user: ReturnType<typeof userEvent.setup>) => {
+    const toggle = screen.getByRole('button', { name: 'Toggle filters' });
+    if (toggle.getAttribute('aria-expanded') !== 'true') await user.click(toggle);
+  };
+
+  it('starts on the initial validity filter, checked in the filter panel', async () => {
+    const user = userEvent.setup();
+    render(
+      <SubmissionPackagesTable uuid='sub-1' ecosystems={['Java']} initialValidity={['invalid']} />,
+    );
+
+    expect(mockedQuery).toHaveBeenCalledWith('sub-1', 1, 10, { valid_purl: false });
+    await openFilterPanel(user);
+    expect(screen.getByRole('heading', { name: 'Filters (1)' })).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('group', { name: 'Status' })).getByRole('checkbox', {
+        name: 'Invalid',
+      }),
+    ).toBeChecked();
+  });
+
+  it('resets filters from the filtered empty state', async () => {
+    const user = userEvent.setup();
+    mockQueryResult({ data: { data: [], meta: { count: 0 } } });
+    render(
+      <SubmissionPackagesTable uuid='sub-1' ecosystems={['Java']} initialValidity={['valid']} />,
+    );
+
+    expect(screen.getByText('No packages match the current filters')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Reset filters' }));
+
+    expect(mockedQuery).toHaveBeenLastCalledWith('sub-1', 1, 10, {});
+    expect(screen.getByText('No packages found in this submission')).toBeInTheDocument();
+  });
+
+  it('pages on the server and returns to page 1 when a filter changes', async () => {
+    const user = userEvent.setup();
+    mockQueryResult({ data: { data: packages, meta: { count: 25 } } });
+    render(<SubmissionPackagesTable uuid='sub-1' ecosystems={['Java', 'npm']} />);
+
+    await user.click(screen.getAllByRole('button', { name: 'Go to next page' })[0]);
+    expect(mockedQuery).toHaveBeenLastCalledWith('sub-1', 2, 10, {});
+
+    await openFilterPanel(user);
+    await user.click(screen.getByRole('checkbox', { name: 'npm' }));
+    expect(mockedQuery).toHaveBeenLastCalledWith('sub-1', 1, 10, { ecosystem: ['npm'] });
   });
 
   it('queries the first page with no filters', () => {
@@ -98,15 +148,15 @@ describe('SubmissionPackagesTable', () => {
     expect(mockedQuery).toHaveBeenCalledWith('sub-1', 1, 10, {});
   });
 
-  it('clears applied filters from the "Clear filters" link', async () => {
+  it('clears applied filters from the panel Reset', async () => {
     const user = userEvent.setup();
     render(<SubmissionPackagesTable uuid='sub-1' ecosystems={['Java', 'npm']} />);
 
-    await user.click(screen.getByRole('button', { name: /Filter by ecosystem/ }));
+    await openFilterPanel(user);
     await user.click(screen.getByRole('checkbox', { name: 'Java' }));
     expect(mockedQuery).toHaveBeenLastCalledWith('sub-1', 1, 10, { ecosystem: ['Java'] });
 
-    await user.click(screen.getAllByRole('button', { name: 'Clear filters' })[0]);
+    await user.click(screen.getByRole('button', { name: 'Reset' }));
     expect(mockedQuery).toHaveBeenLastCalledWith('sub-1', 1, 10, {});
   });
 

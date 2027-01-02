@@ -74,6 +74,7 @@ export type {
   LwDataViewColumnHelp,
   LwDataViewControl,
   LwDataViewControlCell,
+  LwDataViewIndicator,
   LwDataViewValueCell,
   LwDataViewTd,
   LwDataViewTr,
@@ -82,6 +83,10 @@ export type {
   ColumnManagementModalColumn,
   LwDataViewToolbarProps,
   LwDataViewSearchProps,
+  LwDataViewFilter,
+  LwDataViewFilterOption,
+  LwDataViewFilterValues,
+  LwDataViewFiltersConfig,
   LwDataViewPaginationProps,
   LwDataViewPanelToggleProps,
 } from './data-view';

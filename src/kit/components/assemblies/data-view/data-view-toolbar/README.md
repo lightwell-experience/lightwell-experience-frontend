@@ -34,7 +34,7 @@ import { LwDataViewToolbar } from 'kit/components/assemblies';
 <LwDataViewToolbar
   filters={<SearchInput ... />}
   actions={<Button onClick={...}>Manage columns</Button>}
-  pagination={<Pagination {...paginationProps} isCompact />}
+  pagination={<Pagination {...paginationProps} />}
 />
 ```
 

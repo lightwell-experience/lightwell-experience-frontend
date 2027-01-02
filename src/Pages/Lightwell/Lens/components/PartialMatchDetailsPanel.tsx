@@ -7,12 +7,11 @@ import {
 } from '@patternfly/react-core';
 
 import { LwContent, LwLabel, LwList, LwTitle } from 'kit/components/primitives';
-import { matchLabelStyle } from '../charts/chartTheme';
 import type {
   CoverageMatchSegment,
   CoverageReportPackage,
 } from 'services/Lightwell/CoverageReportsApi';
-import { COVERAGE_DISPLAY_MATCH_LABEL, getCoverageDisplayMatch } from '../utils/matchSegments';
+import { COVERAGE_DISPLAY_MATCH_STATUS, getCoverageDisplayMatch } from '../utils/matchSegments';
 
 export const PARTIAL_MATCH_DRAWER_TITLE_ID = 'lightwell-partial-match-drawer-title';
 
@@ -41,9 +40,7 @@ export const PartialMatchDrawerHead = ({ pkg }: PartialMatchDetailsProps) => {
       <LwLabel isCompact color={LabelColor.grey} variant='outline'>
         {pkg.ecosystem}
       </LwLabel>
-      <LwLabel isCompact style={matchLabelStyle(displayMatch)}>
-        {COVERAGE_DISPLAY_MATCH_LABEL[displayMatch]}
-      </LwLabel>
+      <LwLabel isCompact status={COVERAGE_DISPLAY_MATCH_STATUS[displayMatch]} />
     </div>
   );
 };

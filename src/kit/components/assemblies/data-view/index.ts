@@ -29,3 +29,9 @@ export type {
   LwDataViewPaginationProps,
   LwDataViewPanelToggleProps,
 } from './data-view-toolbar/data-view-toolbar';
+export type {
+  LwDataViewFilter,
+  LwDataViewFilterOption,
+  LwDataViewFilterValues,
+  LwDataViewFiltersConfig,
+} from './data-view-filters';

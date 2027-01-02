@@ -1,3 +1,4 @@
+import type { LwStatus } from 'kit/components/components.config';
 import type {
   CompletedCoverageReport,
   CoverageReportPackage,
@@ -19,6 +20,15 @@ export const COVERAGE_DISPLAY_MATCH_LABEL: Record<CoverageDisplayMatch, string> 
   minor: 'Minor match',
   major: 'Major match',
   none: 'No match',
+};
+
+// Kit status for each bucket: the label look and the chart colour come from one entry.
+export const COVERAGE_DISPLAY_MATCH_STATUS: Record<CoverageDisplayMatch, LwStatus> = {
+  exact: 'exactMatch',
+  patch: 'patchMatch',
+  minor: 'minorMatch',
+  major: 'majorMatch',
+  none: 'noMatch',
 };
 
 export const COVERAGE_DISPLAY_MATCH_TOOLTIP: Record<CoverageDisplayMatch, string> = {

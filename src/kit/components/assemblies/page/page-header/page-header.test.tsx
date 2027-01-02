@@ -70,6 +70,19 @@ it('renders ReactNode description without wrapping it in a paragraph', () => {
   expect(screen.getByRole('status')).toHaveTextContent('Trailing note');
 });
 
+it('renders skeleton lines in place of the title and description while loading', () => {
+  render(<PageTitleStack isLoading title={title} description='Description' />);
+
+  expect(screen.queryByRole('heading', { name: title })).not.toBeInTheDocument();
+  expect(screen.queryByText('Description')).not.toBeInTheDocument();
+  expect(screen.getByText('Loading page title')).toBeInTheDocument();
+  expect(screen.getByText('Loading page description')).toBeInTheDocument();
+  expect(screen.getByText('Loading page title').closest('.lw-c-page-title-stack')).toHaveAttribute(
+    'aria-busy',
+    'true',
+  );
+});
+
 it('renders titleAction in the same row as the title heading', () => {
   render(<PageTitleStack title={title} titleAction={<button type='button'>Help</button>} />);
 

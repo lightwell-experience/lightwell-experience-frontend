@@ -411,7 +411,6 @@ const PackageDetails = () => {
     summary: remediationSummary,
     hasData: hasRemediationsData,
     isLoading: isLoadingRemediations,
-    isFetching: isFetchingRemediations,
     isPlaceholderData: isPlaceholderRemediations,
     isError: isRemediationsError,
   } = usePackageRemediations(remediationsParams, { enabled: remediationsQueryEnabled });
@@ -713,7 +712,6 @@ const PackageDetails = () => {
                                 version={activeVersion}
                                 remediations={packageRemediations}
                                 isLoading={isLoadingRemediations}
-                                isFetching={isFetchingRemediations}
                                 isPlaceholderData={isPlaceholderRemediations}
                                 formatCopyText={(version) =>
                                   formatReleaseCopyText(

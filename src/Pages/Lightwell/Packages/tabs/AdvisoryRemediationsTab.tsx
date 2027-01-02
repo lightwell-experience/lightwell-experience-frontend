@@ -1,13 +1,13 @@
-import { Flex, FlexItem, Icon, Label, SearchInput, Title } from '@patternfly/react-core';
+import { Flex, FlexItem } from '@patternfly/react-core';
 import { RhUiArrowRightIcon } from '@patternfly/react-icons/dist/esm/icons/rh-ui-arrow-right-icon';
 import { ExpandableRowContent, Table, Tbody, Td, Th, Thead, Tr } from '@patternfly/react-table';
 import { createUseStyles } from 'react-jss';
 
+import { LwIcon, LwLabel, LwSearchInput, LwTitle } from 'kit/components/primitives';
 import LightwellEmptyState from '../../components/LightwellEmptyState';
 import { getEcosystemIcon } from '../../helpers';
 import type { AdvisoryRemediationEcosystem } from '../types';
 import AdvisoryFilterDropdown from '../components/AdvisoryFilterDropdown';
-import CopyLabel from '../components/CopyLabel';
 import RemediationExportButton from '../components/RemediationExportButton';
 import { useAdvisoryRemediationsTable } from '../hooks/useAdvisoryRemediationsTable';
 import { pluralize } from '../utils/format';
@@ -76,7 +76,7 @@ const AdvisoryRemediationsTab = ({
   return (
     <div className={spacing.ptLg}>
       <Flex gap={{ default: 'gapSm' }} flexWrap={{ default: 'wrap' }}>
-        <SearchInput
+        <LwSearchInput
           aria-label='Search packages or versions'
           placeholder='Search packages or versions'
           style={{ width: '246px' }}
@@ -109,12 +109,12 @@ const AdvisoryRemediationsTab = ({
           <div key={ecosystem.name} className={spacing.mtLg}>
             <Flex gap={{ default: 'gapSm' }} alignItems={{ default: 'alignItemsCenter' }}>
               <FlexItem>
-                <Icon size='xl'>{getEcosystemIcon(ecosystem.name)}</Icon>
+                <LwIcon size='xl'>{getEcosystemIcon(ecosystem.name)}</LwIcon>
               </FlexItem>
               <FlexItem>
-                <Title headingLevel='h3' size='xl'>
+                <LwTitle headingLevel='h3' size='xl'>
                   {ecosystem.name}
-                </Title>
+                </LwTitle>
               </FlexItem>
             </Flex>
 
@@ -267,18 +267,21 @@ const AdvisoryRemediationsTab = ({
                                                     }}
                                                     gap={{ default: 'gapLg' }}
                                                   >
-                                                    <Label isCompact variant='outline'>
+                                                    <LwLabel isCompact variant='outline'>
                                                       {version.upstreamVersion}
-                                                    </Label>
-                                                    <Icon aria-hidden>
+                                                    </LwLabel>
+                                                    <LwIcon aria-hidden>
                                                       <RhUiArrowRightIcon />
-                                                    </Icon>
+                                                    </LwIcon>
                                                   </Flex>
                                                 </Td>
                                                 <Td dataLabel='Latest Lightwell release'>
-                                                  <CopyLabel copyText={version.lightwellRelease}>
+                                                  <LwLabel
+                                                    isCompact
+                                                    copy={version.lightwellRelease}
+                                                  >
                                                     {version.lightwellRelease}
-                                                  </CopyLabel>
+                                                  </LwLabel>
                                                 </Td>
                                               </Tr>
                                             ))}

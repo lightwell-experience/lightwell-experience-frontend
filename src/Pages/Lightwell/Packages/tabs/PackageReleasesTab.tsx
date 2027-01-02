@@ -1,15 +1,13 @@
-import { Flex, Label } from '@patternfly/react-core';
-import { SkeletonTableBody } from '@patternfly/react-component-groups';
-import { Table, Tbody, Td, Th, Thead, Tr } from '@patternfly/react-table';
+import { Flex } from '@patternfly/react-core';
 import { useMemo } from 'react';
 
+import { LwDataView, type LwDataViewItem } from 'kit/components/assemblies';
 import { RepositoryPackageReleaseInfo } from '../../../../services/Content/ContentApi';
-import CopyLabel from '../components/CopyLabel';
-import LightwellEmptyState from '../../components/LightwellEmptyState';
 import PackageVersionTitle from '../components/PackageVersionTitle';
 import type { PackageCoordinate } from '../types';
 import { formatReleaseCopyText, formatReleaseDate } from '../utils/format';
 import { lightwellReleaseNum, toLightwellRelease } from '../utils/versions';
+import { RELEASE_COLUMNS } from './packageDetailColumns';
 
 type PackageReleasesTabProps = {
   version: string;
@@ -18,70 +16,55 @@ type PackageReleasesTabProps = {
   isLoading?: boolean;
 };
 
+/** One build as a data-view record: the release copies its install coordinate. */
+const toReleaseRecord = (
+  build: RepositoryPackageReleaseInfo,
+  packageCoordinate: PackageCoordinate,
+  isLatest: boolean,
+): LwDataViewItem => {
+  const release = toLightwellRelease(build);
+  return {
+    id: release,
+    release: { text: release, copy: formatReleaseCopyText(packageCoordinate, release) },
+    releaseStatus: isLatest ? 'latest' : undefined,
+    date: formatReleaseDate(build.created_at),
+  };
+};
+
 const PackageReleasesTab = ({
   version,
   builds,
   packageCoordinate,
   isLoading = false,
 }: PackageReleasesTabProps) => {
-  const releases = useMemo(
+  const items = useMemo(
     () =>
-      [...builds]
+      builds
         .filter((build) => !!build.release)
-        .sort((a, b) => lightwellReleaseNum(b.release) - lightwellReleaseNum(a.release)),
-    [builds],
+        .sort((a, b) => lightwellReleaseNum(b.release) - lightwellReleaseNum(a.release))
+        .map((build, index) => toReleaseRecord(build, packageCoordinate, index === 0)),
+    [builds, packageCoordinate],
   );
 
   return (
     <Flex direction={{ default: 'column' }} gap={{ default: 'gapMd' }}>
       <PackageVersionTitle name={packageCoordinate.name} version={version} descriptor='Releases' />
-      <Table aria-label={`Releases for ${version}`} aria-busy={isLoading} isStriped>
-        <Thead>
-          <Tr>
-            <Th>Release</Th>
-            <Th width={15}>Date released</Th>
-          </Tr>
-        </Thead>
-        {isLoading ? (
-          <SkeletonTableBody rowsCount={5} columnsCount={2} />
-        ) : releases.length === 0 ? (
-          <Tbody>
-            <Tr>
-              <Td colSpan={2}>
-                <LightwellEmptyState
-                  variant='empty'
-                  titleText='No releases for this version'
-                  bodyText='Lightwell has not published a release for this version yet. Select a different version to see its releases.'
-                />
-              </Td>
-            </Tr>
-          </Tbody>
-        ) : (
-          <Tbody>
-            {releases.map((build, index) => {
-              const release = toLightwellRelease(build);
-
-              return (
-                <Tr key={release}>
-                  <Td dataLabel='Release'>
-                    <Flex gap={{ default: 'gapSm' }} alignItems={{ default: 'alignItemsCenter' }}>
-                      <CopyLabel copyText={formatReleaseCopyText(packageCoordinate, release)}>
-                        {release}
-                      </CopyLabel>
-                      {index === 0 ? (
-                        <Label isCompact color='blue'>
-                          Latest
-                        </Label>
-                      ) : null}
-                    </Flex>
-                  </Td>
-                  <Td dataLabel='Date released'>{formatReleaseDate(build.created_at)}</Td>
-                </Tr>
-              );
-            })}
-          </Tbody>
-        )}
-      </Table>
+      <LwDataView
+        aria-label={`Releases for ${version}`}
+        ouiaId='lightwell-package-releases-table'
+        // The tab sits inside the package detail card.
+        isCardless
+        columns={RELEASE_COLUMNS}
+        items={items}
+        isLoading={isLoading}
+        emptyState={{
+          noData: {
+            titleText: 'No releases for this version',
+            bodyText:
+              'Lightwell has not published a release for this version yet. Select a different version to see its releases.',
+          },
+        }}
+      />
     </Flex>
   );
 };

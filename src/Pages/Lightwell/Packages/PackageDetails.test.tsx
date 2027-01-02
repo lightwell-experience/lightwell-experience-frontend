@@ -372,7 +372,10 @@ it('shows an empty state when the package has no remediations', async () => {
   expect(
     await screen.findByText('No remediations are available for this package version.'),
   ).toBeInTheDocument();
-  expect(screen.getByRole('textbox', { name: 'Search CVEs or releases' })).toBeDisabled();
+  // True empty: nothing to search or filter.
+  expect(
+    screen.queryByRole('textbox', { name: 'Search CVEs or releases' }),
+  ).not.toBeInTheDocument();
 });
 
 it('keeps the remediations tab enabled when remediations fail to load', async () => {
@@ -388,7 +391,7 @@ it('opens the vulnerability details drawer from the remediations tab', async () 
   renderPackageDetails();
 
   await userEvent.click(await screen.findByRole('tab', { name: 'Remediations' }));
-  await userEvent.click(await screen.findByRole('link', { name: 'CVE-2024-0001' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'CVE-2024-0001' }));
 
   expect(await screen.findByRole('heading', { name: 'CVE-2024-0001' })).toBeInTheDocument();
   expect(screen.getByRole('dialog', { name: 'CVE-2024-0001' })).toBeInTheDocument();
@@ -654,20 +657,16 @@ it('counts latest-release CVEs separately from every advisory for the package ve
 
   await userEvent.click(await screen.findByRole('tab', { name: 'Remediations' }));
   const table = screen.getByRole('grid', { name: /Remediations for/ });
-  expect(within(table).getAllByRole('link', { name: 'CVE-2024-0001' })).toHaveLength(2);
-  expect(within(table).getAllByRole('link', { name: 'CVE-2024-0002' })).toHaveLength(2);
-  expect(within(table).getAllByRole('link', { name: 'CVE-2024-0003' })).toHaveLength(1);
-  expect(within(table).queryByRole('link', { name: /GHSA/ })).not.toBeInTheDocument();
-  expect(within(table).getByRole('link', { name: 'CVE-2024-0003' })).toHaveAttribute(
-    'href',
-    expect.stringContaining('cve_id=CVE-2024-0003'),
-  );
+  expect(within(table).getAllByRole('button', { name: 'CVE-2024-0001' })).toHaveLength(2);
+  expect(within(table).getAllByRole('button', { name: 'CVE-2024-0002' })).toHaveLength(2);
+  expect(within(table).getAllByRole('button', { name: 'CVE-2024-0003' })).toHaveLength(1);
+  expect(within(table).queryByRole('button', { name: /GHSA/ })).not.toBeInTheDocument();
 
   await userEvent.type(
     screen.getByRole('textbox', { name: 'Search CVEs or releases' }),
     'GHSA-skip',
   );
-  expect(within(table).queryByRole('link')).not.toBeInTheDocument();
+  expect(within(table).queryByRole('button', { name: /CVE-/ })).not.toBeInTheDocument();
 });
 
 it('shows zero fixes across multiple releases with no advisories', async () => {
